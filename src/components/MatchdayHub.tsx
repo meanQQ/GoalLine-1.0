@@ -6,7 +6,6 @@ import {
   Flame,
   History,
   Lock,
-  RotateCcw,
   Shield,
   Swords,
   Timer,
@@ -34,7 +33,6 @@ interface MatchdayHubProps {
   onStartMatch: (mode?: GameMode) => void;
   onStartDailyQuiz: () => void;
   onViewDailyResult: () => void;
-  onResetDailyTest: () => void;
   onOpenModesDirectory: () => void;
   onOpenCareer: () => void;
   onOpenHistory: () => void;
@@ -62,7 +60,6 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   onStartMatch,
   onStartDailyQuiz,
   onViewDailyResult,
-  onResetDailyTest,
   onOpenModesDirectory,
   onOpenCareer,
   onOpenHistory,
@@ -416,17 +413,6 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                     <span>Personal Bests &amp; Rank Ladder</span>
                     <ArrowRight className="h-3 w-3" />
                   </button>
-
-                  {!isGuest && dailyResult && (
-                    <button
-                      type="button"
-                      onClick={onResetDailyTest}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#CBD5E1] transition-colors cursor-pointer min-h-[44px]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Reset Daily (Test)</span>
-                    </button>
-                  )}
                 </div>
               </div>
             </div>

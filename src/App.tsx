@@ -7,6 +7,7 @@ import { MatchdayHub } from './components/MatchdayHub';
 import { SiteFooter } from './components/SiteFooter';
 import { StadiumBackdropFrame } from './components/StadiumBackdropFrame';
 import { type NavDestination, TopBar } from './components/TopBar';
+import type { SiteSearchItem } from './data/siteSearchRegistry';
 import {
   buildCuratedMatch,
   buildDailyCareerTrailMatch,
@@ -24,11 +25,8 @@ import {
 const ModesDirectory = lazy(() =>
   import('./components/ModesDirectory').then((m) => ({ default: m.ModesDirectory })),
 );
-const CareerView = lazy(() =>
-  import('./components/CareerView').then((m) => ({ default: m.CareerView })),
-);
-const HistoryView = lazy(() =>
-  import('./components/HistoryView').then((m) => ({ default: m.HistoryView })),
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView })),
 );
 const FeedbackView = lazy(() =>
   import('./components/FeedbackView').then((m) => ({ default: m.FeedbackView })),
@@ -51,6 +49,7 @@ const HigherLowerView = lazy(() =>
 const SiteInfoView = lazy(() =>
   import('./components/SiteInfoView').then((m) => ({ default: m.SiteInfoView })),
 );
+import type { ProfileSubTab } from './components/ProfileView';
 import type { SiteInfoPage } from './components/SiteInfoView';
 import type {
   GameMode,
@@ -69,7 +68,6 @@ import {
 } from './utils/dailyArchive';
 import {
   buildDailyQuizDeck,
-  clearTodayDailyResult,
   type DailyQuizResult,
   formatCetCountdown,
   getCurrentCetDateKey,
@@ -88,7 +86,7 @@ import {
   loadPlayerStats,
   loadRecentPrompts,
   loadSoundEnabled,
-  resetPlayerStats,
+  markQuestionIdsSeen,
   saveMatchToHistory,
   savePlayerStats,
   saveSoundEnabled,
@@ -100,8 +98,7 @@ type AppScreen =
   | 'MYSTERY_PLAYER'
   | 'TRANSFER_CHAIN'
   | 'HIGHER_LOWER'
-  | 'HISTORY'
-  | 'CAREER'
+  | 'PROFILE'
   | 'FEEDBACK'
   | 'SITE_INFO'
   | 'PLAYING'
@@ -170,6 +167,7 @@ export default function App() {
   const [archiveModalMode, setArchiveModalMode] = useState<DailyModeId | null>(null);
 
   const [screen, setScreen] = useState<AppScreen>('HOME');
+  const [profileTab, setProfileTab] = useState<ProfileSubTab>('career');
   const [questions, setQuestions] = useState<MatchQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [records, setRecords] = useState<RoundRecord[]>([]);
@@ -395,6 +393,10 @@ export default function App() {
     if (cachedAiDeck && cachedAiDeck.length === expectedLength) {
       nextQuestions = cachedAiDeck;
       prefetchedCacheRef.current.delete(modeToPlay);
+      markQuestionIdsSeen(
+        modeToPlay,
+        nextQuestions.map((q) => q.id),
+      );
     } else {
       const recentPrompts = loadRecentPrompts();
       nextQuestions = buildCuratedMatch(modeToPlay, recentPrompts);
@@ -461,12 +463,6 @@ export default function App() {
       return;
     }
     handleStartDailyQuiz();
-  };
-
-  const handleResetDailyTest = () => {
-    if (isGuest) return;
-    clearTodayDailyResult();
-    setDailyResult(null);
   };
 
   const handleLaunchMysteryPlayer = (dateKey?: string) => {
@@ -652,6 +648,7 @@ export default function App() {
     const historyEntry: MatchHistoryEntry = {
       id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       completedAt: new Date().toISOString(),
+      playerUsername: authSession.user?.username,
       mode: selectedMode,
       isDailyMatch,
       cetDateKey:
@@ -695,7 +692,7 @@ export default function App() {
     }
   };
 
-  const navigateCleanlyTo = (target: NavDestination) => {
+  const navigateCleanlyTo = (target: NavDestination, nextProfileTab?: ProfileSubTab) => {
     if (target === 'FEEDBACK' && screen !== 'FEEDBACK') {
       const labelByScreen: Record<AppScreen, string> = {
         HOME: 'Matchday Hub',
@@ -703,8 +700,7 @@ export default function App() {
         MYSTERY_PLAYER: 'Mystery Player',
         TRANSFER_CHAIN: 'Transfer Chain',
         HIGHER_LOWER: 'Higher or Lower',
-        HISTORY: 'Match History',
-        CAREER: 'Career & Records',
+        PROFILE: 'Player Profile',
         FEEDBACK: 'Feedback',
         SITE_INFO:
           siteInfoPage === 'privacy'
@@ -717,6 +713,9 @@ export default function App() {
         FULL_TIME: 'Full Time Summary',
       };
       setFeedbackContext(labelByScreen[screen] ?? 'Matchday Hub');
+    }
+    if (target === 'PROFILE' && nextProfileTab) {
+      setProfileTab(nextProfileTab);
     }
     clearBroadcastTimers();
     soundFX.stopStadiumAmbience();
@@ -756,38 +755,60 @@ export default function App() {
     openAuthModal('login', null);
   };
 
-  const handleNavigateTab = (target: NavDestination) => {
+  const handleNavigateTab = (target: NavDestination, nextProfileTab?: ProfileSubTab) => {
     if (screen === 'PLAYING') {
+      if (target === 'PROFILE' && nextProfileTab) {
+        setProfileTab(nextProfileTab);
+      }
       setPendingLeaveTarget(target);
       setShowLeavePrompt(true);
       return;
     }
     soundFX.playTap();
-    navigateCleanlyTo(target);
+    navigateCleanlyTo(target, nextProfileTab);
   };
 
   const handleRequestReturnToHub = () => {
     handleNavigateTab('HOME');
   };
 
-  const handleDailyPillClick = () => {
-    if (screen === 'PLAYING') {
-      setPendingLeaveTarget('HOME');
-      setShowLeavePrompt(true);
-      return;
-    }
-    if (!dailyResult) {
-      handleStartDailyQuiz();
-    } else {
-      navigateCleanlyTo('HOME');
-      setTimeout(() => {
-        document.getElementById('daily-quiz-card')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
-    }
+  const handleLaunchHigherLower = (variant: HigherLowerVariant = 'stats') => {
+    soundFX.playTap();
+    clearBroadcastTimers();
+    setHigherLowerVariant(variant);
+    setScreen('HIGHER_LOWER');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleResetStats = () => {
-    setStats(resetPlayerStats());
+  const handleQuickSearchSelect = (item: SiteSearchItem) => {
+    const { action } = item;
+    switch (action.type) {
+      case 'navigate_tab':
+        handleNavigateTab(action.tab, action.profileTab);
+        return;
+      case 'open_info':
+        handleOpenInfoPage(action.page);
+        return;
+      case 'start_daily_quiz':
+        if (dailyResult) {
+          handleViewDailyResult();
+        } else {
+          handleStartDailyQuiz();
+        }
+        return;
+      case 'start_mode':
+        handleStartMatch(action.mode);
+        return;
+      case 'launch_mystery_player':
+        handleLaunchMysteryPlayer();
+        return;
+      case 'launch_transfer_chain':
+        handleLaunchTransferChain();
+        return;
+      case 'launch_higher_lower':
+        handleLaunchHigherLower(action.variant);
+        return;
+    }
   };
 
   const maxPossibleScore = records.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
@@ -799,8 +820,7 @@ export default function App() {
       ? 'MODES'
       : screen === 'HOME' ||
           screen === 'MODES' ||
-          screen === 'HISTORY' ||
-          screen === 'CAREER' ||
+          screen === 'PROFILE' ||
           screen === 'FEEDBACK'
         ? screen
         : null;
@@ -816,21 +836,19 @@ export default function App() {
       <div className="relative z-10 flex min-h-screen min-w-0 flex-col">
         <div className="flex-1 min-w-0">
           <TopBar
-          activeTab={activeTab}
-          isPlaying={screen === 'PLAYING'}
-          hideDailyStatus={screen === 'PLAYING' && questions[currentIndex]?.type === 'rare_call'}
-          soundEnabled={soundEnabled}
-          dailyResult={dailyResult}
-          countdownStr={countdownStr}
-          authSession={authSession}
-          onOpenAuthModal={(tab) => openAuthModal(tab ?? 'login', null)}
-          onLogOut={handleLogOut}
-          onToggleSound={handleToggleSound}
-          onLeaveMatch={handleRequestReturnToHub}
-          onDailyPillClick={handleDailyPillClick}
-          onNavigateTab={handleNavigateTab}
-          onLogoClick={handleRequestReturnToHub}
-        />
+            activeTab={activeTab}
+            isPlaying={screen === 'PLAYING'}
+            soundEnabled={soundEnabled}
+            dailyCompleted={Boolean(dailyResult)}
+            authSession={authSession}
+            onOpenAuthModal={(tab) => openAuthModal(tab ?? 'login', null)}
+            onOpenProfile={() => handleNavigateTab('PROFILE', 'career')}
+            onToggleSound={handleToggleSound}
+            onLeaveMatch={handleRequestReturnToHub}
+            onSelectSearchItem={handleQuickSearchSelect}
+            onNavigateTab={handleNavigateTab}
+            onLogoClick={handleRequestReturnToHub}
+          />
       <ErrorBoundary key={screen} onResetView={handleBackToHub}>
       {screen === 'HOME' && (
         <MatchdayHub
@@ -843,10 +861,9 @@ export default function App() {
           onStartMatch={(mode) => handleStartMatch(mode)}
           onStartDailyQuiz={handleStartDailyQuiz}
           onViewDailyResult={handleViewDailyResult}
-          onResetDailyTest={handleResetDailyTest}
           onOpenModesDirectory={() => handleNavigateTab('MODES')}
-          onOpenCareer={() => handleNavigateTab('CAREER')}
-          onOpenHistory={() => handleNavigateTab('HISTORY')}
+          onOpenCareer={() => handleNavigateTab('PROFILE', 'career')}
+          onOpenHistory={() => handleNavigateTab('PROFILE', 'history')}
           onRequireAuth={(reason) => openAuthModal('signup', reason ?? null)}
           dailyResult={dailyResult}
           cetDateKey={cetDateKey}
@@ -874,13 +891,7 @@ export default function App() {
             onLaunchMysteryPlayer={handleLaunchMysteryPlayer}
             onLaunchTransferChain={handleLaunchTransferChain}
             onOpenArchive={handleOpenArchive}
-            onLaunchHigherLower={(variant = 'stats') => {
-              soundFX.playTap();
-              clearBroadcastTimers();
-              setHigherLowerVariant(variant);
-              setScreen('HIGHER_LOWER');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onLaunchHigherLower={handleLaunchHigherLower}
             onRequireAuth={(reason) => openAuthModal('signup', reason ?? null)}
             onBackHome={() => handleNavigateTab('HOME')}
           />
@@ -924,38 +935,25 @@ export default function App() {
         </Suspense>
       )}
 
-      {screen === 'HISTORY' && (
+      {screen === 'PROFILE' && (
         <Suspense fallback={<ScreenFallback />}>
-          <HistoryView
-            history={history}
+          <ProfileView
+            authSession={authSession}
+            initialTab={profileTab}
+            selectedMode={selectedMode}
             stats={stats}
+            history={history}
             cetDateKey={cetDateKey}
             countdownStr={countdownStr}
-            onPlayMode={(mode) => handleStartMatch(mode)}
+            onSessionUpdated={(nextSession) => setAuthSession(nextSession)}
+            onOpenAuthModal={(tab) => openAuthModal(tab ?? 'signup', null)}
+            onLogOut={handleLogOut}
+            onSelectAndLaunch={(mode) => handleStartMatch(mode)}
             onLaunchMysteryPlayer={() => handleLaunchMysteryPlayer()}
             onLaunchTransferChain={() => handleLaunchTransferChain()}
             onOpenArchive={handleOpenArchive}
-            onLaunchHigherLower={(variant = 'stats') => {
-              soundFX.playTap();
-              clearBroadcastTimers();
-              setHigherLowerVariant(variant);
-              setScreen('HIGHER_LOWER');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onLaunchHigherLower={handleLaunchHigherLower}
             onOpenModes={() => handleNavigateTab('MODES')}
-            onBackHome={() => handleNavigateTab('HOME')}
-          />
-        </Suspense>
-      )}
-
-      {screen === 'CAREER' && (
-        <Suspense fallback={<ScreenFallback />}>
-          <CareerView
-            selectedMode={selectedMode}
-            isGuest={isGuest}
-            stats={stats}
-            onSelectAndLaunch={(mode) => handleStartMatch(mode)}
-            onResetStats={handleResetStats}
             onBackHome={() => handleNavigateTab('HOME')}
           />
         </Suspense>
@@ -1094,13 +1092,11 @@ export default function App() {
               >
                 {pendingLeaveTarget === 'MODES'
                   ? 'Go to Modes'
-                  : pendingLeaveTarget === 'HISTORY'
-                    ? 'Go to History'
-                    : pendingLeaveTarget === 'CAREER'
-                      ? 'Go to Career'
-                      : pendingLeaveTarget === 'FEEDBACK'
-                        ? 'Go to Feedback'
-                        : 'Leave Match'}
+                  : pendingLeaveTarget === 'PROFILE'
+                    ? 'Go to Profile'
+                    : pendingLeaveTarget === 'FEEDBACK'
+                      ? 'Go to Feedback'
+                      : 'Leave Match'}
               </button>
             </div>
           </div>

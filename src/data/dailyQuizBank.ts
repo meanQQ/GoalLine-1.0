@@ -1,4 +1,5 @@
 import { SHARED_PLAYERS_POOL, getPlayerCareerGA } from './players';
+import { EXTRA_FOOTBALL_IQ_BANK } from './footballIqBank';
 import type {
   FootballIqQuestion,
   StatComparisonMetric,
@@ -7,7 +8,7 @@ import type {
 } from '../types/game';
 import type { SharedPlayerRaw } from '../types/mysteryPlayer';
 
-export const DAILY_QUIZ_KNOWLEDGE_BANK: FootballIqQuestion[] = [
+const CORE_DAILY_QUIZ_KNOWLEDGE_BANK: FootballIqQuestion[] = [
   {
     id: 'fiq-1',
     type: 'football_iq',
@@ -248,6 +249,11 @@ export const DAILY_QUIZ_KNOWLEDGE_BANK: FootballIqQuestion[] = [
     difficulty: 1,
     explanation: 'Substitute Mario Götze scored in extra time at the Maracanã to defeat Argentina 1–0.',
   },
+];
+
+export const DAILY_QUIZ_KNOWLEDGE_BANK: FootballIqQuestion[] = [
+  ...CORE_DAILY_QUIZ_KNOWLEDGE_BANK,
+  ...EXTRA_FOOTBALL_IQ_BANK,
 ];
 
 interface StatMetricConfig {

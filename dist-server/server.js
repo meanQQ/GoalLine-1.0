@@ -11644,6 +11644,1330 @@ var CHRONOLOGY_BANK_ENTRIES = [
 ];
 var CHRONOLOGY_BANK = CHRONOLOGY_BANK_ENTRIES.map(buildChronologyQuestion);
 
+// src/data/clubTrailBank.ts
+var EXTRA_CLUB_TRAIL_BANK = [
+  {
+    id: "cur-trail-19",
+    type: "club_trail",
+    topic: "European Kings",
+    category: "Club",
+    answer: "Real Madrid",
+    acceptedAliases: ["real madrid", "madrid", "los blancos"],
+    clues: [
+      "Originally known simply as Madrid Football Club until King Alfonso XIII granted royal patronage in 1920.",
+      "Won the first five editions of the European Cup consecutively from 1956 to 1960.",
+      "Captured three straight UEFA Champions League titles from 2016 to 2018 under Zinedine Zidane.",
+      "Plays in iconic all-white kits at the Santiago Bernab\xE9u with a record 15 European Cups/Champions Leagues."
+    ],
+    explanation: "Real Madrid are the most decorated club in UEFA Champions League history with 15 titles."
+  },
+  {
+    id: "cur-trail-20",
+    type: "club_trail",
+    topic: "Catalan Giants",
+    category: "Club",
+    answer: "Barcelona",
+    acceptedAliases: ["barcelona", "fc barcelona", "barca", "fcb"],
+    clues: [
+      "Founded in 1899 by a group of Swiss, Catalan, German, and English footballers led by Joan Gamper.",
+      "Built the famed La Masia academy and won their first European Cup via Ronald Koeman\u2019s 1992 Wembley free-kick.",
+      "Won an unprecedented six trophies in 2009 under Pep Guardiola and added another treble in 2015.",
+      'Wears Blaugrana stripes at Camp Nou with the motto "M\xE9s que un club."'
+    ],
+    explanation: "FC Barcelona have won five Champions League crowns and nurtured legends including Lionel Messi, Xavi, and Andr\xE9s Iniesta."
+  },
+  {
+    id: "cur-trail-21",
+    type: "club_trail",
+    topic: "Theatre of Dreams",
+    category: "Club",
+    answer: "Manchester United",
+    acceptedAliases: ["manchester united", "man united", "man utd", "united"],
+    clues: [
+      "Founded in 1878 as Newton Heath LYR Football Club by railway workers before changing names in 1902.",
+      "Became the first English club to win the European Cup in 1968 under Sir Matt Busby.",
+      "Completed an iconic Premier League, FA Cup, and Champions League treble in 1999 under Alex Ferguson.",
+      "Nicknamed the Red Devils and plays at Old Trafford with 20 English top-flight titles."
+    ],
+    explanation: "Manchester United conquered Europe in 1968, 1999, and 2008 while winning 13 Premier League trophies."
+  },
+  {
+    id: "cur-trail-22",
+    type: "club_trail",
+    topic: "Sky Blue Dominance",
+    category: "Club",
+    answer: "Manchester City",
+    acceptedAliases: ["manchester city", "man city", "city", "mcfc"],
+    clues: [
+      "Began as St. Mark\u2019s (West Gorton) in 1880 before briefly becoming Ardwick AFC prior to adopting their current name in 1894.",
+      "Ended a 44-year top-flight title wait through Sergio Ag\xFCero\u2019s 93:20 goal against QPR in 2012.",
+      "Achieved a 100-point Premier League season in 2017\u201318 and completed a historic treble in 2022\u201323.",
+      "Wears sky blue at the Etihad Stadium under Pep Guardiola."
+    ],
+    explanation: "Manchester City lifted their maiden UEFA Champions League in 2023 alongside four consecutive Premier League titles (2021\u201324)."
+  },
+  {
+    id: "cur-trail-23",
+    type: "club_trail",
+    topic: "West London Royalty",
+    category: "Club",
+    answer: "Chelsea",
+    acceptedAliases: ["chelsea", "chelsea fc", "the blues"],
+    clues: [
+      "Formed in 1905 inside The Rising Sun pub opposite a newly built stadium rather than emerging from an existing amateur team.",
+      "Conceded a Premier League-record 15 goals across the entire 2004\u201305 title campaign under Jos\xE9 Mourinho.",
+      "Won UEFA Champions League titles in 2012 (Munich) and 2021 (Porto).",
+      "Plays in royal blue at Stamford Bridge in Fulham, West London."
+    ],
+    explanation: "Chelsea have won five Premier League titles and two UEFA Champions League trophies at Stamford Bridge."
+  },
+  {
+    id: "cur-trail-24",
+    type: "club_trail",
+    topic: "Bavarian Record Champions",
+    category: "Club",
+    answer: "Bayern Munich",
+    acceptedAliases: ["bayern munich", "bayern", "fc bayern", "fcb"],
+    clues: [
+      "Were omitted from the founding 16-team Bundesliga in 1963 despite winning the 1932 German championship.",
+      "Won three straight European Cups between 1974 and 1976 anchored by Franz Beckenbauer and Gerd M\xFCller.",
+      "Won 11 consecutive Bundesliga titles from 2013 to 2023 and completed continental trebles in 2013 and 2020.",
+      "Known as Die Roten / Rekordmeister and plays at the Allianz Arena."
+    ],
+    explanation: "FC Bayern M\xFCnchen are Germany\u2019s all-time record champions with six European Cups and over 30 Bundesliga crowns."
+  },
+  {
+    id: "cur-trail-25",
+    type: "club_trail",
+    topic: "Turin Old Lady",
+    category: "Club",
+    answer: "Juventus",
+    acceptedAliases: ["juventus", "juve", "la vecchia signora"],
+    clues: [
+      "Originally wore pink shirts with black ties before ordering black-and-white replacements inspired by Notts County in 1903.",
+      "Won two European Cups/Champions Leagues (1985 and 1996) despite losing a record seven finals.",
+      "Captured nine consecutive Serie A Scudetti from 2011\u201312 through 2019\u201320.",
+      "Nicknamed La Vecchia Signora (The Old Lady) and plays in Turin."
+    ],
+    explanation: "Juventus hold the all-time Italian record with 36 official Serie A league titles."
+  },
+  {
+    id: "cur-trail-26",
+    type: "club_trail",
+    topic: "North London Lilywhites",
+    category: "Club",
+    answer: "Tottenham Hotspur",
+    acceptedAliases: ["tottenham hotspur", "tottenham", "spurs", "thfc"],
+    clues: [
+      "Founded in 1882 by schoolboys from a local cricket club and named after Shakespearean nobleman Henry Percy.",
+      "Became the first British club to win a major European trophy by lifting the 1963 Cup Winners\u2019 Cup.",
+      "Reached the 2019 UEFA Champions League final after Lucas Moura\u2019s hat-trick against Ajax.",
+      "Wears white shirts with a cockerel badge at the Tottenham Hotspur Stadium."
+    ],
+    explanation: "Tottenham Hotspur achieved England\u2019s first 20th-century League and FA Cup double in 1960\u201361."
+  },
+  {
+    id: "cur-trail-27",
+    type: "club_trail",
+    topic: "Tyneside Magpies",
+    category: "Club",
+    answer: "Newcastle United",
+    acceptedAliases: ["newcastle united", "newcastle", "nufc", "magpies"],
+    clues: [
+      "Born from an 1892 merger between Newcastle East End and Newcastle West End.",
+      "Won four English league titles between 1905 and 1927 and lifted the 1969 Inter-Cities Fairs Cup.",
+      "Featured all-time Premier League top scorer Alan Shearer after his world-record \xA315M move in 1996.",
+      "Nicknamed the Magpies / Toon Army and plays in black-and-white stripes at St James\u2019 Park."
+    ],
+    explanation: "Newcastle United ended a decades-long domestic wait by winning the 2025 EFL Cup at Wembley."
+  },
+  {
+    id: "cur-trail-28",
+    type: "club_trail",
+    topic: "East London Irons",
+    category: "Club",
+    answer: "West Ham United",
+    acceptedAliases: ["west ham united", "west ham", "the hammers", "irons"],
+    clues: [
+      "Started life in 1895 as Thames Ironworks FC, formed by workers at a shipbuilding yard on the River Thames.",
+      "Supplied England\u2019s captain Bobby Moore and scorers Geoff Hurst and Martin Peters for the 1966 World Cup final.",
+      "Won the 1965 Cup Winners\u2019 Cup and ended a 43-year major trophy wait by winning the 2023 Conference League.",
+      "Nicknamed the Hammers and wears claret-and-blue at the London Stadium."
+    ],
+    explanation: "West Ham United famously won the 2023 UEFA Europa Conference League unbeaten in Prague."
+  },
+  {
+    id: "cur-trail-29",
+    type: "club_trail",
+    topic: "Merseyside Toffees",
+    category: "Club",
+    answer: "Everton",
+    acceptedAliases: ["everton", "everton fc", "toffees"],
+    clues: [
+      "Founded out of St. Domingo\u2019s Methodist chapel in 1878 and originally played home games at Anfield before moving across Stanley Park.",
+      "Featured Dixie Dean, who netted a record 60 English top-flight league goals in 1927\u201328.",
+      "Won two league titles and the 1985 European Cup Winners\u2019 Cup under Howard Kendall.",
+      "Plays in royal blue on Merseyside and is moving from historic Goodison Park."
+    ],
+    explanation: "Everton are nine-time English champions and one of the founding members of the Football League in 1888."
+  },
+  {
+    id: "cur-trail-30",
+    type: "club_trail",
+    topic: "Trentside Double Champions",
+    category: "Club",
+    answer: "Nottingham Forest",
+    acceptedAliases: ["nottingham forest", "forest", "nffc"],
+    clues: [
+      "Founded in 1865 by a group of shinney (bandy) players and once donated maroon shirts that inspired Arsenal\u2019s first kits.",
+      "Appointed Brian Clough in 1975 and promoted straight into England\u2019s First Division to win the 1978 title.",
+      "Won back-to-back European Cups in 1979 and 1980\u2014more than their tally of English league titles.",
+      "Plays in Garibaldi red at the City Ground beside the River Trent."
+    ],
+    explanation: "Nottingham Forest remain the only club to have won more European Cups (2) than domestic top-flight titles (1)."
+  },
+  {
+    id: "cur-trail-31",
+    type: "club_trail",
+    topic: "Lancashire Pioneers",
+    category: "Club",
+    answer: "Blackburn Rovers",
+    acceptedAliases: ["blackburn rovers", "blackburn", "rovers"],
+    clues: [
+      "Founding members of the Football League in 1888 who won three consecutive FA Cups in the 1880s.",
+      "Backed by steel magnate Jack Walker and managed by Kenny Dalglish in the early 1990s.",
+      "Fired by Alan Shearer and Chris Sutton to capture the 1994\u201395 Premier League title at Anfield.",
+      "Wears distinctive blue-and-white halved shirts at Ewood Park."
+    ],
+    explanation: "Blackburn Rovers remain one of only seven clubs ever to win the English Premier League."
+  },
+  {
+    id: "cur-trail-32",
+    type: "club_trail",
+    topic: "Yorkshire Whites",
+    category: "Club",
+    answer: "Leeds United",
+    acceptedAliases: ["leeds united", "leeds", "lufc"],
+    clues: [
+      "Replaced Leeds City in 1919 and switched to all-white kits in the 1960s inspired by Real Madrid.",
+      "Dominated English football under Don Revie and reached the 1975 European Cup final.",
+      "Won the final old First Division title in 1991\u201392 under Howard Wilkinson and reached the 2001 UCL semi-finals.",
+      "Plays in front of passionate Yorkshire support at Elland Road."
+    ],
+    explanation: "Leeds United are three-time English champions famous for their Revie-era powerhouses and Marcelo Bielsa revival."
+  },
+  {
+    id: "cur-trail-33",
+    type: "club_trail",
+    topic: "Old Gold Heritage",
+    category: "Club",
+    answer: "Wolverhampton Wanderers",
+    acceptedAliases: ["wolverhampton wanderers", "wolves", "wolverhampton"],
+    clues: [
+      "Formed by pupils at St. Luke\u2019s Church School in 1877 and named after a Midlands town.",
+      "Staged pioneering floodlit friendlies against Honv\xE9d and Spartak Moscow in the 1950s that helped inspire the European Cup.",
+      "Won three First Division titles under Stan Cullis between 1954 and 1959.",
+      "Nicknamed Wolves, wearing old-gold and black shirts at Molineux."
+    ],
+    explanation: "Wolverhampton Wanderers were founding Football League members whose 1950s European friendlies helped birth UEFA club football."
+  },
+  {
+    id: "cur-trail-34",
+    type: "club_trail",
+    topic: "South Coast Seagulls",
+    category: "Club",
+    answer: "Brighton & Hove Albion",
+    acceptedAliases: ["brighton", "brighton and hove albion", "brighton & hove albion", "seagulls"],
+    clues: [
+      "Nearly fell out of the Football League in 1997 and lost their Goldstone Ground before rebuilding through years in temporary exile.",
+      "Reached the 1983 FA Cup final against Manchester United, forcing a famous Wembley replay.",
+      "Earned maiden UEFA Europa League football in 2023 under Roberto De Zerbi.",
+      "Nicknamed the Seagulls and wears blue-and-white stripes at the Amex Stadium."
+    ],
+    explanation: "Brighton transformed from near-extinction in 1997 into one of the Premier League\u2019s sharpest recruitment clubs."
+  },
+  {
+    id: "cur-trail-35",
+    type: "club_trail",
+    topic: "Thames Cottagers",
+    category: "Club",
+    answer: "Fulham",
+    acceptedAliases: ["fulham", "fulham fc", "cottagers"],
+    clues: [
+      "London\u2019s oldest professional football club, founded in 1879 by church Sunday-school cricketers.",
+      "Boasted Johnny Haynes, the first \xA3100-a-week footballer in England.",
+      "Staged a 4\u20131 Juventus comeback en route to the 2010 UEFA Europa League final under Roy Hodgson.",
+      "Plays on the banks of the River Thames at historic Craven Cottage."
+    ],
+    explanation: "Fulham\u2019s Craven Cottage ground dates back to 1896 and famously blends Victorian brick architecture with riverside football."
+  },
+  {
+    id: "cur-trail-36",
+    type: "club_trail",
+    topic: "West London Bees",
+    category: "Club",
+    answer: "Brentford",
+    acceptedAliases: ["brentford", "brentford fc", "the bees"],
+    clues: [
+      "Founded in 1889 by members of a local rowing club who needed a winter sport.",
+      "Wait-listed a record 74 years outside England\u2019s top division after relegation in 1947.",
+      "Used analytics-driven recruitment to climb into the Premier League in 2021 under Thomas Frank.",
+      "Nicknamed the Bees and plays in red-and-white stripes at the Gtech Community Stadium."
+    ],
+    explanation: "Brentford returned to England\u2019s top flight in 2021 after 74 years away and immediately established themselves."
+  },
+  {
+    id: "cur-trail-37",
+    type: "club_trail",
+    topic: "South Coast Saints",
+    category: "Club",
+    answer: "Southampton",
+    acceptedAliases: ["southampton", "saints", "southampton fc"],
+    clues: [
+      "Formed in 1885 by members of St. Mary\u2019s Church Young Men\u2019s Association.",
+      "Shocked Manchester United 1\u20130 at Wembley to win the 1976 FA Cup\u2014their lone major trophy.",
+      "Developed elite talents including Alan Shearer, Gareth Bale, Theo Walcott, and Sadio Man\xE9.",
+      "Nicknamed the Saints and plays at St Mary\u2019s Stadium on the English south coast."
+    ],
+    explanation: "Southampton\u2019s academy and Staplewood pipeline became one of the Premier League\u2019s richest talent factories."
+  },
+  {
+    id: "cur-trail-38",
+    type: "club_trail",
+    topic: "Suffolk Tractor Boys",
+    category: "Club",
+    answer: "Ipswich Town",
+    acceptedAliases: ["ipswich town", "ipswich", "tractor boys"],
+    clues: [
+      "Remaining amateur until 1936, they won England\u2019s First Division title under future World Cup boss Alf Ramsey in 1961\u201362.",
+      "Won the 1978 FA Cup and the 1981 UEFA Cup under Sir Bobby Robson.",
+      "Achieved back-to-back promotions from League One to the Premier League under Kieran McKenna in 2024.",
+      "Nicknamed the Tractor Boys and wears blue at Portman Road."
+    ],
+    explanation: "Ipswich Town enjoy a remarkable unbeaten home record across European competitions at Portman Road."
+  },
+  {
+    id: "cur-trail-39",
+    type: "club_trail",
+    topic: "Wearside Black Cats",
+    category: "Club",
+    answer: "Sunderland",
+    acceptedAliases: ["sunderland", "sunderland afc", "black cats"],
+    clues: [
+      'Founded by Scottish schoolmaster James Allan in 1879 and known as "The Team of All Talents" in the 1890s.',
+      "Won six English top-flight championships, all before World War II (most recently in 1936).",
+      "Produced one of English football\u2019s great Cup shocks by beating Leeds United 1\u20130 in the 1973 FA Cup final.",
+      "Nicknamed the Black Cats and plays at the Stadium of Light."
+    ],
+    explanation: 'Sunderland also inspired the acclaimed football documentary series "Sunderland \u2019Til I Die."'
+  },
+  {
+    id: "cur-trail-40",
+    type: "club_trail",
+    topic: "Eternal City Wolves",
+    category: "Club",
+    answer: "AS Roma",
+    acceptedAliases: ["as roma", "roma"],
+    clues: [
+      "Born in 1927 from the merger of three Roman clubs\u2014Roman, Alba-Audace, and Fortitudo\u2014to challenge northern Italian dominance.",
+      "Revered one-club legend Francesco Totti, who won the 2000\u201301 Scudetto under Fabio Capello.",
+      "Captured the inaugural UEFA Europa Conference League in 2022 under Jos\xE9 Mourinho.",
+      "Nicknamed the Giallorossi, wears imperial red and gold, and shares the Stadio Olimpico."
+    ],
+    explanation: "AS Roma carry the Capitoline wolf crest of Rome and lifted three Serie A titles (1942, 1983, 2001)."
+  },
+  {
+    id: "cur-trail-41",
+    type: "club_trail",
+    topic: "Roman Eagles",
+    category: "Club",
+    answer: "Lazio",
+    acceptedAliases: ["lazio", "ss lazio"],
+    clues: [
+      "Founded in Rome\u2019s Piazza della Libert\xE0 in 1900 as an athletics society\u201427 years before their city rivals.",
+      "Won their first Scudetto in 1974 with striker Giorgio Chinaglia.",
+      "Won the 1999 Cup Winners\u2019 Cup and snatched the 1999\u20132000 Serie A title under Sven-G\xF6ran Eriksson.",
+      "Nicknamed the Biancocelesti and shares the Stadio Olimpico with AS Roma."
+    ],
+    explanation: "SS Lazio wear sky-blue shirts inspired by Greece\u2019s Olympic colours and carry a golden eagle emblem."
+  },
+  {
+    id: "cur-trail-42",
+    type: "club_trail",
+    topic: "Tuscan Viola",
+    category: "Club",
+    answer: "Fiorentina",
+    acceptedAliases: ["fiorentina", "acf fiorentina", "la viola"],
+    clues: [
+      "Created in 1926 from a merger of CS Firenze and PG Libertas, initially wearing halved red-and-white shirts.",
+      "Were the first Italian club to reach a European Cup final in 1957 (losing to Real Madrid) and won the 1961 Cup Winners\u2019 Cup.",
+      "Famed for Gabriel Batistuta\u2019s golden 1990s era alongside Rui Costa.",
+      "Known worldwide as La Viola, wearing purple kits at the Stadio Artemio Franchi in Florence."
+    ],
+    explanation: "ACF Fiorentina have won two Serie A titles and six Coppe Italia, famed for their signature purple colours."
+  },
+  {
+    id: "cur-trail-43",
+    type: "club_trail",
+    topic: "Bergamo Renaissance",
+    category: "Club",
+    answer: "Atalanta",
+    acceptedAliases: ["atalanta", "atalanta bc"],
+    clues: [
+      "Named by classical-studies students in 1907 after a mythical Greek runner.",
+      'Known as La Dea ("The Goddess") and famed for its Zingonia youth academy.',
+      "Thrived under Gian Piero Gasperini, breaking Bayer Leverkusen\u2019s 51-match unbeaten run to win the 2024 Europa League.",
+      "Plays in black-and-blue stripes at Bergamo\u2019s Gewiss Stadium."
+    ],
+    explanation: "Atalanta won their first major European trophy in 2024 behind Ademola Lookman\u2019s Dublin final hat-trick."
+  },
+  {
+    id: "cur-trail-44",
+    type: "club_trail",
+    topic: "Emilia-Romagna Classics",
+    category: "Club",
+    answer: "Bologna",
+    acceptedAliases: ["bologna", "bologna fc"],
+    clues: [
+      'Won seven Italian league championships, including four Scudetti in the 1930s when known as "the team that makes the world tremble."',
+      "Lifted the 1964 Scudetto via a rare championship play-off against Inter Milan.",
+      "Returned to the UEFA Champions League in 2024 under Thiago Motta and won the 2025 Coppa Italia.",
+      "Plays in red-and-blue (Rossobl\xF9) at the Stadio Renato Dall\u2019Ara."
+    ],
+    explanation: "Bologna ended a 51-year trophy wait by lifting the 2025 Coppa Italia against AC Milan."
+  },
+  {
+    id: "cur-trail-45",
+    type: "club_trail",
+    topic: "Granata Heritage",
+    category: "Club",
+    answer: "Torino",
+    acceptedAliases: ["torino", "torino fc", "il toro"],
+    clues: [
+      "Founded in 1906 by Swiss businessman Alfred Dick and dissident members of their Turin neighbours.",
+      "Dominated Italy as Il Grande Torino with five straight league crowns in the 1940s prior to the 1949 Superga tragedy.",
+      "Reclaimed a beloved Scudetto in 1975\u201376 with strikers Paolo Pulici and Francesco Graziani.",
+      "Wears deep maroon (Granata) shirts and fights the Derby della Mole."
+    ],
+    explanation: "Torino FC remain one of Italian football\u2019s most storied and deeply mourned institutions."
+  },
+  {
+    id: "cur-trail-46",
+    type: "club_trail",
+    topic: "Ligurian Blucerchiati",
+    category: "Club",
+    answer: "Sampdoria",
+    acceptedAliases: ["sampdoria", "uc sampdoria", "la samp"],
+    clues: [
+      "Formed in 1946 through a merger of Sampierdarenese and Andrea Doria, blending all four clubs\u2019 colours onto one shirt.",
+      "Won the 1990 Cup Winners\u2019 Cup and reached the 1992 European Cup final at Wembley.",
+      "Powered by strike duo Roberto Mancini and Gianluca Vialli to win their lone Scudetto in 1990\u201391.",
+      "Sports an iconic horizontal blue-white-red-black chest band and shares Genoa\u2019s Marassi stadium."
+    ],
+    explanation: "UC Sampdoria\u2019s Blucerchiati jersey is widely regarded as one of football\u2019s most distinctive kits."
+  },
+  {
+    id: "cur-trail-47",
+    type: "club_trail",
+    topic: "Ducali Cup Era",
+    category: "Club",
+    answer: "Parma",
+    acceptedAliases: ["parma", "parma calcio"],
+    clues: [
+      "First named Verdi FC in honour of the town\u2019s legendary opera composer in 1913.",
+      "Never played in Serie A until 1990, yet won two UEFA Cups (1995, 1999) and a Cup Winners\u2019 Cup (1993) in that decade.",
+      "Fielded Gianluigi Buffon, Fabio Cannavaro, Lilian Thuram, and Hern\xE1n Crespo during the 1990s.",
+      'Nicknamed I Crociati ("The Crusaders") wearing white shirts with a black cross.'
+    ],
+    explanation: "Parma\u2019s 1990s side became the most successful club in Italian football to win multiple European trophies without a Scudetto."
+  },
+  {
+    id: "cur-trail-48",
+    type: "club_trail",
+    topic: "Italy\u2019s Oldest Club",
+    category: "Club",
+    answer: "Genoa",
+    acceptedAliases: ["genoa", "genoa cfc"],
+    clues: [
+      "Founded in 1893 by British expatriates as Italy\u2019s oldest continuously active football club.",
+      "Won the inaugural Italian Football Championship in 1898 and collected nine Scudetti by 1924.",
+      "First Italian team to win a championship unbeaten (1922\u201323).",
+      'Known as Il Grifone ("The Griffin") wearing red-and-navy halved shirts.'
+    ],
+    explanation: "Genoa CFC hold nine Italian titles\u2014fourth-most in Serie A history\u2014dating from football\u2019s dawn in Italy."
+  },
+  {
+    id: "cur-trail-49",
+    type: "club_trail",
+    topic: "Friuli Zebrette",
+    category: "Club",
+    answer: "Udinese",
+    acceptedAliases: ["udinese", "udinese calcio"],
+    clues: [
+      "Established in 1896 in northeastern Italy, second only to Genoa in age among Serie A regulars.",
+      "Signed Brazilian superstar Zico in 1983 in a blockbuster transfer coup.",
+      "Captained by all-time cult striker Antonio Di Natale, who won consecutive Serie A Capocannoniere awards (2010, 2011).",
+      "Plays in black-and-white stripes in Udine near Italy\u2019s border with Slovenia."
+    ],
+    explanation: "Udinese\u2019s global scouting network launched stars such as Alexis S\xE1nchez, Samir Handanovi\u010D, and Bruno Fernandes."
+  },
+  {
+    id: "cur-trail-50",
+    type: "club_trail",
+    topic: "Basque Txuri-Urdin",
+    category: "Club",
+    answer: "Real Sociedad",
+    acceptedAliases: ["real sociedad", "la real", "sociedad"],
+    clues: [
+      "Originally formed by students and workers in San Sebasti\xE1n before winning the 1909 Copa del Rey.",
+      "Won back-to-back La Liga championships in 1980\u201381 and 1981\u201382.",
+      "Developed World Cup and Ballon d\u2019Or talents through Zubieta, including Antoine Griezmann and Xabi Alonso.",
+      "Plays in blue-and-white stripes at Anoeta in the Basque Country."
+    ],
+    explanation: "Real Sociedad\u2019s Zubieta academy and stylish football have made La Real perpetual La Liga contenders."
+  },
+  {
+    id: "cur-trail-51",
+    type: "club_trail",
+    topic: "Lions of San Mam\xE9s",
+    category: "Club",
+    answer: "Athletic Club",
+    acceptedAliases: ["athletic club", "athletic bilbao", "bilbao"],
+    clues: [
+      "Maintains a strict century-old policy fielding only players born or trained in the Greater Basque region.",
+      "Never relegated from La Liga alongside Real Madrid and Barcelona.",
+      "Ended a 40-year wait for the Copa del Rey by beating Mallorca on penalties in 2024.",
+      'Nicknamed Los Leones ("The Lions") and plays at San Mam\xE9s in Bilbao.'
+    ],
+    explanation: "Athletic Club boast 8 La Liga titles and 24 Copas del Rey while upholding their proud Basque-only policy."
+  },
+  {
+    id: "cur-trail-52",
+    type: "club_trail",
+    topic: "Turia Bats",
+    category: "Club",
+    answer: "Valencia",
+    acceptedAliases: ["valencia", "valencia cf"],
+    clues: [
+      "Founded in 1919 at Bar Torino in eastern Spain and bears a famous black bat atop its crest.",
+      "Reached consecutive UEFA Champions League finals in 2000 and 2001 under H\xE9ctor C\xFAper.",
+      "Won two La Liga titles (2002, 2004) and the 2004 UEFA Cup under Rafael Ben\xEDtez.",
+      "Nicknamed Los Che and plays at the steep-terraced Mestalla Stadium."
+    ],
+    explanation: "Valencia CF are six-time La Liga champions whose Mestalla fortress has launched stars like David Villa and David Silva."
+  },
+  {
+    id: "cur-trail-53",
+    type: "club_trail",
+    topic: "Yellow Submarine",
+    category: "Club",
+    answer: "Villarreal",
+    acceptedAliases: ["villarreal", "villarreal cf", "yellow submarine"],
+    clues: [
+      "Representing a town of roughly 50,000 residents in eastern Spain, they first reached La Liga in 1998.",
+      "Reached the 2006 Champions League semi-finals with Juan Rom\xE1n Riquelme and repeated the feat in 2022.",
+      "Defeated Manchester United in an epic 11\u201310 penalty shootout to win the 2021 UEFA Europa League.",
+      'Known worldwide as El Submarino Amarillo ("The Yellow Submarine") at El Madrigal / La Cer\xE1mica.'
+    ],
+    explanation: "Villarreal became the smallest town ever to win a major UEFA club competition in 2021."
+  },
+  {
+    id: "cur-trail-54",
+    type: "club_trail",
+    topic: "Verdiblancos of Seville",
+    category: "Club",
+    answer: "Real Betis",
+    acceptedAliases: ["real betis", "betis"],
+    clues: [
+      "Took their green-and-white stripes after a director brought back Celtic kits from Glasgow in the 1910s.",
+      "Won their lone La Liga title in 1934\u201335 under Irish manager Patrick O\u2019Connell.",
+      "Won the 2022 Copa del Rey at Seville\u2019s La Cartuja with club icon Joaqu\xEDn.",
+      "Known as Los Verdiblancos and fights El Gran Derbi at the Benito Villamar\xEDn."
+    ],
+    explanation: "Real Betis enjoy one of Spain\u2019s largest supporter bases and won three Copas del Rey."
+  },
+  {
+    id: "cur-trail-55",
+    type: "club_trail",
+    topic: "Galician Super Depor",
+    category: "Club",
+    answer: "Deportivo La Coru\xF1a",
+    acceptedAliases: ["deportivo la coruna", "deportivo", "super depor", "deportivo de la coruna"],
+    clues: [
+      "Hailing from Galicia on Spain\u2019s Atlantic northwest coast, founded in 1906.",
+      'Earned the nickname "Super Depor" in the 1990s with Bebeto and Mauro Silva.',
+      "Won Spain\u2019s 1999\u20132000 La Liga title and famously overturned a 4\u20131 deficit to beat AC Milan 4\u20130 in 2004.",
+      "Plays in blue-and-white vertical stripes at the Estadio Riazor."
+    ],
+    explanation: "Deportivo La Coru\xF1a are one of just nine clubs ever to lift the Spanish La Liga championship."
+  },
+  {
+    id: "cur-trail-56",
+    type: "club_trail",
+    topic: "Galician Sky Blues",
+    category: "Club",
+    answer: "Celta Vigo",
+    acceptedAliases: ["celta vigo", "celta", "rc celta"],
+    clues: [
+      "Formed in 1923 via the merger of Real Vigo Sporting and Real Fortuna FC to represent southern Galicia.",
+      'Featured Alexander Mostovoi, Valeri Karpin, and Claude Mak\xE9l\xE9l\xE9 in a dazzling late-1990s "EuroCelta" side.',
+      "Revered all-time top scorer and club legend Iago Aspas.",
+      "Wears sky-blue shirts at the Estadio Abanca-Bala\xEDdos."
+    ],
+    explanation: "RC Celta de Vigo have reached three Copa del Rey finals and the 2017 UEFA Europa League semi-finals."
+  },
+  {
+    id: "cur-trail-57",
+    type: "club_trail",
+    topic: "Barcelona\u2019s Periquitos",
+    category: "Club",
+    answer: "Espanyol",
+    acceptedAliases: ["espanyol", "rcd espanyol"],
+    clues: [
+      "Founded in 1900 by university students as the first Spanish club created strictly by domestic founders.",
+      "Won four Copas del Rey and reached two UEFA Cup finals (1988 and 2007), losing both on penalties.",
+      "Counted Ra\xFAl Tamudo and goalkeeper Ricardo Zamora among their greatest icons.",
+      'Nicknamed Los Periquitos ("The Budgerigars") wearing blue-and-white stripes in Cornell\xE0-El Prat.'
+    ],
+    explanation: "RCD Espanyol are founding La Liga members and contest the Derbi Barcelon\xED."
+  },
+  {
+    id: "cur-trail-58",
+    type: "club_trail",
+    topic: "Principality Challengers",
+    category: "Club",
+    answer: "AS Monaco",
+    acceptedAliases: ["as monaco", "monaco"],
+    clues: [
+      "Play in France\u2019s Ligue 1 despite representing a sovereign microstate on the French Riviera.",
+      "Wears a distinctive red-and-white diagonal shirt designed by Princess Grace Kelly.",
+      "Reached the 2004 Champions League final under Didier Deschamps and stunned PSG to win Ligue 1 in 2016\u201317.",
+      "Plays atop an underground car park at the Stade Louis II."
+    ],
+    explanation: "AS Monaco have won eight French titles and launched Thierry Henry, David Trezeguet, and Kylian Mbapp\xE9."
+  },
+  {
+    id: "cur-trail-59",
+    type: "club_trail",
+    topic: "Rh\xF4ne Dynasty",
+    category: "Club",
+    answer: "Olympique Lyonnais",
+    acceptedAliases: ["olympique lyonnais", "lyon", "ol"],
+    clues: [
+      "Formally created as an independent football club in 1950 after splitting from Lyon Olympique Universitaire.",
+      "Won seven consecutive French Ligue 1 titles between 2002 and 2008.",
+      "Launched Ballon d\u2019Or winner Karim Benzema alongside free-kick wizard Juninho Pernambucano.",
+      'Known as Les Gones ("The Kids") and plays at Groupama Stadium in D\xE9cines.'
+    ],
+    explanation: "Olympique Lyonnais remain the only club to win seven straight French men\u2019s championships."
+  },
+  {
+    id: "cur-trail-60",
+    type: "club_trail",
+    topic: "Northern Mastiffs",
+    category: "Club",
+    answer: "Lille",
+    acceptedAliases: ["lille", "losc lille", "losc"],
+    clues: [
+      "Born in 1944 from the wartime fusion of Olympique Lillois (France\u2019s first pro champions) and SC Fives.",
+      "Completed a famous Ligue 1 and Coupe de France double in 2010\u201311 starring Eden Hazard.",
+      "Shocked super-rich PSG to win the 2020\u201321 Ligue 1 title under Christophe Galtier.",
+      'Nicknamed Les Dogues ("The Mastiffs") and plays at the Stade Pierre-Mauroy.'
+    ],
+    explanation: "LOSC Lille also nurtured stars including Victor Osimhen, Rafael Le\xE3o, and Mike Maignan."
+  },
+  {
+    id: "cur-trail-61",
+    type: "club_trail",
+    topic: "C\xF4te d\u2019Azur Eagles",
+    category: "Club",
+    answer: "Nice",
+    acceptedAliases: ["nice", "ogc nice"],
+    clues: [
+      "Founded in 1904 as a gymnastics club along France\u2019s Mediterranean coast.",
+      "Enjoyed a golden 1950s era winning four French Division 1 championships and two Coupes de France.",
+      "Captained in the 2020s by veteran Brazilian centre-back Dante.",
+      'Nicknamed Les Aiglons ("The Eaglets") wearing red-and-black stripes at the Allianz Riviera.'
+    ],
+    explanation: "OGC Nice boast Just Fontaine\u2019s pre-Reims breakout years alongside four French league crowns."
+  },
+  {
+    id: "cur-trail-62",
+    type: "club_trail",
+    topic: "Sang et Or",
+    category: "Club",
+    answer: "Lens",
+    acceptedAliases: ["lens", "rc lens"],
+    clues: [
+      "Closely tied to northern France\u2019s historic coal-mining heritage, with a miner\u2019s lamp integrated into its crest.",
+      "Lifted their lone French championship in 1997\u201398 before winning the 1999 Coupe de la Ligue.",
+      "Finished one point behind PSG in 2022\u201323 under Franck Haise to return to the Champions League.",
+      'Known as Les Sang et Or ("Blood and Gold") and plays at Stade Bollaert-Delelis.'
+    ],
+    explanation: "RC Lens regularly fill Stade Bollaert-Delelis despite the town\u2019s modest population of ~32,000."
+  },
+  {
+    id: "cur-trail-63",
+    type: "club_trail",
+    topic: "Les Verts Tradition",
+    category: "Club",
+    answer: "Saint-\xC9tienne",
+    acceptedAliases: ["saint-etienne", "saint etienne", "asse", "as saint-etienne"],
+    clues: [
+      "Originated in 1919 as the works team of the Casino grocery store chain, adopting their green shirts from the chain\u2019s livery.",
+      "Reached the 1976 European Cup final against Bayern Munich, famously hitting square goalposts at Hampden Park.",
+      "Held the outright record of 10 French league titles for over 40 years until 2023.",
+      'Nicknamed Les Verts ("The Greens") and plays at Le Chaudron (Stade Geoffroy-Guichard).'
+    ],
+    explanation: "AS Saint-\xC9tienne launched Michel Platini\u2019s late-1970s French dominance before winning a record tenth title in 1981."
+  },
+  {
+    id: "cur-trail-64",
+    type: "club_trail",
+    topic: "Breton Red & Blacks",
+    category: "Club",
+    answer: "Stade Rennais",
+    acceptedAliases: ["stade rennais", "rennes"],
+    clues: [
+      "Founding members of French professional football in 1932 representing Brittany.",
+      "Famed for their elite La Piverdi\xE8re academy producing Ousmane Demb\xE9l\xE9, Eduardo Camavinga, and D\xE9sir\xE9 Dou\xE9.",
+      "Ended a 48-year trophy drought by beating PSG on penalties in the 2019 Coupe de France final.",
+      "Plays in red and black at Roazhon Park in western France."
+    ],
+    explanation: "Stade Rennais\u2019 youth academy has produced a remarkable wave of French World Cup and Champions League talent."
+  },
+  {
+    id: "cur-trail-65",
+    type: "club_trail",
+    topic: "Eindhoven Lightbulbs",
+    category: "Club",
+    answer: "PSV Eindhoven",
+    acceptedAliases: ["psv eindhoven", "psv"],
+    clues: [
+      "Founded in 1913 as a sports club for workers at the Philips electronics factory.",
+      "Won the 1978 UEFA Cup and lifted the 1988 European Cup on penalties in Stuttgart under Guus Hiddink.",
+      "Launched early European careers of Rom\xE1rio, Ronaldo Naz\xE1rio, Ruud van Nistelrooy, and Arjen Robben.",
+      "Plays in red-and-white stripes at the Philips Stadion in the Netherlands."
+    ],
+    explanation: "PSV Eindhoven are one of the Netherlands\u2019 traditional Big Three with over 25 Eredivisie titles."
+  },
+  {
+    id: "cur-trail-66",
+    type: "club_trail",
+    topic: "Rotterdam Pride",
+    category: "Club",
+    answer: "Feyenoord",
+    acceptedAliases: ["feyenoord", "feyenoord rotterdam"],
+    clues: [
+      "Founded in 1908 in the pub De Vereeniging and cycled through four club names before adopting their district\u2019s title.",
+      "Became the first Dutch club to win the European Cup by defeating Celtic in 1970.",
+      "Won two UEFA Cups (1974, 2002) and lifted the 2022\u201323 Eredivisie under Arne Slot.",
+      "Plays at the iconic De Kuip stadium in Rotterdam."
+    ],
+    explanation: "Feyenoord won their 16th Dutch championship in 2023 and remain proud holders of the 1970 European Cup."
+  },
+  {
+    id: "cur-trail-67",
+    type: "club_trail",
+    topic: "Cheese City Tacticians",
+    category: "Club",
+    answer: "AZ Alkmaar",
+    acceptedAliases: ["az alkmaar", "az"],
+    clues: [
+      "Formed in 1967 from the merger of Alkmaar \u201954 and FC Zaanstreek.",
+      "Reached the 1981 UEFA Cup final while winning their first Dutch Eredivisie championship the same year.",
+      "Claimed a second Eredivisie crown in 2008\u201309 managed by Louis van Gaal.",
+      "Plays in red-and-white north of Amsterdam at the AFAS Stadion."
+    ],
+    explanation: "AZ Alkmaar won the 2022\u201323 UEFA Youth League and regularly punch above their weight in Dutch football."
+  },
+  {
+    id: "cur-trail-68",
+    type: "club_trail",
+    topic: "Lisbon Lions",
+    category: "Club",
+    answer: "Sporting CP",
+    acceptedAliases: ["sporting cp", "sporting lisbon", "sporting"],
+    clues: [
+      "Formed in 1906 by aristocratic brothers Jos\xE9 Alvalade and backers aiming to build Europe\u2019s finest multisport club.",
+      "Won the 1964 European Cup Winners\u2019 Cup and produced Ballon d\u2019Or winners Lu\xEDs Figo and Cristiano Ronaldo.",
+      "Ended a 19-year league drought in 2021 and repeated in 2024\u201325 with striker Viktor Gy\xF6keres.",
+      "Wears green-and-white horizontal hoops at Est\xE1dio Jos\xE9 Alvalade in Lisbon."
+    ],
+    explanation: "Sporting Clube de Portugal\u2019s Alcochete academy trained two Portuguese Ballon d\u2019Or winners plus Rafael Le\xE3o and Bruno Fernandes."
+  },
+  {
+    id: "cur-trail-69",
+    type: "club_trail",
+    topic: "Glasgow Blue",
+    category: "Club",
+    answer: "Rangers",
+    acceptedAliases: ["rangers", "rangers fc"],
+    clues: [
+      "Founded in 1872 by four teenage rowing enthusiasts in Glasgow\u2019s West End.",
+      "Won the 1972 European Cup Winners\u2019 Cup in Barcelona and reached UEFA Cup/Europa League finals in 2008 and 2022.",
+      "Rebuilt from Scotland\u2019s fourth tier in 2012 to lift an unbeaten 55th Scottish league title under Steven Gerrard in 2021.",
+      "Known as The Gers / Teddy Bears and plays at Ibrox Stadium."
+    ],
+    explanation: "Rangers share the world-record tally of 55 top-flight Scottish championships and contest the Old Firm derby."
+  },
+  {
+    id: "cur-trail-70",
+    type: "club_trail",
+    topic: "Granite City Dons",
+    category: "Club",
+    answer: "Aberdeen",
+    acceptedAliases: ["aberdeen", "aberdeen fc", "the dons"],
+    clues: [
+      "Formed in 1903 from three local clubs in Scotland\u2019s northeast granite port.",
+      "Ended the Old Firm\u2019s Scottish title stranglehold in 1980 under a young Sir Alex Ferguson.",
+      "Beat Bayern Munich and stunned Real Madrid 2\u20131 in Gothenburg to lift the 1983 Cup Winners\u2019 Cup and European Super Cup.",
+      "Nicknamed the Dons, wearing all-red at Pittodrie Stadium."
+    ],
+    explanation: "Aberdeen remain the last club outside Celtic and Rangers to win the Scottish top-flight league (1985) and won Europe\u2019s Super Cup."
+  },
+  {
+    id: "cur-trail-71",
+    type: "club_trail",
+    topic: "Turkish European Pioneers",
+    category: "Club",
+    answer: "Galatasaray",
+    acceptedAliases: ["galatasaray", "galatasaray sk", "gala"],
+    clues: [
+      "Founded in 1905 by students at an elite Istanbul high school, initially playing in red-and-white before adopting yellow-and-red.",
+      "Still the only Turkish club to win a major UEFA trophy, beating Arsenal on penalties in the 2000 UEFA Cup final.",
+      "Followed up months later by beating Real Madrid to win the 2000 UEFA Super Cup.",
+      'Nicknamed Cimbom ("Aslanlar") and plays at RAMS Park on Istanbul\u2019s European side.'
+    ],
+    explanation: "Galatasaray hold Turkey\u2019s record for S\xFCper Lig championships and featured legends like Gheorghe Hagi and Hakan \u015E\xFCk\xFCr."
+  },
+  {
+    id: "cur-trail-72",
+    type: "club_trail",
+    topic: "Asian-Side Canaries",
+    category: "Club",
+    answer: "Fenerbah\xE7e",
+    acceptedAliases: ["fenerbahce", "fenerbahce sk"],
+    clues: [
+      "Founded secretly in Kad\u0131k\xF6y on Istanbul\u2019s Anatolian side in 1907 under Ottoman restrictions.",
+      "Named after a historic lighthouse cape and represented by yellow-and-navy stripes.",
+      "Coached in recent years by icons from Zico (2008 UCL quarters) to Jos\xE9 Mourinho.",
+      'Nicknamed Sar\u0131 Kanaryalar ("Yellow Canaries") at \u015E\xFCkr\xFC Saraco\u011Flu Stadium.'
+    ],
+    explanation: "Fenerbah\xE7e boast 19 S\xFCper Lig titles (28 Turkish championships overall) and one of world football\u2019s fiercest rivalries."
+  },
+  {
+    id: "cur-trail-73",
+    type: "club_trail",
+    topic: "Black Eagles of Istanbul",
+    category: "Club",
+    answer: "Be\u015Fikta\u015F",
+    acceptedAliases: ["besiktas", "besiktas jk"],
+    clues: [
+      "Founded in 1903 as Turkey\u2019s oldest registered sports club and carries the Turkish national flag directly on its badge.",
+      "Achieved the only unbeaten S\xFCper Lig season in Turkish football history in 1991\u201392.",
+      "Rebuilt Vodafone Park / T\xFCpra\u015F Stadium overlooking the Bosphorus Strait.",
+      'Nicknamed Kara Kartallar ("Black Eagles") wearing black-and-white stripes.'
+    ],
+    explanation: "Be\u015Fikta\u015F form Istanbul\u2019s historic Big Three alongside Galatasaray and Fenerbah\xE7e."
+  },
+  {
+    id: "cur-trail-74",
+    type: "club_trail",
+    topic: "Piraeus Legend",
+    category: "Club",
+    answer: "Olympiacos",
+    acceptedAliases: ["olympiacos", "olympiakos"],
+    clues: [
+      "Founded in 1925 in the port city of Piraeus with a laurel-crowned youth profile on its crest.",
+      "Hold Greece\u2019s overwhelming record of more than 45 Super League titles.",
+      "Became the first Greek club ever to win a senior UEFA club competition by lifting the 2024 Conference League in Athens.",
+      'Nicknamed Thrylos ("The Legend") wearing red-and-white stripes.'
+    ],
+    explanation: "Olympiacos won both the UEFA Youth League and senior UEFA Europa Conference League in a historic 2024 double."
+  },
+  {
+    id: "cur-trail-75",
+    type: "club_trail",
+    topic: "Athens Shamrock",
+    category: "Club",
+    answer: "Panathinaikos",
+    acceptedAliases: ["panathinaikos", "pao"],
+    clues: [
+      "Founded in 1908 by Giorgos Kalafatis and carries a green shamrock crest.",
+      "Remains the only Greek club ever to reach the European Cup / Champions League final, doing so at Wembley in 1971.",
+      "Managed in that famous 1971 European run by Hungarian legend Ferenc Pusk\xE1s.",
+      "Nicknamed The Greens (To Trifylli) and contests Greece\u2019s Derby of the Eternal Enemies."
+    ],
+    explanation: "Panathinaikos are 20-time Greek champions famous for their historic European campaigns."
+  },
+  {
+    id: "cur-trail-76",
+    type: "club_trail",
+    topic: "Flanders Blues",
+    category: "Club",
+    answer: "Club Brugge",
+    acceptedAliases: ["club brugge", "brugge"],
+    clues: [
+      'Founded in 1891 in West Flanders and nicknamed Blauw-Zwart ("Blue-Black").',
+      "Coached by Ernst Happel in the late 1970s, losing both the 1976 UEFA Cup and 1978 European Cup finals to Liverpool.",
+      "Remain the only Belgian club ever to play in a European Cup final.",
+      "Plays at the Jan Breydel Stadium in the medieval canal city of Bruges."
+    ],
+    explanation: "Club Brugge dominate modern Belgian football with nearly 20 Pro League championships."
+  },
+  {
+    id: "cur-trail-77",
+    type: "club_trail",
+    topic: "Brussels Mauves",
+    category: "Club",
+    answer: "Anderlecht",
+    acceptedAliases: ["anderlecht", "rsc anderlecht"],
+    clues: [
+      "Founded in 1908 in a Brussels suburb and famous for its signature purple-and-white kits.",
+      "Record 34-time Belgian First Division champions who won two Cup Winners\u2019 Cups (1976, 1978) and a UEFA Cup (1983).",
+      "Neerpede academy developed Vincent Kompany, Romelu Lukaku, Youri Tielemans, and J\xE9r\xE9my Doku.",
+      "Plays at Lotto Park in Brussels."
+    ],
+    explanation: "RSC Anderlecht remain Belgium\u2019s most decorated domestic and European club."
+  },
+  {
+    id: "cur-trail-78",
+    type: "club_trail",
+    topic: "Alpine Talent Mill",
+    category: "Club",
+    answer: "Red Bull Salzburg",
+    acceptedAliases: ["red bull salzburg", "rb salzburg", "salzburg"],
+    clues: [
+      "Originally established as Austria Salzburg in 1933 and reached the 1994 UEFA Cup final.",
+      "Won ten consecutive Austrian Bundesliga titles from 2014 through 2023.",
+      "Served as the European springboard for Sadio Man\xE9, Erling Haaland, and Dominik Szoboszlai.",
+      "Plays in white-and-red in Mozart\u2019s birthplace city."
+    ],
+    explanation: "FC Red Bull Salzburg won the 2017 UEFA Youth League and became Europe\u2019s premier talent accelerator."
+  },
+  {
+    id: "cur-trail-79",
+    type: "club_trail",
+    topic: "Donbas Miners",
+    category: "Club",
+    answer: "Shakhtar Donetsk",
+    acceptedAliases: ["shakhtar donetsk", "shakhtar"],
+    clues: [
+      "Founded in 1936 as a coal miners\u2019 club in eastern Ukraine, featuring crossed hammers on its crest.",
+      "Became the first\u2014and only\u2014Ukrainian club to win the UEFA Cup, defeating Werder Bremen in 2009.",
+      "Built an iconic Brazilian pipeline featuring Fernandinho, Willian, Douglas Costa, and Fred.",
+      "Plays in orange-and-black stripes despite spending years exiled from the Donbass Arena."
+    ],
+    explanation: "FC Shakhtar Donetsk won 15+ Ukrainian Premier League titles and famously beat Real Madrid home and away in 2020."
+  },
+  {
+    id: "cur-trail-80",
+    type: "club_trail",
+    topic: "Kyiv European Pioneers",
+    category: "Club",
+    answer: "Dynamo Kyiv",
+    acceptedAliases: ["dynamo kyiv", "dynamo kiev"],
+    clues: [
+      "Founded in 1927 and won 13 Soviet Top League titles\u2014more than any club in USSR history.",
+      "Coached by tactical visionary Valeriy Lobanovskyi across three legendary spells.",
+      "Won two European Cup Winners\u2019 Cups (1975, 1986) and produced Ballon d\u2019Or winners Oleh Blokhin, Ihor Belanov, and Andriy Shevchenko.",
+      "Wears white-and-blue in Ukraine\u2019s capital city."
+    ],
+    explanation: "Dynamo Kyiv\u2019s Lobanovskyi teams revolutionized pressing and analytics decades before modern football caught up."
+  },
+  {
+    id: "cur-trail-81",
+    type: "club_trail",
+    topic: "Belgrade Champions",
+    category: "Club",
+    answer: "Red Star Belgrade",
+    acceptedAliases: ["red star belgrade", "red star", "crvena zvezda"],
+    clues: [
+      "Founded in 1945 by a youth anti-fascist sports society in Serbia\u2019s capital.",
+      "Still the only Eastern European club besides Steaua Bucharest to win the European Cup.",
+      "Beat Bayern Munich in the semi-finals and Marseille on penalties in Bari to win the 1991 European Cup.",
+      "Nicknamed Crvena Zvezda and plays in front of the Delije at the Marakana."
+    ],
+    explanation: "Red Star Belgrade\u2019s 1991 golden generation starred Robert Prosine\u010Dki, Darko Pan\u010Dev, Dejan Savi\u0107evi\u0107, and Sini\u0161a Mihajlovi\u0107."
+  },
+  {
+    id: "cur-trail-82",
+    type: "club_trail",
+    topic: "Zagreb Blues",
+    category: "Club",
+    answer: "Dinamo Zagreb",
+    acceptedAliases: ["dinamo zagreb", "gnk dinamo zagreb"],
+    clues: [
+      "Founded in 1945 in Croatia\u2019s capital on the heritage of pre-war Gra\u0111anski.",
+      "Developed World Cup finalists Luka Modri\u0107, Mateo Kova\u010Di\u0107, Jo\u0161ko Gvardiol, and Marcelo Brozovi\u0107.",
+      "Staged a famous 3\u20130 comeback against Jos\xE9 Mourinho\u2019s Tottenham in 2021 via Mislav Or\u0161i\u0107\u2019s hat-trick.",
+      'Nicknamed Plavi ("The Blues") and plays at Stadion Maksimir.'
+    ],
+    explanation: "GNK Dinamo Zagreb have dominated Croatian league football while running one of Europe\u2019s best academies."
+  },
+  {
+    id: "cur-trail-83",
+    type: "club_trail",
+    topic: "Prague Iron",
+    category: "Club",
+    answer: "Sparta Prague",
+    acceptedAliases: ["sparta prague", "ac sparta prague", "sparta praha"],
+    clues: [
+      "Founded in 1893 in Prague and wore dark maroon kits inspired by Arsenal since 1906.",
+      'Nicknamed "Iron Sparta" during the interwar Mitropa Cup dynasty.',
+      "Nurtured Pavel Nedv\u011Bd, Tom\xE1\u0161 Rosick\xFD, and Petr \u010Cech before their moves across Europe.",
+      "Plays at Stadion Letn\xE1 across the Vltava River from city rivals Slavia."
+    ],
+    explanation: "AC Sparta Prague are the Czech Republic\u2019s most decorated club with over 35 combined Czechoslovak and Czech titles."
+  },
+  {
+    id: "cur-trail-84",
+    type: "club_trail",
+    topic: "Seville Heroes of 1986",
+    category: "Club",
+    answer: "Steaua Bucharest",
+    acceptedAliases: ["steaua bucharest", "fcsb", "steaua"],
+    clues: [
+      "Founded in 1947 as the sports club of the Romanian Army before entering the modern Liga I era.",
+      "Went a European-record 104 league matches undefeated between 1986 and 1989.",
+      "Stunned Barcelona in Seville to win the 1986 European Cup after Helmuth Duckadam saved all four shootout penalties.",
+      "Represents Romania\u2019s capital city in red-and-blue."
+    ],
+    explanation: "Steaua Bucharest remain the first Eastern European club ever to lift the European Cup."
+  },
+  {
+    id: "cur-trail-85",
+    type: "club_trail",
+    topic: "Budapest Greens",
+    category: "Club",
+    answer: "Ferencv\xE1ros",
+    acceptedAliases: ["ferencvaros", "fradi", "ferencvarosi tc"],
+    clues: [
+      "Founded in 1899 in Budapest\u2019s 9th district and nicknamed Fradi.",
+      "Produced Hungary\u2019s lone Ballon d\u2019Or winner Fl\xF3ri\xE1n Albert in 1967.",
+      "Won the 1965 Inter-Cities Fairs Cup by beating Juventus in Turin.",
+      "Wears green-and-white stripes at Groupama Ar\xE9na on the Danube."
+    ],
+    explanation: "Ferencv\xE1rosi TC hold over 35 Hungarian league championships\u2014comfortably the nation\u2019s all-time leaders."
+  },
+  {
+    id: "cur-trail-86",
+    type: "club_trail",
+    topic: "Bundesliga Dinosaur",
+    category: "Club",
+    answer: "Hamburger SV",
+    acceptedAliases: ["hamburger sv", "hamburg", "hsv"],
+    clues: [
+      "Traced to 1887 as Germany\u2019s oldest football institution carrying a blue-and-black diamond crest.",
+      "Were the sole founding Bundesliga side never to suffer relegation until dropping down in 2018.",
+      "Won the 1983 European Cup in Athens via Felix Magath\u2019s strike against Juventus.",
+      "Nicknamed Der Dino and plays at the Volksparkstadion in northern Germany."
+    ],
+    explanation: "Hamburger SV won six German championships and signed Kevin Keegan during their golden 1970s\u201380s spell."
+  },
+  {
+    id: "cur-trail-87",
+    type: "club_trail",
+    topic: "Weser River Greens",
+    category: "Club",
+    answer: "Werder Bremen",
+    acceptedAliases: ["werder bremen", "bremen", "sv werder bremen"],
+    clues: [
+      "Founded in 1899 by 16-year-old students who won a football as a tug-of-war prize.",
+      "Won the 1992 European Cup Winners\u2019 Cup under Otto Rehhagel.",
+      "Completed a Bundesliga and DFB-Pokal double in 2003\u201304 under Thomas Schaaf with A\xEDlton and Micoud.",
+      "Plays in green-and-white along the River Weser at the Weserstadion."
+    ],
+    explanation: "SV Werder Bremen are four-time German champions famed for miracle European nights at the Weserstadion."
+  },
+  {
+    id: "cur-trail-88",
+    type: "club_trail",
+    topic: "Swabian Chest Stripe",
+    category: "Club",
+    answer: "VfB Stuttgart",
+    acceptedAliases: ["vfb stuttgart", "stuttgart"],
+    clues: [
+      "Founded in 1893 as a rugby club before adding football in 1912 and adopting a bold red chest band in 1925.",
+      "Won three Bundesliga titles (1984, 1992, 2007) alongside two earlier German championships.",
+      "Finished runners-up ahead of Bayern Munich in 2023\u201324 under Sebastian Hoene\xDF and won the 2025 DFB-Pokal.",
+      "Plays in Swabia at the MHPArena beside Germany\u2019s famed automotive plants."
+    ],
+    explanation: "VfB Stuttgart launched stars including J\xFCrgen Klinsmann, Mario G\xF3mez, Joshua Kimmich, and Antonio R\xFCdiger."
+  },
+  {
+    id: "cur-trail-89",
+    type: "club_trail",
+    topic: "Main River Eagles",
+    category: "Club",
+    answer: "Eintracht Frankfurt",
+    acceptedAliases: ["eintracht frankfurt", "frankfurt", "sge"],
+    clues: [
+      "Carries the crowned red eagle of its city coat of arms on its crest.",
+      "Reached the 1960 European Cup final at Hampden Park, losing 7\u20133 to Real Madrid in one of football\u2019s greatest matches.",
+      "Won the 1980 UEFA Cup and ended a 42-year European wait by winning the 2022 Europa League undefeated.",
+      'Known as Die Adler ("The Eagles") and plays at Deutsche Bank Park.'
+    ],
+    explanation: "Eintracht Frankfurt conquered Barcelona\u2019s Camp Nou with 30,000 travelling fans en route to the 2022 Europa League title."
+  },
+  {
+    id: "cur-trail-90",
+    type: "club_trail",
+    topic: "Ruhr Royal Blues",
+    category: "Club",
+    answer: "Schalke 04",
+    acceptedAliases: ["schalke 04", "schalke", "fc schalke 04"],
+    clues: [
+      'Founded in 1904 by miners in Gelsenkirchen and nicknamed Die Knappen ("The Miners").',
+      "Won seven German championships between 1934 and 1958, though none since the Bundesliga launched in 1963.",
+      'Stunned Inter Milan on penalties to win the 1997 UEFA Cup as the "Eurofighters."',
+      "Plays in royal blue at the Veltins-Arena in Germany\u2019s Ruhr region."
+    ],
+    explanation: "FC Schalke 04\u2019s Knappenschmiede academy developed Manuel Neuer, Mesut \xD6zil, Leroy San\xE9, and Julian Draxler."
+  },
+  {
+    id: "cur-trail-91",
+    type: "club_trail",
+    topic: "Fohlenelf Legends",
+    category: "Club",
+    answer: "Borussia M\xF6nchengladbach",
+    acceptedAliases: ["borussia monchengladbach", "monchengladbach", "gladbach", "bmg"],
+    clues: [
+      'Earned the nickname Die Fohlen ("The Foals") in the late 1960s for their fast, youthful attacking football.',
+      "Won five Bundesliga titles in the 1970s powered by G\xFCnter Netzer, Jupp Heynckes, and Allan Simonsen.",
+      "Captured two UEFA Cups (1975, 1979) and reached the 1977 European Cup final.",
+      "Plays in green, black, and white at Borussia-Park."
+    ],
+    explanation: "Borussia M\xF6nchengladbach remain one of German football\u2019s most historic 1970s powerhouses."
+  },
+  {
+    id: "cur-trail-92",
+    type: "club_trail",
+    topic: "Saxony Contenders",
+    category: "Club",
+    answer: "RB Leipzig",
+    acceptedAliases: ["rb leipzig", "leipzig"],
+    clues: [
+      "Formed in 2009 after acquiring the fifth-tier playing licence of SSV Markranst\xE4dt.",
+      "Earned four promotions in seven years to debut in the Bundesliga in 2016\u201317.",
+      "Reached the 2020 UEFA Champions League semi-finals and lifted consecutive DFB-Pokals in 2022 and 2023.",
+      "Known as Die Roten Bullen and plays at the Red Bull Arena in eastern Germany."
+    ],
+    explanation: "RB Leipzig\u2019s rapid rise transformed them into regular German Champions League contenders."
+  },
+  {
+    id: "cur-trail-93",
+    type: "club_trail",
+    topic: "La Bombonera Giants",
+    category: "Club",
+    answer: "Boca Juniors",
+    acceptedAliases: ["boca juniors", "boca"],
+    clues: [
+      "Chose their blue-and-gold colours after founders resolved to adopt the flag of the next ship entering Buenos Aires port\u2014a Swedish freighter.",
+      "Nurtured Diego Maradona, Juan Rom\xE1n Riquelme, and Carlos Tevez.",
+      "Won six Copa Libertadores trophies and three Intercontinental Cups (including beating Real Madrid in 2000).",
+      "Nicknamed Los Xeneizes and plays inside the steep-walled La Bombonera."
+    ],
+    explanation: "Club Atl\xE9tico Boca Juniors contest the Supercl\xE1sico and rank among the most passionate clubs on Earth."
+  },
+  {
+    id: "cur-trail-94",
+    type: "club_trail",
+    topic: "Buenos Aires Millionaires",
+    category: "Club",
+    answer: "River Plate",
+    acceptedAliases: ["river plate", "ca river plate"],
+    clues: [
+      "Took their English-language name after co-founders saw crates stamped with their city\u2019s estuary title on the docks.",
+      "Produced Alfredo Di St\xE9fano, Omar S\xEDvori, Hern\xE1n Crespo, Enzo Fern\xE1ndez, and Juli\xE1n \xC1lvarez.",
+      "Defeated arch-rivals Boca Juniors in Madrid to lift the historic 2018 Copa Libertadores.",
+      "Nicknamed Los Millonarios, wearing a red diagonal sash at El Monumental."
+    ],
+    explanation: "Club Atl\xE9tico River Plate hold the record for Argentine Primera Divisi\xF3n league championships."
+  },
+  {
+    id: "cur-trail-95",
+    type: "club_trail",
+    topic: "Rio\u2019s Rubro-Negro",
+    category: "Club",
+    answer: "Flamengo",
+    acceptedAliases: ["flamengo", "cr flamengo"],
+    clues: [
+      "Started in 1895 as a rowing club in Rio de Janeiro before adding football in 1911.",
+      "Thrived in the early 1980s led by Zico, beating Liverpool 3\u20130 in the 1981 Intercontinental Cup.",
+      "Boasts the largest domestic fanbase in Brazil and won Copa Libertadores titles in 2019 and 2022.",
+      "Known as Meng\xE3o (Rubro-Negro) and shares the iconic Maracan\xE3 Stadium."
+    ],
+    explanation: "Clube de Regatas do Flamengo never dropped out of Brazil\u2019s top division and won three Copa Libertadores crowns."
+  },
+  {
+    id: "cur-trail-96",
+    type: "club_trail",
+    topic: "S\xE3o Paulo Verd\xE3o",
+    category: "Club",
+    answer: "Palmeiras",
+    acceptedAliases: ["palmeiras", "se palmeiras"],
+    clues: [
+      "Founded in 1914 as Palestra It\xE1lia by S\xE3o Paulo\u2019s Italian community before renaming during World War II.",
+      "Named Brazil\u2019s greatest 20th-century domestic league winner and won the 2020 and 2021 Copas Libertadores back-to-back.",
+      "Academy launched Gabriel Jesus, Endrick, and Est\xEAv\xE3o Willian.",
+      'Known as O Verd\xE3o ("The Big Green") and plays at Allianz Parque.'
+    ],
+    explanation: "Sociedade Esportiva Palmeiras hold the all-time record for Brazilian S\xE9rie A league championships."
+  },
+  {
+    id: "cur-trail-97",
+    type: "club_trail",
+    topic: "Pel\xE9\u2019s Port City",
+    category: "Club",
+    answer: "Santos",
+    acceptedAliases: ["santos", "santos fc"],
+    clues: [
+      "Founded in 1912 on the coast of S\xE3o Paulo state and switched early to all-white uniforms.",
+      "Became global legends in the 1960s behind Pel\xE9, winning two Copas Libertadores and two Intercontinental Cups.",
+      "Later won the 2011 Copa Libertadores spearheaded by a teenage Neymar.",
+      'Nicknamed Peixe ("The Fish") and plays at historic Vila Belmiro.'
+    ],
+    explanation: 'Santos FC famously fielded "Os Sant\xE1sticos," turning club friendlies worldwide into box-office tours.'
+  },
+  {
+    id: "cur-trail-98",
+    type: "club_trail",
+    topic: "Tricolor Paulista",
+    category: "Club",
+    answer: "S\xE3o Paulo",
+    acceptedAliases: ["sao paulo", "s\xE3o paulo", "sao paulo fc"],
+    clues: [
+      "Formed in 1930 and refounded in 1935, adopting black, white, and red stripes from the state\u2019s colours.",
+      "Won back-to-back Copas Libertadores and Intercontinental Cups (1992, 1993) under Tel\xEA Santana.",
+      "Won a third Intercontinental/Club World Cup in 2005 led by 131-goal goalkeeper Rog\xE9rio Ceni.",
+      "Known as Tricolor Paulista and plays at the Est\xE1dio do Morumbi."
+    ],
+    explanation: "S\xE3o Paulo FC are the only Brazilian club to win three World Club championships (1992, 1993, 2005)."
+  },
+  {
+    id: "cur-trail-99",
+    type: "club_trail",
+    topic: "King of Cups",
+    category: "Club",
+    answer: "Independiente",
+    acceptedAliases: ["independiente", "ca independiente"],
+    clues: [
+      "Established in 1905 in Avellaneda after young clerks broke away from a department store team.",
+      "Switched to bright red kits after watching touring Nottingham Forest in 1908.",
+      "Won an all-time record seven Copa Libertadores titles, including four straight from 1972 to 1975.",
+      'Known as El Rey de Copas ("The King of Cups") in Argentine football.'
+    ],
+    explanation: "Club Atl\xE9tico Independiente nurtured Sergio Ag\xFCero and lifted 18 major international trophies."
+  },
+  {
+    id: "cur-trail-100",
+    type: "club_trail",
+    topic: "Montevideo Carboneros",
+    category: "Club",
+    answer: "Pe\xF1arol",
+    acceptedAliases: ["penarol", "pe\xF1arol", "ca penarol"],
+    clues: [
+      "Roots trace to 1891 railway workers at the Central Uruguay Railway Cricket Club in Montevideo.",
+      "Won the inaugural edition of the Copa Libertadores in 1960 and defended it in 1961.",
+      "Collected five Copas Libertadores and three Intercontinental Cups (beating Real Madrid, Benfica, and Aston Villa).",
+      'Nicknamed Los Carboneros ("The Coal Miners") wearing yellow-and-black stripes.'
+    ],
+    explanation: "Club Atl\xE9tico Pe\xF1arol contest Uruguay\u2019s Supercl\xE1sico against Nacional and rank among South America\u2019s founding giants."
+  },
+  {
+    id: "cur-trail-101",
+    type: "club_trail",
+    topic: "Uruguayan Tricolores",
+    category: "Club",
+    answer: "Nacional",
+    acceptedAliases: ["nacional", "club nacional de football"],
+    clues: [
+      "Founded in 1899 by Uruguayan university students as South America\u2019s first club formed strictly for local citizens rather than British expats.",
+      "Plays at Gran Parque Central, which staged the first matches of the inaugural 1930 FIFA World Cup.",
+      "Won three Copas Libertadores and three Intercontinental Cups (1971, 1980, 1988).",
+      "Launched Luis Su\xE1rez and wears white, blue, and red in Montevideo."
+    ],
+    explanation: "Club Nacional de Football boast three undefeated Intercontinental Cup wins and over 45 Uruguayan league titles."
+  },
+  {
+    id: "cur-trail-102",
+    type: "club_trail",
+    topic: "Azteca Eagles",
+    category: "Club",
+    answer: "Club Am\xE9rica",
+    acceptedAliases: ["club america", "club am\xE9rica", "america"],
+    clues: [
+      "Founded on October 12, 1916\u2014Columbus Day\u2014inspired by two college teams combining across the Americas.",
+      "Hold the all-time records for both Mexican Liga MX titles and CONCACAF Champions Cup trophies.",
+      "Produced Mexican legends Cuauht\xE9moc Blanco, Guillermo Ochoa, and Ra\xFAl Jim\xE9nez.",
+      'Nicknamed Las \xC1guilas ("The Eagles") and plays at the cavernous Estadio Azteca.'
+    ],
+    explanation: "Club Am\xE9rica dominate Mexican club honours and recently swept a rare Liga MX tricampeonato."
+  },
+  {
+    id: "cur-trail-103",
+    type: "club_trail",
+    topic: "MLS Trailblazers",
+    category: "Club",
+    answer: "LA Galaxy",
+    acceptedAliases: ["la galaxy", "los angeles galaxy", "galaxy"],
+    clues: [
+      "Charter member of Major League Soccer in 1996, named to evoke Hollywood stars.",
+      "Triggered MLS\u2019s Designated Player rule in 2007 by signing global icon David Beckham.",
+      "Fielded Landon Donovan, Robbie Keane, and Zlatan Ibrahimovi\u0107 while winning an MLS-record six MLS Cups.",
+      "Plays in Carson near Los Angeles and won their sixth MLS Cup in 2024."
+    ],
+    explanation: "LA Galaxy lead all Major League Soccer franchises with six MLS Cup championships."
+  },
+  {
+    id: "cur-trail-104",
+    type: "club_trail",
+    topic: "South Florida Herons",
+    category: "Club",
+    answer: "Inter Miami",
+    acceptedAliases: ["inter miami", "inter miami cf"],
+    clues: [
+      "Co-owned by David Beckham and unveiled in South Florida before debuting in Major League Soccer in 2020.",
+      "Crest depicts two white herons standing back-to-back with interlocked legs.",
+      "Transformed global attention in 2023 by signing Lionel Messi alongside Sergio Busquets, Jordi Alba, and Luis Su\xE1rez.",
+      "Wears distinctive pink shirts and won the 2024 MLS Supporters\u2019 Shield and 2025 MLS Cup."
+    ],
+    explanation: "Inter Miami CF captured the 2023 Leagues Cup, 2024 Supporters\u2019 Shield, and 2025 MLS Cup."
+  },
+  {
+    id: "cur-trail-105",
+    type: "club_trail",
+    topic: "Riyadh Blue Waves",
+    category: "Club",
+    answer: "Al Hilal",
+    acceptedAliases: ["al hilal", "al-hilal"],
+    clues: [
+      'Founded in Riyadh in 1957 as "Olympic Club" before King Saud renamed it to symbolize a crescent moon.',
+      "Hold the all-time Asian Football Confederation record with four Asian Champions League titles.",
+      "Set a Guinness World Record streak of 34 consecutive competitive wins during 2023\u201324 under Jorge Jesus.",
+      "Plays in royal blue in Saudi Arabia\u2019s capital."
+    ],
+    explanation: "Al Hilal SFC are the most decorated club in Saudi Pro League and AFC Champions League history."
+  },
+  {
+    id: "cur-trail-106",
+    type: "club_trail",
+    topic: "Cairo Red Devils",
+    category: "Club",
+    answer: "Al Ahly",
+    acceptedAliases: ["al ahly", "al-ahly"],
+    clues: [
+      "Founded in Cairo in 1907 as a patriotic social club supporting Egyptian independence students.",
+      "Voted CAF African Club of the Century in 2000.",
+      "Hold the overwhelming all-time record for CAF Champions League titles (12) and Egyptian Premier League crowns (40+).",
+      "Nicknamed the Red Devils in Cairo, playing in front of passionate fans at Cairo International Stadium."
+    ],
+    explanation: "Al Ahly SC of Egypt stand among the most trophy-laden football clubs anywhere on Earth."
+  }
+];
+
 // src/data/rareCallBankPart1.ts
 var RARE_CALL_ENTRIES_PART_1 = [
   // ==========================================
@@ -15040,6 +16364,1859 @@ var RARE_CALL_BANK_ENTRIES = [
 ];
 var RARE_CALL_BANK = RARE_CALL_BANK_ENTRIES.map(buildRareCallQuestion);
 
+// src/data/trueFalseBank.ts
+var EXTRA_TRUE_FALSE_BANK = [
+  {
+    id: "cur-tf-17",
+    type: "true_false",
+    topic: "World Cup Scoring",
+    statement: "Miroslav Klose scored all 16 of his men\u2019s FIFA World Cup goals across four separate tournaments.",
+    isTrue: true,
+    explanation: "True! Klose scored 5 in 2002, 5 in 2006, 4 in 2010, and 2 in 2014 to finish with 16 World Cup goals."
+  },
+  {
+    id: "cur-tf-18",
+    type: "true_false",
+    topic: "Premier League History",
+    statement: "Manchester United have won more Premier League titles (since 1992) than all London clubs combined.",
+    isTrue: true,
+    explanation: "True! Manchester United have 13 Premier League titles; Chelsea (5) and Arsenal (4 including 2025\u201326) combine for 9."
+  },
+  {
+    id: "cur-tf-19",
+    type: "true_false",
+    topic: "European Cup Lore",
+    statement: "AC Milan have won more UEFA Champions League / European Cup titles than any other Italian club.",
+    isTrue: true,
+    explanation: "True! AC Milan lead Italy with 7 European Cups/Champions Leagues, ahead of Inter Milan (3) and Juventus (2)."
+  },
+  {
+    id: "cur-tf-20",
+    type: "true_false",
+    topic: "Ballon d\u2019Or Firsts",
+    statement: "Stanley Matthews won the inaugural Ballon d\u2019Or award in 1956 at the age of 41.",
+    isTrue: true,
+    explanation: "True! Blackpool and England winger Stanley Matthews won the very first Ballon d\u2019Or in 1956."
+  },
+  {
+    id: "cur-tf-21",
+    type: "true_false",
+    topic: "Champions League Hat-Tricks",
+    statement: "Cristiano Ronaldo scored at least one hat-trick in every UEFA Champions League campaign he played with Real Madrid.",
+    isTrue: false,
+    explanation: "Myth! Ronaldo scored seven Champions League hat-tricks for Real Madrid, but did not record one in every single season (for example, 2009\u201310 through 2011\u201312 and 2017\u201318)."
+  },
+  {
+    id: "cur-tf-22",
+    type: "true_false",
+    topic: "English Domestic Cups",
+    statement: "Arsenal hold the all-time record for the most men\u2019s FA Cup titles won.",
+    isTrue: true,
+    explanation: "True! Arsenal have lifted the FA Cup 14 times, ahead of Manchester United on 13."
+  },
+  {
+    id: "cur-tf-23",
+    type: "true_false",
+    topic: "World Cup Hosts",
+    statement: "Brazil is the only nation to have played in every single men\u2019s FIFA World Cup tournament since 1930.",
+    isTrue: true,
+    explanation: "True! Brazil have qualified for and competed in every edition of the men\u2019s FIFA World Cup."
+  },
+  {
+    id: "cur-tf-24",
+    type: "true_false",
+    topic: "Premier League Numbers",
+    statement: "Ryan Giggs scored in every single season of the Premier League from 1992\u201393 through 2012\u201313.",
+    isTrue: true,
+    explanation: "True! Giggs scored in 21 consecutive Premier League campaigns before retiring in 2014."
+  },
+  {
+    id: "cur-tf-25",
+    type: "true_false",
+    topic: "World Cup Finals",
+    statement: "The 1994 FIFA World Cup final between Brazil and Italy was the first final decided by a penalty shootout.",
+    isTrue: true,
+    explanation: "True! After a 0\u20130 draw after extra time at the Rose Bowl in Pasadena, Brazil prevailed 3\u20132 on penalties."
+  },
+  {
+    id: "cur-tf-26",
+    type: "true_false",
+    topic: "Transfer History",
+    statement: "Gareth Bale\u2019s 2013 move from Tottenham to Real Madrid was the first transfer in history to surpass \u20AC100 million.",
+    isTrue: true,
+    explanation: "True! Real Madrid paid around \u20AC100.8M to Tottenham in September 2013, breaking Cristiano Ronaldo\u2019s \u20AC94M record."
+  },
+  {
+    id: "cur-tf-27",
+    type: "true_false",
+    topic: "European Championship",
+    statement: "Spain are the only nation to have won back-to-back men\u2019s UEFA European Championships.",
+    isTrue: true,
+    explanation: "True! Spain lifted Euro 2008 and retained the trophy at Euro 2012 (and later won a record fourth Euro in 2024)."
+  },
+  {
+    id: "cur-tf-28",
+    type: "true_false",
+    topic: "Bundesliga Lore",
+    statement: "Robert Lewandowski scored five goals in nine minutes as a substitute for Bayern Munich against Wolfsburg in 2015.",
+    isTrue: true,
+    explanation: "True! Coming on at half-time, Lewandowski struck five times between the 51st and 60th minutes."
+  },
+  {
+    id: "cur-tf-29",
+    type: "true_false",
+    topic: "Champions League Origins",
+    statement: "Liverpool won the UEFA Champions League trophy during the 1990s.",
+    isTrue: false,
+    explanation: "Myth! Liverpool won four European Cups between 1977 and 1984, then waited 21 years until Istanbul 2005."
+  },
+  {
+    id: "cur-tf-30",
+    type: "true_false",
+    topic: "Serie A Records",
+    statement: "Gianluigi Buffon made more than 650 career appearances in Italy\u2019s Serie A.",
+    isTrue: true,
+    explanation: "True! Buffon set the all-time Serie A appearance record with 657 top-flight matches for Parma and Juventus."
+  },
+  {
+    id: "cur-tf-31",
+    type: "true_false",
+    topic: "World Cup Discipline",
+    statement: "Zinedine Zidane was sent off in both the 1998 and 2006 men\u2019s FIFA World Cup tournaments.",
+    isTrue: true,
+    explanation: "True! Zidane received a red card vs Saudi Arabia in 1998 and another in the 2006 final against Italy."
+  },
+  {
+    id: "cur-tf-32",
+    type: "true_false",
+    topic: "Club Crossovers",
+    statement: "Clarence Seedorf won the UEFA Champions League with three different clubs.",
+    isTrue: true,
+    explanation: "True! Seedorf lifted the trophy with Ajax (1995), Real Madrid (1998), and AC Milan (2003, 2007)."
+  },
+  {
+    id: "cur-tf-33",
+    type: "true_false",
+    topic: "Premier League Golden Boot",
+    statement: "Thierry Henry won more Premier League Golden Boot awards than Harry Kane.",
+    isTrue: true,
+    explanation: "True! Thierry Henry won four Premier League Golden Boots (2001\u201302, 2003\u201304, 2004\u201305, 2005\u201306), while Harry Kane won three."
+  },
+  {
+    id: "cur-tf-34",
+    type: "true_false",
+    topic: "World Cup History",
+    statement: "England reached the semi-finals of the FIFA World Cup in 1966, 1990, and 2018.",
+    isTrue: true,
+    explanation: "True! Those three tournaments represent England\u2019s three men\u2019s World Cup semi-final appearances."
+  },
+  {
+    id: "cur-tf-35",
+    type: "true_false",
+    topic: "Champions League Records",
+    statement: "Real Madrid defeated Juventus in the 2017 Champions League final in Cardiff by a 4\u20131 scoreline.",
+    isTrue: true,
+    explanation: "True! Cristiano Ronaldo scored twice as Real Madrid retained the trophy in Cardiff."
+  },
+  {
+    id: "cur-tf-36",
+    type: "true_false",
+    topic: "Premier League Defences",
+    statement: "Chelsea conceded just 15 goals across the entire 38-match 2004\u201305 Premier League season.",
+    isTrue: true,
+    explanation: "True! Jose Mourinho\u2019s first Chelsea title side set an all-time Premier League defensive record of 15 goals conceded."
+  },
+  {
+    id: "cur-tf-37",
+    type: "true_false",
+    topic: "South American Football",
+    statement: "Pel\xE9 played club football for a European club late in his career.",
+    isTrue: false,
+    explanation: "Myth! Pel\xE9 played exclusively for Santos in Brazil and New York Cosmos in the NASL, never signing for a European club."
+  },
+  {
+    id: "cur-tf-38",
+    type: "true_false",
+    topic: "International Football",
+    statement: "Lothar Matth\xE4us played in five different men\u2019s FIFA World Cup tournaments.",
+    isTrue: true,
+    explanation: "True! Matth\xE4us competed at 1982, 1986, 1990, 1994, and 1998\u2014the first outfield player to reach five World Cups."
+  },
+  {
+    id: "cur-tf-39",
+    type: "true_false",
+    topic: "Champions League Finals",
+    statement: "Bayern Munich have lost more Champions League / European Cup finals than they have won.",
+    isTrue: false,
+    explanation: "Myth! Bayern Munich have won 6 titles (1974, 1975, 1976, 2001, 2013, 2020) and lost 5 finals (1982, 1987, 1999, 2010, 2012)."
+  },
+  {
+    id: "cur-tf-40",
+    type: "true_false",
+    topic: "Olympic Football",
+    statement: "Lionel Messi won an Olympic gold medal with Argentina at the 2008 Beijing Games.",
+    isTrue: true,
+    explanation: "True! Messi assisted \xC1ngel Di Mar\xEDa\u2019s winner against Nigeria in the 2008 Olympic final."
+  },
+  {
+    id: "cur-tf-41",
+    type: "true_false",
+    topic: "Scottish Football",
+    statement: "Celtic\u2019s 1967 European Cup-winning starting XI were all born within 30 miles of Celtic Park.",
+    isTrue: true,
+    explanation: "True! Jock Stein\u2019s Lisbon Lions famously hailed from Glasgow and the surrounding towns within a 30-mile radius."
+  },
+  {
+    id: "cur-tf-42",
+    type: "true_false",
+    topic: "World Cup Curiosities",
+    statement: "France failed to score a single goal across three group matches at the 2002 FIFA World Cup.",
+    isTrue: true,
+    explanation: "True! Defending champions France lost to Senegal and Denmark and drew 0\u20130 with Uruguay without scoring."
+  },
+  {
+    id: "cur-tf-43",
+    type: "true_false",
+    topic: "La Liga Records",
+    statement: "Lionel Messi finished as Pichichi (La Liga top scorer) eight times during his Barcelona career.",
+    isTrue: true,
+    explanation: "True! Messi won eight Pichichi trophies, surpassing Telmo Zarra\u2019s long-standing mark of six."
+  },
+  {
+    id: "cur-tf-44",
+    type: "true_false",
+    topic: "Ballon d\u2019Or Rules",
+    statement: "Non-European players became eligible for the Ballon d\u2019Or for the first time in 1995.",
+    isTrue: true,
+    explanation: "True! Before 1995, the award was restricted to European players; Liberia\u2019s George Weah won immediately in 1995."
+  },
+  {
+    id: "cur-tf-45",
+    type: "true_false",
+    topic: "UEFA Europa League",
+    statement: "Sevilla won the UEFA Cup / Europa League seven times before any other club reached four titles.",
+    isTrue: true,
+    explanation: "True! Sevilla lifted the trophy in 2006, 2007, 2014, 2015, 2016, 2020, and 2023; Inter, Juventus, Liverpool, and Atl\xE9tico Madrid sit on 3."
+  },
+  {
+    id: "cur-tf-46",
+    type: "true_false",
+    topic: "Premier League Red Cards",
+    statement: "Duncan Ferguson and Patrick Vieira share the all-time Premier League record with 8 red cards each (alongside Richard Dunne).",
+    isTrue: true,
+    explanation: "True! Richard Dunne, Patrick Vieira, and Duncan Ferguson all were sent off eight times in the Premier League."
+  },
+  {
+    id: "cur-tf-47",
+    type: "true_false",
+    topic: "World Cup Finalists",
+    statement: "The Netherlands have reached three men\u2019s FIFA World Cup finals without ever winning the trophy.",
+    isTrue: true,
+    explanation: "True! Oranje finished runners-up in 1974, 1978, and 2010\u2014the most final appearances without a title."
+  },
+  {
+    id: "cur-tf-48",
+    type: "true_false",
+    topic: "Italian League Titles",
+    statement: "Inter Milan completed Italy\u2019s first-ever continental treble in 2010 under Jos\xE9 Mourinho.",
+    isTrue: true,
+    explanation: "True! Inter won Serie A, the Coppa Italia, and the UEFA Champions League in 2009\u201310."
+  },
+  {
+    id: "cur-tf-49",
+    type: "true_false",
+    topic: "Champions League Goalkeepers",
+    statement: "Iker Casillas was older than 25 when he won his first UEFA Champions League medal with Real Madrid.",
+    isTrue: false,
+    explanation: "Myth! Casillas won his first Champions League in 2000 aged just 19 years and 4 days against Valencia."
+  },
+  {
+    id: "cur-tf-50",
+    type: "true_false",
+    topic: "Bundesliga Top Scorers",
+    statement: "Gerd M\xFCller\u2019s single-season Bundesliga scoring record of 40 goals stood for nearly 50 years until 2021.",
+    isTrue: true,
+    explanation: "True! M\xFCller set 40 goals in 1971\u201372 before Robert Lewandowski scored 41 goals in 2020\u201321."
+  },
+  {
+    id: "cur-tf-51",
+    type: "true_false",
+    topic: "Premier League Transfers",
+    statement: "Alan Shearer\u2019s \xA315M transfer to Newcastle United in 1996 broke the world transfer fee record.",
+    isTrue: true,
+    explanation: "True! Newcastle signed Shearer from Blackburn Rovers for a world-record \xA315 million in July 1996."
+  },
+  {
+    id: "cur-tf-52",
+    type: "true_false",
+    topic: "World Cup Knockouts",
+    statement: "Morocco beat both Spain and Portugal in the knockout rounds of the 2022 FIFA World Cup.",
+    isTrue: true,
+    explanation: "True! Morocco eliminated Spain on penalties in the Round of 16 and defeated Portugal 1\u20130 in the quarter-finals."
+  },
+  {
+    id: "cur-tf-53",
+    type: "true_false",
+    topic: "Managerial Longevity",
+    statement: "Guy Roux managed French club Auxerre for more than 40 years across his legendary coaching spell.",
+    isTrue: true,
+    explanation: "True! Guy Roux took charge of AJ Auxerre in 1961 and led the club until 2005 (bar brief breaks)."
+  },
+  {
+    id: "cur-tf-54",
+    type: "true_false",
+    topic: "Champions League Venues",
+    statement: "Barcelona won the 1992 European Cup final at Wembley Stadium via a Ronald Koeman free-kick.",
+    isTrue: true,
+    explanation: "True! Koeman\u2019s extra-time strike against Sampdoria secured Barcelona\u2019s first European Cup in London."
+  },
+  {
+    id: "cur-tf-55",
+    type: "true_false",
+    topic: "International Scorers",
+    statement: "Ferenc Pusk\xE1s scored more official international goals for Spain than he did for Hungary.",
+    isTrue: false,
+    explanation: "Myth! Pusk\xE1s scored 84 goals in 85 caps for Hungary and failed to score in his 4 appearances for Spain."
+  },
+  {
+    id: "cur-tf-56",
+    type: "true_false",
+    topic: "Premier League Promotion",
+    statement: "Ipswich Town, Nottingham Forest, and Newcastle United all qualified for the UEFA Champions League / UEFA Cup immediately after promotion.",
+    isTrue: false,
+    explanation: "Myth! While Ipswich (2000\u201301) and Forest (1994\u201395) reached the UEFA Cup after promotion and Newcastle finished 3rd in 1993\u201394, none played Champions League football in the following season."
+  },
+  {
+    id: "cur-tf-57",
+    type: "true_false",
+    topic: "World Cup Curiosities",
+    statement: "Brazil\u2019s 1970 World Cup-winning squad had won the tournament only once before.",
+    isTrue: false,
+    explanation: "Myth! Brazil had already won two World Cups (1958 and 1962), making 1970 their third triumph."
+  },
+  {
+    id: "cur-tf-58",
+    type: "true_false",
+    topic: "Ligue 1 History",
+    statement: "Olympique Lyonnais won seven consecutive French Ligue 1 titles between 2002 and 2008.",
+    isTrue: true,
+    explanation: "True! Lyon dominated French football with seven straight league crowns from 2001\u201302 to 2007\u201308."
+  },
+  {
+    id: "cur-tf-59",
+    type: "true_false",
+    topic: "Euro Records",
+    statement: "Cristiano Ronaldo is the all-time leading men\u2019s goalscorer in UEFA European Championship finals history.",
+    isTrue: true,
+    explanation: "True! Ronaldo holds the men\u2019s Euro finals record with 14 goals across five tournaments."
+  },
+  {
+    id: "cur-tf-60",
+    type: "true_false",
+    topic: "Champions League Trebles",
+    statement: "Manchester City became the second English club to complete the continental treble in 2022\u201323.",
+    isTrue: true,
+    explanation: "True! City followed Manchester United (1998\u201399) by winning the Premier League, FA Cup, and Champions League."
+  },
+  {
+    id: "cur-tf-61",
+    type: "true_false",
+    topic: "Ballon d\u2019Or Winners",
+    statement: "Karim Benzema became the oldest Ballon d\u2019Or winner since Stanley Matthews when he won in 2022.",
+    isTrue: true,
+    explanation: "True! Benzema won the 2022 award at 34 years and 302 days, trailing only Matthews (41 in 1956)."
+  },
+  {
+    id: "cur-tf-62",
+    type: "true_false",
+    topic: "Dutch Eredivisie",
+    statement: "PSV Eindhoven won the European Cup in 1988 under manager Guus Hiddink.",
+    isTrue: true,
+    explanation: "True! PSV defeated Benfica on penalties in Stuttgart to seal an iconic 1987\u201388 European treble."
+  },
+  {
+    id: "cur-tf-63",
+    type: "true_false",
+    topic: "Premier League Numbers",
+    statement: "Peter Schmeichel scored a Premier League goal from open play for Aston Villa in 2001.",
+    isTrue: true,
+    explanation: "True! Schmeichel volleyed home against Everton in October 2001, becoming the first goalkeeper to score in the Premier League."
+  },
+  {
+    id: "cur-tf-64",
+    type: "true_false",
+    topic: "World Cup Matches",
+    statement: "Oleg Salenko scored five goals for Russia in a single World Cup match against Cameroon in 1994.",
+    isTrue: true,
+    explanation: "True! Salenko\u2019s five-goal haul in Russia\u2019s 6\u20131 win remains the single-match men\u2019s World Cup record."
+  },
+  {
+    id: "cur-tf-65",
+    type: "true_false",
+    topic: "Stadium Lore",
+    statement: "Wembley Stadium hosted more European Cup / Champions League finals than any other stadium.",
+    isTrue: true,
+    explanation: "True! Old and new Wembley combined have hosted eight finals (1963, 1968, 1971, 1978, 1992, 2011, 2013, 2024)."
+  },
+  {
+    id: "cur-tf-66",
+    type: "true_false",
+    topic: "Copa Libertadores",
+    statement: "Independiente of Argentina have won more Copa Libertadores titles than any other club.",
+    isTrue: true,
+    explanation: "True! Independiente lead the all-time roll of honour with 7 Copa Libertadores triumphs, one ahead of Boca Juniors (6)."
+  },
+  {
+    id: "cur-tf-67",
+    type: "true_false",
+    topic: "Champions League History",
+    statement: "Real Madrid won the first five editions of the European Cup consecutively from 1956 to 1960.",
+    isTrue: true,
+    explanation: "True! Alfredo Di St\xE9fano, Ferenc Pusk\xE1s, and Paco Gento powered Madrid to five straight European Cups."
+  },
+  {
+    id: "cur-tf-68",
+    type: "true_false",
+    topic: "Premier League Captains",
+    statement: "John Terry captained Chelsea to five separate Premier League titles.",
+    isTrue: true,
+    explanation: "True! Terry led Chelsea to league crowns in 2005, 2006, 2010, 2015, and 2017."
+  },
+  {
+    id: "cur-tf-69",
+    type: "true_false",
+    topic: "World Cup Trivia",
+    statement: "Uruguay won two Olympic gold medals before winning the 1930 FIFA World Cup.",
+    isTrue: true,
+    explanation: "True! Uruguay won Olympic football gold in 1924 (Paris) and 1928 (Amsterdam), inspiring the four stars on their crest."
+  },
+  {
+    id: "cur-tf-70",
+    type: "true_false",
+    topic: "Spanish Football",
+    statement: "Valencia won two consecutive La Liga titles under Rafael Ben\xEDtez in 2002 and 2004.",
+    isTrue: false,
+    explanation: "Myth! Real Madrid won La Liga in 2002\u201303 between Valencia\u2019s two titles in 2001\u201302 and 2003\u201304."
+  },
+  {
+    id: "cur-tf-71",
+    type: "true_false",
+    topic: "Champions League Assists",
+    statement: "James Milner holds the single-season UEFA Champions League assist record with nine assists in 2017\u201318.",
+    isTrue: true,
+    explanation: "True! Milner provided nine assists during Liverpool\u2019s run to the 2018 Kyiv final."
+  },
+  {
+    id: "cur-tf-72",
+    type: "true_false",
+    topic: "Africa Cup of Nations",
+    statement: "Egypt have won the Africa Cup of Nations more times than any other country.",
+    isTrue: true,
+    explanation: "True! Egypt lead AFCON history with seven titles, ahead of Cameroon (5) and Ghana (4)."
+  },
+  {
+    id: "cur-tf-73",
+    type: "true_false",
+    topic: "World Cup Legends",
+    statement: "Ronaldo Naz\xE1rio did not play a single minute during Brazil\u2019s 1994 World Cup triumph.",
+    isTrue: true,
+    explanation: "True! Aged 17 in USA 1994, Ronaldo was an unused squad member before bursting onto the stage in 1998 and 2002."
+  },
+  {
+    id: "cur-tf-74",
+    type: "true_false",
+    topic: "Laws of the Game",
+    statement: "Yellow and red cards were introduced into the FIFA World Cup for the first time at Mexico 1970.",
+    isTrue: true,
+    explanation: "True! Ken Aston proposed traffic-light style yellow and red cards ahead of the 1970 tournament."
+  },
+  {
+    id: "cur-tf-75",
+    type: "true_false",
+    topic: "Premier League Numbers",
+    statement: "Brad Friedel started over 300 consecutive Premier League matches without missing a single game.",
+    isTrue: true,
+    explanation: "True! American goalkeeper Brad Friedel played 310 straight Premier League matches across Blackburn, Aston Villa, and Tottenham."
+  },
+  {
+    id: "cur-tf-76",
+    type: "true_false",
+    topic: "Champions League Records",
+    statement: "No player has scored in three different UEFA Champions League finals.",
+    isTrue: false,
+    explanation: "Myth! Cristiano Ronaldo scored in 2008 (Man Utd) and in 2014 and 2017 (Real Madrid)."
+  },
+  {
+    id: "cur-tf-77",
+    type: "true_false",
+    topic: "Italian Football",
+    statement: "Sampdoria won their lone Serie A Scudetto in the 1990\u201391 season with Roberto Mancini and Gianluca Vialli.",
+    isTrue: true,
+    explanation: "True! Vujadin Bo\u0161kov\u2019s Sampdoria captured the 1991 Scudetto before reaching the 1992 European Cup final."
+  },
+  {
+    id: "cur-tf-78",
+    type: "true_false",
+    topic: "World Cup Qualifiers",
+    statement: "Italy failed to qualify for both the 2018 and 2022 FIFA World Cups despite winning Euro 2020 in between.",
+    isTrue: true,
+    explanation: "True! Italy lost play-offs to Sweden (2017) and North Macedonia (2022) around lifting Euro 2020 at Wembley."
+  },
+  {
+    id: "cur-tf-79",
+    type: "true_false",
+    topic: "German Football",
+    statement: "Hamburger SV were the only founding Bundesliga club never to be relegated until their drop in 2018.",
+    isTrue: true,
+    explanation: "True! Hamburg spent 55 unbroken seasons in the Bundesliga from 1963 until May 2018."
+  },
+  {
+    id: "cur-tf-80",
+    type: "true_false",
+    topic: "Premier League Strikers",
+    statement: "Kevin Phillips won the European Golden Shoe while playing for newly promoted Sunderland in 1999\u20132000.",
+    isTrue: true,
+    explanation: "True! Phillips scored 30 Premier League goals in 1999\u20132000, remaining the only Englishman to win the European Golden Shoe."
+  },
+  {
+    id: "cur-tf-81",
+    type: "true_false",
+    topic: "Champions League Classics",
+    statement: "Deportivo La Coru\xF1a overturned a 4\u20131 first-leg deficit to beat AC Milan 4\u20130 at Riazor in 2004.",
+    isTrue: true,
+    explanation: "True! Deportivo stunned reigning champions AC Milan 5\u20134 on aggregate in one of the competition\u2019s greatest comebacks."
+  },
+  {
+    id: "cur-tf-82",
+    type: "true_false",
+    topic: "World Cup Penalties",
+    statement: "Portugal eliminated England on penalties in both Euro 2004 and the 2006 FIFA World Cup.",
+    isTrue: true,
+    explanation: "True! Goalkeeper Ricardo starred in both quarter-final shootouts against England."
+  },
+  {
+    id: "cur-tf-83",
+    type: "true_false",
+    topic: "Barcelona Legends",
+    statement: "Ronaldinho received a standing ovation from Real Madrid supporters at the Santiago Bernab\xE9u in 2005.",
+    isTrue: true,
+    explanation: "True! After scoring twice in Barcelona\u2019s 3\u20130 Cl\xE1sico win, Bernab\xE9u fans rose to applaud Ronaldinho."
+  },
+  {
+    id: "cur-tf-84",
+    type: "true_false",
+    topic: "Premier League History",
+    statement: "Leeds United won the final edition of England\u2019s old First Division in 1991\u201392 right before the Premier League began.",
+    isTrue: true,
+    explanation: "True! Howard Wilkinson\u2019s Leeds lifted the trophy in 1992 ahead of the Premier League\u2019s inaugural 1992\u201393 season."
+  },
+  {
+    id: "cur-tf-85",
+    type: "true_false",
+    topic: "Portuguese Football",
+    statement: "Cristiano Ronaldo made his senior international debut for Portugal against Brazil in 2003.",
+    isTrue: false,
+    explanation: "Myth! Ronaldo debuted for Portugal against Kazakhstan in August 2003 in Chaves."
+  },
+  {
+    id: "cur-tf-86",
+    type: "true_false",
+    topic: "UEFA Super Cup",
+    statement: "Atletico Madrid beat Real Madrid in the 2018 UEFA Super Cup in Tallinn.",
+    isTrue: true,
+    explanation: "True! Diego Costa scored twice as Atl\xE9tico won 4\u20132 after extra time in Estonia."
+  },
+  {
+    id: "cur-tf-87",
+    type: "true_false",
+    topic: "World Cup Stats",
+    statement: "Cafu is the only player to have appeared in three consecutive men\u2019s FIFA World Cup finals.",
+    isTrue: true,
+    explanation: "True! Brazilian right-back Cafu featured in the 1994, 1998, and 2002 finals, winning in 1994 and 2002."
+  },
+  {
+    id: "cur-tf-88",
+    type: "true_false",
+    topic: "Premier League Records",
+    statement: "Southampton\u2019s 9\u20130 losses to Leicester City (2019) and Manchester United (2021) match the joint-biggest Premier League defeat margin.",
+    isTrue: true,
+    explanation: "True! Alongside Man Utd 9\u20130 Ipswich (1995) and Liverpool 9\u20130 Bournemouth (2022), 9\u20130 stands as the record Premier League margin."
+  },
+  {
+    id: "cur-tf-89",
+    type: "true_false",
+    topic: "Champions League Lore",
+    statement: "Jose Mourinho won the Champions League with Porto, Chelsea, and Inter Milan.",
+    isTrue: false,
+    explanation: "Myth! Mourinho won the Champions League with Porto (2004) and Inter Milan (2010), never reaching a UCL final with Chelsea."
+  },
+  {
+    id: "cur-tf-90",
+    type: "true_false",
+    topic: "French Football",
+    statement: "Monaco\u2019s 2016\u201317 Ligue 1 title squad included Kylian Mbapp\xE9, Bernardo Silva, and Fabinho.",
+    isTrue: true,
+    explanation: "True! Leonardo Jardim\u2019s thrilling Monaco side racked up 107 league goals to beat PSG to the 2017 title."
+  },
+  {
+    id: "cur-tf-91",
+    type: "true_false",
+    topic: "World Cup Champions",
+    statement: "Every men\u2019s FIFA World Cup winner has been either from Europe or South America.",
+    isTrue: true,
+    explanation: "True! All champions have come from CONMEBOL (Brazil, Argentina, Uruguay) or UEFA (Italy, Germany, France, England, Spain)."
+  },
+  {
+    id: "cur-tf-92",
+    type: "true_false",
+    topic: "Ballon d\u2019Or History",
+    statement: "Luka Modri\u0107 ended a ten-year streak in 2018 during which only Lionel Messi and Cristiano Ronaldo won the Ballon d\u2019Or.",
+    isTrue: true,
+    explanation: "True! Between Kak\xE1 (2007) and Modri\u0107 (2018), Messi and Ronaldo claimed every Ballon d\u2019Or."
+  },
+  {
+    id: "cur-tf-93",
+    type: "true_false",
+    topic: "English Football",
+    statement: "Wigan Athletic won the FA Cup in 2013 and were relegated from the Premier League in the very same season.",
+    isTrue: true,
+    explanation: "True! Ben Watson\u2019s stoppage-time header beat Manchester City at Wembley days before Wigan dropped to the Championship."
+  },
+  {
+    id: "cur-tf-94",
+    type: "true_false",
+    topic: "Champions League Scoring",
+    statement: "Karim Benzema scored hat-tricks in consecutive Champions League knockout ties against PSG and Chelsea in 2022.",
+    isTrue: true,
+    explanation: "True! Benzema\u2019s back-to-back knockout trebles powered Real Madrid\u2019s dramatic 2021\u201322 title run."
+  },
+  {
+    id: "cur-tf-95",
+    type: "true_false",
+    topic: "German Clubs",
+    statement: "Borussia M\xF6nchengladbach won five Bundesliga titles during the 1970s.",
+    isTrue: true,
+    explanation: "True! Gladbach claimed titles in 1970, 1971, 1975, 1976, and 1977 in their golden decade."
+  },
+  {
+    id: "cur-tf-96",
+    type: "true_false",
+    topic: "Italian Strikers",
+    statement: "Francesco Totti played his entire senior club career for AS Roma.",
+    isTrue: true,
+    explanation: "True! Il Capitano spent all 25 senior seasons from 1993 to 2017 exclusively at Roma."
+  },
+  {
+    id: "cur-tf-97",
+    type: "true_false",
+    topic: "World Cup Curiosities",
+    statement: "Switzerland were eliminated from the 2006 FIFA World Cup without conceding a single goal in open play or extra time.",
+    isTrue: true,
+    explanation: "True! Switzerland kept four clean sheets across 390 minutes before losing 3\u20130 to Ukraine in a Round of 16 shootout."
+  },
+  {
+    id: "cur-tf-98",
+    type: "true_false",
+    topic: "Spanish Superstars",
+    statement: "Xavi Hern\xE1ndez and Andr\xE9s Iniesta never finished inside the top three of the Ballon d\u2019Or in the same year.",
+    isTrue: false,
+    explanation: "Myth! In 2010, Barcelona swept the entire Ballon d\u2019Or podium: Lionel Messi (1st), Andr\xE9s Iniesta (2nd), and Xavi (3rd)."
+  },
+  {
+    id: "cur-tf-99",
+    type: "true_false",
+    topic: "UEFA Europa League",
+    statement: "Atalanta ended Bayer Leverkusen\u2019s 51-match unbeaten run across all competitions in the 2024 Europa League final.",
+    isTrue: true,
+    explanation: "True! Ademola Lookman scored a memorable hat-trick in Dublin as Atalanta beat Leverkusen 3\u20130."
+  },
+  {
+    id: "cur-tf-100",
+    type: "true_false",
+    topic: "Premier League History",
+    statement: "Gareth Barry holds the all-time Premier League appearance record with 653 matches played.",
+    isTrue: true,
+    explanation: "True! Barry featured 653 times across Aston Villa, Manchester City, Everton, and West Bromwich Albion."
+  },
+  {
+    id: "cur-tf-101",
+    type: "true_false",
+    topic: "Copa America",
+    statement: "Chile won back-to-back Copa Am\xE9rica titles in 2015 and 2016 by beating Argentina on penalties both times.",
+    isTrue: true,
+    explanation: "True! Alexis S\xE1nchez and Claudio Bravo inspired Chile to consecutive shootout triumphs over Argentina."
+  },
+  {
+    id: "cur-tf-102",
+    type: "true_false",
+    topic: "Champions League Goalkeepers",
+    statement: "Petr \u010Cech saved three penalties during Chelsea\u2019s 2012 Champions League triumph against Bayern Munich (including extra time and shootout).",
+    isTrue: true,
+    explanation: "True! \u010Cech denied Arjen Robben in extra time before saving from Ivica Oli\u0107 and Bastian Schweinsteiger in the shootout."
+  },
+  {
+    id: "cur-tf-103",
+    type: "true_false",
+    topic: "Modern Football",
+    statement: "Paris Saint-Germain won their first UEFA Champions League title in Munich in 2025.",
+    isTrue: true,
+    explanation: "True! PSG finally lifted the Champions League in 2025 under Luis Enrique and defended it in 2026."
+  },
+  {
+    id: "cur-tf-104",
+    type: "true_false",
+    topic: "Premier League Managers",
+    statement: "No English-born manager has ever won the Premier League title since it began in 1992.",
+    isTrue: true,
+    explanation: "True! Title-winning managers have been Scottish (Ferguson, Dalglish), French (Wenger), Portuguese (Mourinho), Italian (Ancelotti, Mancini, Ranieri, Conte), Chilean (Pellegrini), German (Klopp), Spanish (Guardiola, Arteta), and Dutch (Slot)."
+  },
+  {
+    id: "cur-tf-105",
+    type: "true_false",
+    topic: "World Cup Scoring",
+    statement: "Pel\xE9 scored more than 10 goals in a single World Cup tournament in 1958.",
+    isTrue: false,
+    explanation: "Myth! Pel\xE9 scored 6 goals at the 1958 World Cup\u2014his tournament total across four World Cups was 12."
+  },
+  {
+    id: "cur-tf-106",
+    type: "true_false",
+    topic: "European Records",
+    statement: "Ajax completed a flawless unbeaten Eredivisie AND UEFA Champions League double in 1994\u201395.",
+    isTrue: true,
+    explanation: "True! Louis van Gaal\u2019s youthful Ajax side went undefeated in both competitions all season long."
+  }
+];
+
+// src/utils/auth.ts
+var USERNAME_COOLDOWN_DAYS = 30;
+var USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1e3;
+var USERS_KEY = "goalline_auth_users_v1";
+var USER_SESSION_KEY = "goalline_auth_session_v1";
+var guestMemoryStore = /* @__PURE__ */ new Map();
+function getGuestMemoryValue(key) {
+  return guestMemoryStore.get(key);
+}
+function setGuestMemoryValue(key, value) {
+  guestMemoryStore.set(key, value);
+}
+function readStoredUsers() {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (u) => Boolean(u && typeof u.id === "string" && typeof u.email === "string" && typeof u.username === "string")
+    );
+  } catch {
+    return [];
+  }
+}
+function getActiveUserId() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const rawSession = localStorage.getItem(USER_SESSION_KEY);
+    if (!rawSession) return null;
+    const parsed = JSON.parse(rawSession);
+    if (!parsed?.userId) return null;
+    const found = readStoredUsers().some((u) => u.id === parsed.userId);
+    return found ? parsed.userId : null;
+  } catch {
+    return null;
+  }
+}
+function isGuestOrUnauthenticated() {
+  return getActiveUserId() === null;
+}
+function getUserStoragePrefix() {
+  const userId = getActiveUserId();
+  return userId ? `goalline_u_${userId}_` : "goalline_";
+}
+
+// src/data/footballIqBank.ts
+var EXTRA_FOOTBALL_IQ_BANK = [
+  {
+    id: "fiq-25",
+    type: "football_iq",
+    topic: "Champions League Icons",
+    prompt: "Which Dutch midfielder is the only player to win the UEFA Champions League with three different clubs?",
+    options: ["Clarence Seedorf", "Edgar Davids", "Frank Rijkaard", "Wesley Sneijder"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Clarence Seedorf lifted the trophy with Ajax (1995), Real Madrid (1998), and AC Milan (2003, 2007)."
+  },
+  {
+    id: "fiq-26",
+    type: "football_iq",
+    topic: "Premier League History",
+    prompt: "Which English striker holds the all-time Premier League goalscoring record with 260 goals?",
+    options: ["Alan Shearer", "Harry Kane", "Wayne Rooney", "Andrew Cole"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Alan Shearer netted 260 Premier League goals across spells at Blackburn Rovers and Newcastle United."
+  },
+  {
+    id: "fiq-27",
+    type: "football_iq",
+    topic: "World Cup Finals",
+    prompt: "Which city hosted the 1994 men\u2019s FIFA World Cup final between Brazil and Italy?",
+    options: ["Pasadena (Los Angeles)", "New York", "Chicago", "Dallas"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "The Rose Bowl in Pasadena hosted the 1994 final, decided in a dramatic penalty shootout."
+  },
+  {
+    id: "fiq-28",
+    type: "football_iq",
+    topic: "Champions League Drama",
+    prompt: "Which Liverpool captain lifted the UEFA Champions League trophy after the 2005 Miracle of Istanbul?",
+    options: ["Steven Gerrard", "Jamie Carragher", "Sami Hyypi\xE4", "Xabi Alonso"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Steven Gerrard scored Liverpool\u2019s first goal in the comeback from 3\u20130 down against AC Milan."
+  },
+  {
+    id: "fiq-29",
+    type: "football_iq",
+    topic: "Ballon d\u2019Or History",
+    prompt: "Who won the 2007 Ballon d\u2019Or, the last recipient before Lionel Messi and Cristiano Ronaldo\u2019s ten-year run?",
+    options: ["Kak\xE1", "Ronaldinho", "Andrea Pirlo", "Fabio Cannavaro"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "AC Milan playmaker Kak\xE1 won the 2007 Ballon d\u2019Or after guiding Milan to Champions League glory."
+  },
+  {
+    id: "fiq-30",
+    type: "football_iq",
+    topic: "European Cup Heritage",
+    prompt: "Which club won the very first European Cup final in 1956 by defeating Stade de Reims 4\u20133 in Paris?",
+    options: ["Real Madrid", "AC Milan", "Benfica", "Ajax"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Real Madrid came from behind at the Parc des Princes to capture the first of five consecutive European Cups."
+  },
+  {
+    id: "fiq-31",
+    type: "football_iq",
+    topic: "World Cup Legends",
+    prompt: "Which defender was sent off against Italy in extra time of the 2006 FIFA World Cup final?",
+    options: ["Zinedine Zidane", "Marco Materazzi", "Patrick Vieira", "Lilian Thuram"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "France captain Zinedine Zidane received a red card in his final professional match in Berlin."
+  },
+  {
+    id: "fiq-32",
+    type: "football_iq",
+    topic: "Premier League Captains",
+    prompt: "Which Manchester City captain scored a dramatic 94th-minute winner vs QPR to seal the 2011\u201312 Premier League title?",
+    options: ["Sergio Ag\xFCero", "Edin D\u017Eeko", "Carlos Tevez", "Yaya Tour\xE9"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Ag\xFCero\u2019s iconic 93:20 strike handed Manchester City their first Premier League crown on goal difference."
+  },
+  {
+    id: "fiq-33",
+    type: "football_iq",
+    topic: "Portuguese Football",
+    prompt: "Who guided FC Porto to the 2004 UEFA Champions League title before immediately moving to Chelsea?",
+    options: ["Jos\xE9 Mourinho", "Andr\xE9 Villas-Boas", "Fernando Santos", "Carlos Queiroz"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: 'Jos\xE9 Mourinho defeated AS Monaco 3\u20130 in Gelsenkirchen before calling himself "a Special One" at Stamford Bridge.'
+  },
+  {
+    id: "fiq-34",
+    type: "football_iq",
+    topic: "Premier League Records",
+    prompt: "Who holds the all-time Premier League appearance record with 653 matches played?",
+    options: ["Gareth Barry", "Ryan Giggs", "James Milner", "Frank Lampard"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Gareth Barry passed Ryan Giggs\u2019s mark of 632 in 2017 and finished with 653 Premier League appearances."
+  },
+  {
+    id: "fiq-35",
+    type: "football_iq",
+    topic: "Spanish Football",
+    prompt: "Which three clubs are the only sides never to have been relegated from Spain\u2019s La Liga?",
+    options: [
+      "Real Madrid, Barcelona & Athletic Club",
+      "Real Madrid, Barcelona & Atl\xE9tico Madrid",
+      "Real Madrid, Sevilla & Valencia",
+      "Barcelona, Valencia & Real Sociedad"
+    ],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Real Madrid, FC Barcelona, and Athletic Club (Bilbao) have competed in every Primera Divisi\xF3n season since 1929."
+  },
+  {
+    id: "fiq-36",
+    type: "football_iq",
+    topic: "World Cup Shock",
+    prompt: "Which country stunned defending champions France 1\u20130 in the opening match of the 2002 FIFA World Cup?",
+    options: ["Senegal", "Cameroon", "Nigeria", "South Korea"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Papa Bouba Diop scored the lone goal in Seoul as debutants Senegal shocked the world champions."
+  },
+  {
+    id: "fiq-37",
+    type: "football_iq",
+    topic: "Champions League Scoring",
+    prompt: "Which striker scored five goals in nine minutes for Bayern Munich against Wolfsburg in September 2015?",
+    options: ["Robert Lewandowski", "Thomas M\xFCller", "Mario G\xF3mez", "Arjen Robben"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Coming off the bench at 0\u20131 down, Lewandowski scored five goals between the 51st and 60th minutes."
+  },
+  {
+    id: "fiq-38",
+    type: "football_iq",
+    topic: "Euro History",
+    prompt: "Which unlikely striker scored Portugal\u2019s 109th-minute extra-time winner in the Euro 2016 final vs France?",
+    options: ["\xC9der", "Nani", "Ricardo Quaresma", "Renato Sanches"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Substitute striker \xC9der fired home from outside the box in Saint-Denis after Cristiano Ronaldo exited injured."
+  },
+  {
+    id: "fiq-39",
+    type: "football_iq",
+    topic: "Italian Champions",
+    prompt: "Who was Napoli\u2019s head coach when the club ended a 33-year Scudetto wait in 2022\u201323?",
+    options: ["Luciano Spalletti", "Antonio Conte", "Maurizio Sarri", "Carlo Ancelotti"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Luciano Spalletti guided Victor Osimhen, Khvicha Kvaratskhelia, and Napoli to their third Serie A title."
+  },
+  {
+    id: "fiq-40",
+    type: "football_iq",
+    topic: "Premier League Managers",
+    prompt: "Who was the manager of Blackburn Rovers when they won the 1994\u201395 Premier League title?",
+    options: ["Kenny Dalglish", "Ray Harford", "Roy Hodgson", "Bobby Robson"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: 'Kenny Dalglish inspired Blackburn\u2019s title charge powered by Alan Shearer and Chris Sutton ("SAS").'
+  },
+  {
+    id: "fiq-41",
+    type: "football_iq",
+    topic: "World Cup Curiosities",
+    prompt: "Which French striker holds the all-time record for goals scored in a single World Cup tournament (13 in 1958)?",
+    options: ["Just Fontaine", "Raymond Kopa", "Michel Platini", "Thierry Henry"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Just Fontaine scored 13 goals in just six appearances at Sweden 1958."
+  },
+  {
+    id: "fiq-42",
+    type: "football_iq",
+    topic: "Champions League Comebacks",
+    prompt: "Which Brazilian winger scored a stoppage-time hat-trick goal for Tottenham away at Ajax in the 2019 UCL semi-final?",
+    options: ["Lucas Moura", "Son Heung-min", "Fernando Llorente", "Christian Eriksen"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Lucas Moura\u2019s 96th-minute finish completed a second-half hat-trick to send Spurs into the Madrid final."
+  },
+  {
+    id: "fiq-43",
+    type: "football_iq",
+    topic: "World Cup Trivia",
+    prompt: "Which Italian defender lifted the 2006 FIFA World Cup trophy and also won that year\u2019s Ballon d\u2019Or?",
+    options: ["Fabio Cannavaro", "Alessandro Nesta", "Gianluigi Buffon", "Marco Materazzi"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Fabio Cannavaro became only the third defender after Franz Beckenbauer and Matthias Sammer to win the Ballon d\u2019Or."
+  },
+  {
+    id: "fiq-44",
+    type: "football_iq",
+    topic: "Premier League History",
+    prompt: "Which club won the 2013 FA Cup final against Manchester City in the same season they were relegated from the Premier League?",
+    options: ["Wigan Athletic", "Portsmouth", "Birmingham City", "Hull City"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Roberto Mart\xEDnez\u2019s Wigan Athletic defeated Man City 1\u20130 via Ben Watson\u2019s stoppage-time header."
+  },
+  {
+    id: "fiq-45",
+    type: "football_iq",
+    topic: "African Football Icons",
+    prompt: "Which Liberian forward became the first\u2014and so far only\u2014African player to win the Ballon d\u2019Or in 1995?",
+    options: ["George Weah", "Didier Drogba", "Samuel Eto\u2019o", "Mohamed Salah"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "George Weah won the 1995 Ballon d\u2019Or following glittering spells at Paris Saint-Germain and AC Milan."
+  },
+  {
+    id: "fiq-46",
+    type: "football_iq",
+    topic: "European Finals",
+    prompt: "Which Eastern European club shocked Barcelona on penalties in Seville to win the 1986 European Cup?",
+    options: ["Steaua Bucharest", "Red Star Belgrade", "Dynamo Kyiv", "Ferencv\xE1ros"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Goalkeeper Helmuth Duckadam saved all four Barcelona penalties as Steaua Bucharest lifted the trophy."
+  },
+  {
+    id: "fiq-47",
+    type: "football_iq",
+    topic: "Champions League Treble",
+    prompt: "Which two substitutes scored in stoppage time to give Manchester United their 1999 UCL final victory over Bayern Munich?",
+    options: [
+      "Teddy Sheringham & Ole Gunnar Solskj\xE6r",
+      "Andy Cole & Dwight Yorke",
+      "Ryan Giggs & Paul Scholes",
+      "David Beckham & Nicky Butt"
+    ],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Sheringham equalised in the 91st minute and Solskj\xE6r poked home the winner in the 93rd minute at Camp Nou."
+  },
+  {
+    id: "fiq-48",
+    type: "football_iq",
+    topic: "South American Masters",
+    prompt: "Which Argentine club has won a record seven Copa Libertadores titles?",
+    options: ["Independiente", "Boca Juniors", "River Plate", "Estudiantes"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: 'Independiente ("El Rey de Copas") lifted seven Copa Libertadores titles between 1964 and 1984.'
+  },
+  {
+    id: "fiq-49",
+    type: "football_iq",
+    topic: "Premier League Numbers",
+    prompt: "Which goalkeeper scored a Premier League goal from open play for Everton against Bolton in 2012 (or first overall for Aston Villa in 2001)?",
+    options: ["Tim Howard / Peter Schmeichel", "Brad Friedel / David Seaman", "Alisson / Petr \u010Cech", "Ederson / Pepe Reina"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Peter Schmeichel (2001), Brad Friedel (2004), Paul Robinson (2007), Tim Howard (2012), Asmir Begovi\u0107 (2013), and Alisson (2021) have scored in the PL."
+  },
+  {
+    id: "fiq-50",
+    type: "football_iq",
+    topic: "Champions League Venues",
+    prompt: "Which city hosted the 2023 UEFA Champions League final where Rodri fired Manchester City past Inter Milan?",
+    options: ["Istanbul", "Lisbon", "Paris", "London"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Atat\xFCrk Olympic Stadium in Istanbul hosted Man City\u2019s maiden Champions League triumph on June 10, 2023."
+  },
+  {
+    id: "fiq-51",
+    type: "football_iq",
+    topic: "World Cup Legends",
+    prompt: "Which Brazilian right-back is the only player to feature in three consecutive men\u2019s FIFA World Cup finals (1994, 1998, 2002)?",
+    options: ["Cafu", "Roberto Carlos", "Dunga", "Rivaldo"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Cafu came on in the 1994 final, started in 1998, and captained Brazil to victory in 2002."
+  },
+  {
+    id: "fiq-52",
+    type: "football_iq",
+    topic: "La Liga Classics",
+    prompt: "Which French coach guided Real Madrid to three consecutive UEFA Champions League trophies between 2016 and 2018?",
+    options: ["Zinedine Zidane", "Carlo Ancelotti", "Didier Deschamps", "Laurent Blanc"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Zinedine Zidane became the first coach in history to win three straight Champions League crowns."
+  },
+  {
+    id: "fiq-53",
+    type: "football_iq",
+    topic: "Premier League Defense",
+    prompt: "Which Chelsea team set the Premier League record by conceding only 15 goals in 38 league games?",
+    options: ["Chelsea 2004\u201305", "Chelsea 2005\u201306", "Arsenal 2003\u201304", "Liverpool 2018\u201319"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Petr \u010Cech, John Terry, and Ricardo Carvalho anchored Chelsea\u2019s historic 2004\u201305 defensive campaign."
+  },
+  {
+    id: "fiq-54",
+    type: "football_iq",
+    topic: "Euro Champions",
+    prompt: "Which nation shocked hosts Sweden and world champions Germany to win UEFA Euro 1992 as late replacements?",
+    options: ["Denmark", "Greece", "Czechoslovakia", "Netherlands"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Denmark were called up just ten days before kickoff and stunned Germany 2\u20130 in the Gothenburg final."
+  },
+  {
+    id: "fiq-55",
+    type: "football_iq",
+    topic: "Transfer History",
+    prompt: "From which Premier League club did Liverpool break the world-record defender fee to sign Virgil van Dijk in January 2018?",
+    options: ["Southampton", "Celtic", "Everton", "West Ham United"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Liverpool signed Van Dijk from Southampton for \xA375 million before immediately building a Champions League-winning defence."
+  },
+  {
+    id: "fiq-56",
+    type: "football_iq",
+    topic: "Champions League Giants",
+    prompt: "Which Spanish club overturned a 4\u20131 first-leg deficit to stun AC Milan 4\u20130 at home in the 2004 Champions League quarter-finals?",
+    options: ["Deportivo La Coru\xF1a", "Valencia", "Villarreal", "Real Sociedad"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Deportivo La Coru\xF1a roared back 4\u20130 at the Riazor with goals from Pandiani, Valer\xF3n, Luque, and Fran."
+  },
+  {
+    id: "fiq-57",
+    type: "football_iq",
+    topic: "World Cup Moments",
+    prompt: "Against which country did Lionel Messi score his first-ever FIFA World Cup goal in 2006?",
+    options: ["Serbia and Montenegro", "Netherlands", "Mexico", "Ivory Coast"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Aged 18, Messi scored Argentina\u2019s sixth goal in a 6\u20130 rout of Serbia and Montenegro in Gelsenkirchen."
+  },
+  {
+    id: "fiq-58",
+    type: "football_iq",
+    topic: "Premier League Scoring",
+    prompt: "Which player is the only Englishman to have won the European Golden Shoe, doing so with Sunderland in 1999\u20132000?",
+    options: ["Kevin Phillips", "Alan Shearer", "Michael Owen", "Harry Kane"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Kevin Phillips netted 30 Premier League goals in his debut top-flight season for Sunderland."
+  },
+  {
+    id: "fiq-59",
+    type: "football_iq",
+    topic: "International Honours",
+    prompt: "Which country has won the most Africa Cup of Nations titles (7)?",
+    options: ["Egypt", "Cameroon", "Ghana", "Nigeria"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Egypt captured seven AFCON trophies, including an unprecedented three in a row in 2006, 2008, and 2010."
+  },
+  {
+    id: "fiq-60",
+    type: "football_iq",
+    topic: "UEFA Europa League",
+    prompt: "Which Nigerian forward scored a hat-trick for Atalanta in the 2024 UEFA Europa League final against Bayer Leverkusen?",
+    options: ["Ademola Lookman", "Victor Osimhen", "Samuel Chukwueze", "Taiwo Awoniyi"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Lookman struck three times in Dublin as Atalanta inflicted Leverkusen\u2019s lone defeat of the 2023\u201324 campaign."
+  },
+  {
+    id: "fiq-61",
+    type: "football_iq",
+    topic: "Bundesliga Heritage",
+    prompt: "Which club won five Bundesliga titles in the 1970s powered by G\xFCnter Netzer, Jupp Heynckes, and Berti Vogts?",
+    options: ["Borussia M\xF6nchengladbach", "Hamburger SV", "1. FC K\xF6ln", "Eintracht Frankfurt"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Borussia M\xF6nchengladbach rivalled Bayern Munich throughout the 1970s with five German championships."
+  },
+  {
+    id: "fiq-62",
+    type: "football_iq",
+    topic: "World Cup Curiosities",
+    prompt: "Who scored both goals for Brazil in the 2002 FIFA World Cup final against Germany in Yokohama?",
+    options: ["Ronaldo Naz\xE1rio", "Rivaldo", "Ronaldinho", "Roberto Carlos"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Ronaldo finished the 2002 tournament with eight goals\u2014two in the final\u2014to inspire Brazil\u2019s fifth crown."
+  },
+  {
+    id: "fiq-63",
+    type: "football_iq",
+    topic: "Premier League History",
+    prompt: "Which goalkeeper saved Arjen Robben\u2019s extra-time penalty and two shootout kicks in Chelsea\u2019s 2012 UCL final win?",
+    options: ["Petr \u010Cech", "Carlo Cudicini", "Thibaut Courtois", "Henrique Hil\xE1rio"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Petr \u010Cech guessed correctly on every single Bayern Munich penalty in Munich."
+  },
+  {
+    id: "fiq-64",
+    type: "football_iq",
+    topic: "Spanish Football",
+    prompt: "Which Argentinian manager ended Real Madrid and Barcelona\u2019s La Liga duopoly in 2013\u201314 with Atl\xE9tico Madrid?",
+    options: ["Diego Simeone", "Mauricio Pochettino", "Marcelo Bielsa", "Jorge Sampaoli"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Diego Simeone\u2019s Atl\xE9tico clinched the title on the final day with a 1\u20131 draw at Camp Nou."
+  },
+  {
+    id: "fiq-65",
+    type: "football_iq",
+    topic: "Champions League Icons",
+    prompt: "Which Ajax academy graduate became the youngest player to score in a Champions League final in 1995 (aged 18)?",
+    options: ["Patrick Kluivert", "Nwankwo Kanu", "Clarence Seedorf", "Edgar Davids"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Patrick Kluivert poked in the 85th-minute winner against AC Milan in Vienna at age 18 years and 327 days."
+  },
+  {
+    id: "fiq-66",
+    type: "football_iq",
+    topic: "World Cup Scoring",
+    prompt: "Who won the Golden Ball as best player at the 1998 FIFA World Cup despite Brazil losing the final to France?",
+    options: ["Ronaldo Naz\xE1rio", "Zinedine Zidane", "Davor \u0160uker", "Rivaldo"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Ronaldo received the 1998 Golden Ball ahead of Davor \u0160uker and Lilian Thuram."
+  },
+  {
+    id: "fiq-67",
+    type: "football_iq",
+    topic: "French Football",
+    prompt: "Which French club won seven consecutive Ligue 1 championships between 2001\u201302 and 2007\u201308?",
+    options: ["Olympique Lyonnais", "Marseille", "AS Monaco", "Bordeaux"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Juninho Pernambucano and Karim Benzema helped power Lyon\u2019s historic seven-in-a-row era."
+  },
+  {
+    id: "fiq-68",
+    type: "football_iq",
+    topic: "Premier League Numbers",
+    prompt: "Which Arsenal midfielder finished the 2015\u201316 Premier League season with 19 assists, one shy of Thierry Henry\u2019s record?",
+    options: ["Mesut \xD6zil", "Santi Cazorla", "Cesc F\xE0bregas", "Alexis S\xE1nchez"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "\xD6zil created chances at record pace through the autumn and finished with 19 league assists."
+  },
+  {
+    id: "fiq-69",
+    type: "football_iq",
+    topic: "Copa America",
+    prompt: "Which South American nation holds the all-time record for the most Copa Am\xE9rica titles (16)?",
+    options: ["Argentina", "Uruguay", "Brazil", "Chile"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Argentina moved past Uruguay (15) to 16 Copa Am\xE9rica crowns by winning the 2024 tournament in Miami."
+  },
+  {
+    id: "fiq-70",
+    type: "football_iq",
+    topic: "European Royalty",
+    prompt: "Which German club won three consecutive European Cups from 1974 to 1976 with Franz Beckenbauer and Gerd M\xFCller?",
+    options: ["Bayern Munich", "Borussia M\xF6nchengladbach", "Hamburger SV", "Borussia Dortmund"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Bayern Munich defeated Atl\xE9tico Madrid, Leeds United, and Saint-\xC9tienne across three straight finals."
+  },
+  {
+    id: "fiq-71",
+    type: "football_iq",
+    topic: "Premier League Classics",
+    prompt: "Which midfielder holds the record for the most Premier League goals scored by a central midfielder (177)?",
+    options: ["Frank Lampard", "Steven Gerrard", "Paul Scholes", "Yaya Tour\xE9"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Frank Lampard netted 177 Premier League goals\u2014and stands as Chelsea\u2019s all-time top scorer with 211."
+  },
+  {
+    id: "fiq-72",
+    type: "football_iq",
+    topic: "World Cup Finals",
+    prompt: "Which goalkeeper captained Italy to the 1982 FIFA World Cup title at age 40?",
+    options: ["Dino Zoff", "Gianluca Pagliuca", "Walter Zenga", "Angelo Peruzzi"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Dino Zoff remains the oldest player ever to win the FIFA World Cup."
+  },
+  {
+    id: "fiq-73",
+    type: "football_iq",
+    topic: "Champions League Lore",
+    prompt: "Which Chelsea striker headed an 88th-minute equaliser and converted the winning penalty against Bayern Munich in the 2012 UCL final?",
+    options: ["Didier Drogba", "Fernando Torres", "Salomon Kalou", "Nicolas Anelka"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Didier Drogba powered home Juan Mata\u2019s corner before slotting Chelsea\u2019s decisive spot-kick past Manuel Neuer."
+  },
+  {
+    id: "fiq-74",
+    type: "football_iq",
+    topic: "World Cup Tactics",
+    prompt: "Which Colombian midfielder won the 2014 FIFA World Cup Golden Boot with six goals?",
+    options: ["James Rodr\xEDguez", "Radamel Falcao", "Juan Cuadrado", "Carlos Bacca"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "James Rodr\xEDguez scored in every match Colombia played, highlighted by his stunning chest-and-volley vs Uruguay."
+  },
+  {
+    id: "fiq-75",
+    type: "football_iq",
+    topic: "English Football",
+    prompt: "Who became the first \xA31 million footballer in British history when he signed for Nottingham Forest in 1979?",
+    options: ["Trevor Francis", "Kenny Burns", "Peter Shilton", "Liam Brady"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Brian Clough signed Trevor Francis from Birmingham City before Francis headed Forest\u2019s 1979 European Cup winner."
+  },
+  {
+    id: "fiq-76",
+    type: "football_iq",
+    topic: "Champions League Records",
+    prompt: "Which Portuguese club did Benfica and Sporting rival Porto beat in the 1987 European Cup final with a Madjer backheel?",
+    options: ["Bayern Munich", "Real Madrid", "Juventus", "PSV Eindhoven"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Rabah Madjer\u2019s improvised backheel sparked Porto\u2019s 2\u20131 comeback victory over Bayern Munich in Vienna."
+  },
+  {
+    id: "fiq-77",
+    type: "football_iq",
+    topic: "Euro History",
+    prompt: "Who became the first Italian goalkeeper to win UEFA Euro Player of the Tournament after starring in Euro 2020?",
+    options: ["Gianluigi Donnarumma", "Gianluigi Buffon", "Salvatore Sirigu", "Francesco Toldo"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Donnarumma saved penalties in both the semi-final vs Spain and the Wembley final vs England."
+  },
+  {
+    id: "fiq-78",
+    type: "football_iq",
+    topic: "Premier League History",
+    prompt: "Which midfielder won Premier League titles in consecutive seasons with two different clubs (Leicester 2016 and Chelsea 2017)?",
+    options: ["N\u2019Golo Kant\xE9", "Riyad Mahrez", "Danny Drinkwater", "Cesc F\xE0bregas"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "N\u2019Golo Kant\xE9 became the first outfield player in the Premier League era to win back-to-back titles with different clubs."
+  },
+  {
+    id: "fiq-79",
+    type: "football_iq",
+    topic: "South American Football",
+    prompt: "Which Brazilian striker holds the all-time club goalscoring record for a goalkeeper with 131 official goals?",
+    options: ["Rog\xE9rio Ceni", "Jos\xE9 Luis Chilavert", "Ren\xE9 Higuita", "Jorge Campos"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "S\xE3o Paulo legend Rog\xE9rio Ceni converted 61 free-kicks, 69 penalties, and 1 goal from open play."
+  },
+  {
+    id: "fiq-80",
+    type: "football_iq",
+    topic: "Champions League History",
+    prompt: "Which Dutch club won the 1970 European Cup in Milan before Feyenoord\u2019s rivals Ajax won three in a row?",
+    options: ["Feyenoord", "PSV Eindhoven", "AZ Alkmaar", "FC Twente"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Ernst Happel\u2019s Feyenoord defeated Celtic 2\u20131 after extra time at San Siro in May 1970."
+  },
+  {
+    id: "fiq-81",
+    type: "football_iq",
+    topic: "World Cup Curiosities",
+    prompt: "Which country was the only team at the 2010 FIFA World Cup to go through the entire tournament unbeaten?",
+    options: ["New Zealand", "Spain", "Netherlands", "Germany"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "New Zealand drew all three group matches while champions Spain lost their opener 1\u20130 to Switzerland."
+  },
+  {
+    id: "fiq-82",
+    type: "football_iq",
+    topic: "Ballon d\u2019Or Winners",
+    prompt: "Which German sweeper won the 1996 Ballon d\u2019Or after anchoring Germany to Euro 96 victory in England?",
+    options: ["Matthias Sammer", "Lothar Matth\xE4us", "J\xFCrgen Klinsmann", "Andreas M\xF6ller"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Borussia Dortmund\u2019s Matthias Sammer edged Ronaldo Naz\xE1rio by a single voting point in 1996."
+  },
+  {
+    id: "fiq-83",
+    type: "football_iq",
+    topic: "Premier League Numbers",
+    prompt: "Which English club holds the Premier League record for most points in a single season (100 in 2017\u201318)?",
+    options: ["Manchester City", "Liverpool", "Chelsea", "Arsenal"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Pep Guardiola\u2019s Centurions reached 100 points via Gabriel Jesus\u2019s stoppage-time chip at Southampton."
+  },
+  {
+    id: "fiq-84",
+    type: "football_iq",
+    topic: "World Cup Records",
+    prompt: "How many men\u2019s FIFA World Cups has Brazil won\u2014the highest total of any nation?",
+    options: ["5 titles", "4 titles", "6 titles", "3 titles"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Brazil lifted the trophy in 1958, 1962, 1970, 1994, and 2002."
+  },
+  {
+    id: "fiq-85",
+    type: "football_iq",
+    topic: "Champions League Lore",
+    prompt: "Which defender headed Real Madrid\u2019s dramatic 92:48 equaliser in the 2014 Champions League final against Atl\xE9tico Madrid?",
+    options: ["Sergio Ramos", "Pepe", "Rapha\xEBl Varane", "Marcelo"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Sergio Ramos headed Luka Modri\u0107\u2019s corner past Thibaut Courtois to force extra time before Real won 4\u20131."
+  },
+  {
+    id: "fiq-86",
+    type: "football_iq",
+    topic: "Euro History",
+    prompt: "Which French forward scored a record nine goals in a single tournament to fire France to Euro 1984?",
+    options: ["Michel Platini", "Jean Tigana", "Alain Giresse", "Dominique Rocheteau"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Michel Platini scored in all five of France\u2019s matches at Euro 84, including two hat-tricks."
+  },
+  {
+    id: "fiq-87",
+    type: "football_iq",
+    topic: "German Football",
+    prompt: "Which German club won the 1983 European Cup final in Athens by defeating Juventus 1\u20130?",
+    options: ["Hamburger SV", "Bayern Munich", "Borussia Dortmund", "Werder Bremen"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Felix Magath curled home the early winner as Ernst Happel\u2019s HSV toppled star-studded Juventus."
+  },
+  {
+    id: "fiq-88",
+    type: "football_iq",
+    topic: "Champions League Icons",
+    prompt: "Which Liverpool and Real Madrid midfielder won the Champions League in 2005 with Liverpool and 2014 with Real Madrid?",
+    options: ["Xabi Alonso", "Michael Owen", "Steve McManaman", "\xC1lvaro Arbeloa"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Xabi Alonso scored the rebound in Istanbul 2005 and won La D\xE9cima with Madrid nine years later."
+  },
+  {
+    id: "fiq-89",
+    type: "football_iq",
+    topic: "Premier League Strikers",
+    prompt: "Which Egyptian forward broke the 38-game Premier League scoring record with 32 goals in 2017\u201318?",
+    options: ["Mohamed Salah", "Harry Kane", "Luis Su\xE1rez", "Cristiano Ronaldo"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Salah\u2019s 32-goal debut campaign at Liverpool broke the 38-match mark before Erling Haaland hit 36 in 2022\u201323."
+  },
+  {
+    id: "fiq-90",
+    type: "football_iq",
+    topic: "World Cup Moments",
+    prompt: "Who scored the winning penalty for Italy in the 2006 FIFA World Cup final shootout against France?",
+    options: ["Fabio Grosso", "Alessandro Del Piero", "Andrea Pirlo", "Daniele De Rossi"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Left-back Fabio Grosso tucked away Italy\u2019s fifth spot-kick in Berlin after David Trezeguet struck the crossbar."
+  },
+  {
+    id: "fiq-91",
+    type: "football_iq",
+    topic: "La Liga Champions",
+    prompt: "Which manager won his first Champions League title as Barcelona coach in 2009\u2014completing an unprecedented sextuple?",
+    options: ["Pep Guardiola", "Frank Rijkaard", "Luis Enrique", "Tito Vilanova"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Pep Guardiola lifted all six available trophies in 2009 during his maiden senior managerial cycle."
+  },
+  {
+    id: "fiq-92",
+    type: "football_iq",
+    topic: "Champions League Drama",
+    prompt: "Which Barcelona forward scored twice in the final minutes as Barca stunned PSG 6\u20131 in La Remontada in 2017?",
+    options: ["Neymar", "Luis Su\xE1rez", "Ivan Rakiti\u0107", "Sergi Roberto"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Neymar curled in a free-kick, converted a penalty, and clipped the assist for Sergi Roberto\u2019s 95th-minute winner."
+  },
+  {
+    id: "fiq-93",
+    type: "football_iq",
+    topic: "World Cup Champions",
+    prompt: "Which coach guided France to the 2018 World Cup title, becoming only the third man to win the tournament as player and manager?",
+    options: ["Didier Deschamps", "Aim\xE9 Jacquet", "Laurent Blanc", "Zinedine Zidane"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Deschamps followed Brazil\u2019s M\xE1rio Zagallo and Germany\u2019s Franz Beckenbauer by winning as both player (1998) and coach (2018)."
+  },
+  {
+    id: "fiq-94",
+    type: "football_iq",
+    topic: "Premier League Origins",
+    prompt: "Who scored the very first goal in the newly formed English Premier League in August 1992?",
+    options: ["Brian Deane", "Teddy Sheringham", "Eric Cantona", "Ian Wright"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Sheffield United striker Brian Deane headed past Peter Schmeichel inside five minutes against Manchester United."
+  },
+  {
+    id: "fiq-95",
+    type: "football_iq",
+    topic: "Champions League Finals",
+    prompt: "Which Serbian club won the 1991 European Cup final on penalties against Marseille in Bari?",
+    options: ["Red Star Belgrade", "Partizan Belgrade", "Dinamo Zagreb", "Hajduk Split"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Red Star Belgrade lifted the trophy with Darko Pan\u010Dev, Robert Prosine\u010Dki, and Dejan Savi\u0107evi\u0107."
+  },
+  {
+    id: "fiq-96",
+    type: "football_iq",
+    topic: "Italian Legends",
+    prompt: "Which Italian club icon spent his entire 25-year senior playing career at AS Roma from 1993 to 2017?",
+    options: ["Francesco Totti", "Daniele De Rossi", "Alessandro Florenzi", "Giuseppe Giannini"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Francesco Totti made 786 appearances and scored 307 goals exclusively in the Giallorossi shirt."
+  },
+  {
+    id: "fiq-97",
+    type: "football_iq",
+    topic: "World Cup Scoring",
+    prompt: "Which teenage French star scored twice against Argentina in the 2018 Round of 16 and netted a hat-trick in the 2022 final?",
+    options: ["Kylian Mbapp\xE9", "Antoine Griezmann", "Ousmane Demb\xE9l\xE9", "Olivier Giroud"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Mbapp\xE9 became only the second player after Geoff Hurst to score a hat-trick in a men\u2019s World Cup final."
+  },
+  {
+    id: "fiq-98",
+    type: "football_iq",
+    topic: "Champions League Milestones",
+    prompt: "Which Norwegian striker became the youngest and fastest player in history to reach 40 UEFA Champions League goals?",
+    options: ["Erling Haaland", "Kylian Mbapp\xE9", "Karim Benzema", "Ruud van Nistelrooy"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Haaland hit 40 Champions League goals in just 35 matches across Red Bull Salzburg, Dortmund, and Man City."
+  },
+  {
+    id: "fiq-99",
+    type: "football_iq",
+    topic: "Modern Euros",
+    prompt: "Which teenage Spanish winger won UEFA Euro 2024 Young Player of the Tournament at age 17?",
+    options: ["Lamine Yamal", "Nico Williams", "Pedri", "Gavi"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Lamine Yamal turned 17 the day before the Berlin final and recorded four assists plus a stunning semi-final goal vs France."
+  },
+  {
+    id: "fiq-100",
+    type: "football_iq",
+    topic: "Ballon d\u2019Or Winners",
+    prompt: "Which Manchester City and Spain midfielder won the 2024 men\u2019s Ballon d\u2019Or in Paris?",
+    options: ["Rodri", "Vin\xEDcius J\xFAnior", "Jude Bellingham", "Dani Carvajal"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Rodri claimed the 2024 Ballon d\u2019Or after winning Euro 2024 Player of the Tournament and four straight Premier League titles."
+  },
+  {
+    id: "fiq-101",
+    type: "football_iq",
+    topic: "English Football",
+    prompt: "Which London club broke a 120-year wait for major silverware by winning the 2025 FA Cup against Manchester City?",
+    options: ["Crystal Palace", "Fulham", "Brentford", "West Ham United"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Crystal Palace won 1\u20130 at Wembley before following up with the 2026 UEFA Conference League."
+  },
+  {
+    id: "fiq-102",
+    type: "football_iq",
+    topic: "Champions League Modern Era",
+    prompt: "Which French club finally won their first UEFA Champions League title in 2025 under Luis Enrique?",
+    options: ["Paris Saint-Germain", "AS Monaco", "Marseille", "Lille"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Paris Saint-Germain captured the 2025 crown in Munich and defended it in Budapest in 2026."
+  },
+  {
+    id: "fiq-103",
+    type: "football_iq",
+    topic: "Premier League Champions",
+    prompt: "Which manager led Liverpool to a record-equalling 20th English top-flight title in his debut 2024\u201325 season?",
+    options: ["Arne Slot", "J\xFCrgen Klopp", "Xabi Alonso", "R\xFAben Amorim"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Arne Slot guided Liverpool smoothly to the 2024\u201325 Premier League championship in his first campaign at Anfield."
+  },
+  {
+    id: "fiq-104",
+    type: "football_iq",
+    topic: "Ballon d\u2019Or History",
+    prompt: "Who won the 2025 men\u2019s Ballon d\u2019Or after firing Paris Saint-Germain to their maiden UEFA Champions League title?",
+    options: ["Ousmane Demb\xE9l\xE9", "Lamine Yamal", "Kylian Mbapp\xE9", "Raphinha"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Ousmane Demb\xE9l\xE9 claimed the 2025 Ballon d\u2019Or following PSG\u2019s Champions League breakthrough."
+  },
+  {
+    id: "fiq-105",
+    type: "football_iq",
+    topic: "World Cup History",
+    prompt: "Which player won the 1966 World Cup final Player of the Match acclaim by scoring the first\u2014and only\u2014men\u2019s final hat-trick until 2022?",
+    options: ["Geoff Hurst", "Bobby Charlton", "Roger Hunt", "Martin Peters"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Sir Geoff Hurst scored three times as England defeated West Germany 4\u20132 after extra time at Wembley."
+  },
+  {
+    id: "fiq-106",
+    type: "football_iq",
+    topic: "Premier League Records",
+    prompt: "Who holds the all-time Premier League assists record with 162 assists across his 22-season career?",
+    options: ["Ryan Giggs", "Cesc F\xE0bregas", "Kevin De Bruyne", "Wayne Rooney"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Ryan Giggs recorded 162 Premier League assists, ahead of Cesc F\xE0bregas (111) and Kevin De Bruyne."
+  }
+];
+
+// src/data/dailyQuizBank.ts
+var CORE_DAILY_QUIZ_KNOWLEDGE_BANK = [
+  {
+    id: "fiq-1",
+    type: "football_iq",
+    topic: "Premier League Records",
+    prompt: "Who scored the fastest hat-trick in Premier League history (2m 56s) against Aston Villa in 2015?",
+    options: ["Sadio Man\xE9", "Robbie Fowler", "Sergio Ag\xFCero", "Alan Shearer"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Sadio Man\xE9 struck three times in 2 minutes 56 seconds for Southampton against Aston Villa in May 2015."
+  },
+  {
+    id: "fiq-2",
+    type: "football_iq",
+    topic: "Champions League Origin",
+    prompt: "Which club won the inaugural rebranded UEFA Champions League final in 1993?",
+    options: ["Marseille", "AC Milan", "Ajax", "Barcelona"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Olympique de Marseille defeated AC Milan 1\u20130 in Munich via Basile Boli\u2019s header to claim the 1992\u201393 Champions League."
+  },
+  {
+    id: "fiq-3",
+    type: "football_iq",
+    topic: "World Cup History",
+    prompt: "Which nation became the first to win a men\u2019s FIFA World Cup outside its own home continent?",
+    options: ["Brazil", "Italy", "Argentina", "West Germany"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Brazil lifted the 1958 World Cup in Sweden\u2014the first time a South American side won the tournament in Europe."
+  },
+  {
+    id: "fiq-4",
+    type: "football_iq",
+    topic: "Manager Milestones",
+    prompt: "Who became the first manager to win the UEFA Champions League with two different clubs?",
+    options: ["Ottmar Hitzfeld", "Carlo Ancelotti", "Jos\xE9 Mourinho", "Jupp Heynckes"],
+    correctIndex: 0,
+    difficulty: 3,
+    explanation: "Ottmar Hitzfeld won the Champions League with Borussia Dortmund in 1997 and Bayern Munich in 2001."
+  },
+  {
+    id: "fiq-5",
+    type: "football_iq",
+    topic: "World Cup Scoring",
+    prompt: "Who holds the all-time men\u2019s FIFA World Cup goalscoring record with 16 tournament goals?",
+    options: ["Miroslav Klose", "Ronaldo Naz\xE1rio", "Gerd M\xFCller", "Just Fontaine"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Miroslav Klose scored 16 goals across four World Cups (2002\u20132014), passing Ronaldo\u2019s tally of 15 in 2014."
+  },
+  {
+    id: "fiq-6",
+    type: "football_iq",
+    topic: "Champions League Nights",
+    prompt: "Against which German club did Lionel Messi score five goals in a single Champions League knockout match in 2012?",
+    options: ["Bayer Leverkusen", "Bayern Munich", "Schalke 04", "Werder Bremen"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Messi netted five times in Barcelona\u2019s 7\u20131 Round of 16 victory over Bayer Leverkusen at Camp Nou in March 2012."
+  },
+  {
+    id: "fiq-7",
+    type: "football_iq",
+    topic: "European Cup Heritage",
+    prompt: "Which English club won back-to-back European Cups in 1979 and 1980 under Brian Clough?",
+    options: ["Nottingham Forest", "Aston Villa", "Leeds United", "Derby County"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Nottingham Forest beat Malm\xF6 in 1979 and Hamburg in 1980 to win consecutive European Cups."
+  },
+  {
+    id: "fiq-8",
+    type: "football_iq",
+    topic: "Ballon d\u2019Or History",
+    prompt: "Who remains the only goalkeeper ever to win the Ballon d\u2019Or, claiming the prize in 1963?",
+    options: ["Lev Yashin", "Dino Zoff", "Gianluigi Buffon", "Manuel Neuer"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Soviet icon Lev Yashin won the 1963 Ballon d\u2019Or and remains the sole goalkeeper to lift the award."
+  },
+  {
+    id: "fiq-9",
+    type: "football_iq",
+    topic: "Champions League Finals",
+    prompt: "Which AC Milan defender scored after 52 seconds in the 2005 Champions League final in Istanbul?",
+    options: ["Paolo Maldini", "Alessandro Nesta", "Cafu", "Jaap Stam"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Paolo Maldini volleyed Milan ahead in the opening minute before Liverpool famously fought back from 3\u20130 down."
+  },
+  {
+    id: "fiq-10",
+    type: "football_iq",
+    topic: "European Championship Shocks",
+    prompt: "Which country stunned hosts Portugal 1\u20130 in the UEFA Euro 2004 final?",
+    options: ["Greece", "Czech Republic", "Denmark", "Croatia"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Angelos Charisteas headed home in Lisbon as Greece completed one of international football\u2019s biggest shocks."
+  },
+  {
+    id: "fiq-11",
+    type: "football_iq",
+    topic: "Serie A Invincibles",
+    prompt: "Which Italian club went the entire 38-match 2011\u201312 Serie A season unbeaten under Antonio Conte?",
+    options: ["Juventus", "AC Milan", "Inter Milan", "Napoli"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Juventus finished 2011\u201312 with 23 wins, 15 draws, and 0 defeats to reclaim the Scudetto."
+  },
+  {
+    id: "fiq-12",
+    type: "football_iq",
+    topic: "World Cup Breakthroughs",
+    prompt: "Which African nation became the first to reach a men\u2019s FIFA World Cup semi-final in 2022?",
+    options: ["Morocco", "Senegal", "Ghana", "Cameroon"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Morocco knocked out Spain and Portugal in Qatar 2022 to become Africa\u2019s first men\u2019s World Cup semi-finalists."
+  },
+  {
+    id: "fiq-13",
+    type: "football_iq",
+    topic: "World Record Transfers",
+    prompt: "Which club signed Zinedine Zidane from Juventus for a then world-record fee in 2001?",
+    options: ["Real Madrid", "Barcelona", "Manchester United", "Inter Milan"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Real Madrid signed Zinedine Zidane for around \u20AC77.5M in July 2001 during their Gal\xE1cticos era."
+  },
+  {
+    id: "fiq-14",
+    type: "football_iq",
+    topic: "Premier League Golden Boot",
+    prompt: "How many Premier League goals did Erling Haaland score to break the single-season record in 2022\u201323?",
+    options: ["36 goals", "34 goals", "32 goals", "38 goals"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Haaland scored 36 goals in his debut Premier League campaign, passing Alan Shearer and Andy Cole\u2019s 34-goal mark."
+  },
+  {
+    id: "fiq-15",
+    type: "football_iq",
+    topic: "World Cup Origins",
+    prompt: "Which nation hosted and won the very first FIFA World Cup tournament in 1930?",
+    options: ["Uruguay", "Argentina", "Brazil", "Italy"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Uruguay defeated neighbours Argentina 4\u20132 in Montevideo to win the inaugural 1930 World Cup."
+  },
+  {
+    id: "fiq-16",
+    type: "football_iq",
+    topic: "Champions League Contenders",
+    prompt: "Which French club did Didier Deschamps guide to the 2004 UEFA Champions League final?",
+    options: ["AS Monaco", "Lyon", "Paris Saint-Germain", "Bordeaux"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "AS Monaco eliminated Real Madrid and Chelsea before falling 3\u20130 to Jos\xE9 Mourinho\u2019s Porto in Gelsenkirchen."
+  },
+  {
+    id: "fiq-17",
+    type: "football_iq",
+    topic: "World Cup Finals",
+    prompt: "Who scored the 116th-minute extra-time winner for Spain in the 2010 FIFA World Cup final?",
+    options: ["Andr\xE9s Iniesta", "David Villa", "Xavi Hern\xE1ndez", "Fernando Torres"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Andr\xE9s Iniesta struck late in extra time at Soccer City to hand Spain their first World Cup crown."
+  },
+  {
+    id: "fiq-18",
+    type: "football_iq",
+    topic: "European Trophy Classics",
+    prompt: "Which Scottish club did Alex Ferguson lead to the 1983 European Cup Winners\u2019 Cup title by beating Real Madrid?",
+    options: ["Aberdeen", "Celtic", "Rangers", "Dundee United"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Aberdeen upset Real Madrid 2\u20131 after extra time in Gothenburg in May 1983."
+  },
+  {
+    id: "fiq-19",
+    type: "football_iq",
+    topic: "European Finals",
+    prompt: "Which Italian club won the inaugural UEFA Europa Conference League in 2022 under Jos\xE9 Mourinho?",
+    options: ["AS Roma", "Fiorentina", "Lazio", "Atalanta"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "AS Roma defeated Feyenoord 1\u20130 in Tirana via Nicol\xF2 Zaniolo\u2019s first-half finish."
+  },
+  {
+    id: "fiq-20",
+    type: "football_iq",
+    topic: "Euro Final Classics",
+    prompt: "Which Dutch striker scored an iconic acute-angle volley in the Euro 1988 final against the Soviet Union?",
+    options: ["Marco van Basten", "Ruud Gullit", "Dennis Bergkamp", "Ronald Koeman"],
+    correctIndex: 0,
+    difficulty: 2,
+    explanation: "Marco van Basten\u2019s back-post volley sealed the Netherlands\u2019 2\u20130 victory in Munich."
+  },
+  {
+    id: "fiq-21",
+    type: "football_iq",
+    topic: "Premier League History",
+    prompt: "Which manager steered Leicester City to their famous 2015\u201316 Premier League title triumph?",
+    options: ["Claudio Ranieri", "Brendan Rodgers", "Nigel Pearson", "Roberto Mancini"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Claudio Ranieri\u2019s Foxes stunned football by winning the 2015\u201316 Premier League by ten clear points."
+  },
+  {
+    id: "fiq-22",
+    type: "football_iq",
+    topic: "Bundesliga Champions",
+    prompt: "Which club ended Bayern Munich\u2019s 11-year Bundesliga title streak by going unbeaten in 2023\u201324?",
+    options: ["Bayer Leverkusen", "Borussia Dortmund", "RB Leipzig", "VfB Stuttgart"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Xabi Alonso\u2019s Bayer Leverkusen won the 2023\u201324 Bundesliga without losing a single league game."
+  },
+  {
+    id: "fiq-23",
+    type: "football_iq",
+    topic: "South American Finals",
+    prompt: 'Which Argentine forward scored the "Goal of the Century" against England in the 1986 World Cup quarter-final?',
+    options: ["Diego Maradona", "Mario Kempes", "Gabriel Batistuta", "Jorge Valdano"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Minutes after his famous first goal, Diego Maradona dribbled from inside his own half to score in Mexico City."
+  },
+  {
+    id: "fiq-24",
+    type: "football_iq",
+    topic: "World Cup Winners",
+    prompt: "Who controlled Andr\xE9 Sch\xFCrrle\u2019s cross and volleyed Germany\u2019s 113th-minute winner in the 2014 World Cup final?",
+    options: ["Mario G\xF6tze", "Thomas M\xFCller", "Mesut \xD6zil", "Toni Kroos"],
+    correctIndex: 0,
+    difficulty: 1,
+    explanation: "Substitute Mario G\xF6tze scored in extra time at the Maracan\xE3 to defeat Argentina 1\u20130."
+  }
+];
+var DAILY_QUIZ_KNOWLEDGE_BANK = [
+  ...CORE_DAILY_QUIZ_KNOWLEDGE_BANK,
+  ...EXTRA_FOOTBALL_IQ_BANK
+];
+
 // src/utils/dailyQuiz.ts
 var CET_TIMEZONE = "Europe/Berlin";
 function getBerlinParts(date) {
@@ -15164,6 +18341,109 @@ function pickBatchFromCycle(sortedItems, batchSize, scope, dateKey, idOf) {
     currentBatch = picked;
   }
   return currentBatch;
+}
+
+// src/utils/storage.ts
+var EMPTY_MODE_BEST = {
+  bestScore: 0,
+  bestAccuracy: 0,
+  bestStreak: 0,
+  matchesPlayed: 0
+};
+var DEFAULT_MODE_BESTS = {
+  chronology: { ...EMPTY_MODE_BEST },
+  rare_call: { ...EMPTY_MODE_BEST },
+  true_false: { ...EMPTY_MODE_BEST },
+  club_trail: { ...EMPTY_MODE_BEST },
+  career_trail: { ...EMPTY_MODE_BEST }
+};
+function fisherYatesShuffle(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+var SEEN_IDS_SUFFIX_PREFIX = "seen_ids_v1_";
+var GUEST_SEEN_IDS_PREFIX = "goalline_guest_seen_ids_v1_";
+function normalizeSeenModeKey(modeKey) {
+  return modeKey.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+}
+function loadSeenQuestionIds(modeKey) {
+  const cleanKey = normalizeSeenModeKey(modeKey);
+  if (isGuestOrUnauthenticated()) {
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        const raw = sessionStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((x) => typeof x === "string");
+          }
+        }
+      }
+    } catch {
+    }
+    return getGuestMemoryValue(`guest_seen_${cleanKey}`) ?? [];
+  }
+  try {
+    const raw = localStorage.getItem(
+      `${getUserStoragePrefix()}${SEEN_IDS_SUFFIX_PREFIX}${cleanKey}`
+    );
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function saveSeenQuestionIds(modeKey, ids) {
+  const cleanKey = normalizeSeenModeKey(modeKey);
+  const deduped = Array.from(new Set(ids.filter((id) => typeof id === "string" && id.length > 0)));
+  if (isGuestOrUnauthenticated()) {
+    setGuestMemoryValue(`guest_seen_${cleanKey}`, deduped);
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
+      }
+    } catch {
+    }
+    return;
+  }
+  try {
+    localStorage.setItem(
+      `${getUserStoragePrefix()}${SEEN_IDS_SUFFIX_PREFIX}${cleanKey}`,
+      JSON.stringify(deduped)
+    );
+  } catch {
+  }
+}
+function pickUnseenWithCycle(params) {
+  const { items, count, modeKey, getId } = params;
+  if (items.length === 0 || count <= 0) return [];
+  const targetCount = Math.min(count, items.length);
+  const seenSet = new Set(loadSeenQuestionIds(modeKey));
+  const unseen = [];
+  const seen = [];
+  for (const item of items) {
+    if (seenSet.has(getId(item))) {
+      seen.push(item);
+    } else {
+      unseen.push(item);
+    }
+  }
+  if (unseen.length >= targetCount) {
+    const picked2 = fisherYatesShuffle(unseen).slice(0, targetCount);
+    saveSeenQuestionIds(modeKey, [...seenSet, ...picked2.map(getId)]);
+    return picked2;
+  }
+  const pickedUnseen = fisherYatesShuffle(unseen);
+  const needed = targetCount - pickedUnseen.length;
+  const overflow = fisherYatesShuffle(seen).slice(0, needed);
+  const picked = fisherYatesShuffle([...pickedUnseen, ...overflow]);
+  saveSeenQuestionIds(modeKey, picked.map(getId));
+  return picked;
 }
 
 // src/data/curatedPool.ts
@@ -15630,7 +18910,7 @@ var CURATED_RARE_CALL = [
   ...RARE_CALL_BANK,
   ...buildSharedPoolRareCallQuestions()
 ].map(syncRareCallWithSharedPlayers);
-var CURATED_TRUE_FALSE = [
+var LEGACY_CURATED_TRUE_FALSE = [
   {
     id: "cur-tf-1",
     type: "true_false",
@@ -15760,7 +19040,11 @@ var CURATED_TRUE_FALSE = [
     explanation: "True! Arsenal finished 2003-04 with 26 wins, 12 draws, and 0 defeats for 90 points."
   }
 ];
-var CURATED_CLUB_TRAIL = [
+var CURATED_TRUE_FALSE = [
+  ...LEGACY_CURATED_TRUE_FALSE,
+  ...EXTRA_TRUE_FALSE_BANK
+];
+var LEGACY_CURATED_CLUB_TRAIL = [
   {
     id: "cur-trail-1",
     type: "club_trail",
@@ -16032,17 +19316,13 @@ var CURATED_CLUB_TRAIL = [
     explanation: "Crystal Palace followed their maiden major trophy in the 2025 FA Cup with the 2026 UEFA Conference League."
   }
 ];
-function shuffle(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+var CURATED_CLUB_TRAIL = [
+  ...LEGACY_CURATED_CLUB_TRAIL,
+  ...EXTRA_CLUB_TRAIL_BANK
+];
 function shuffleChronologyItems(q) {
   const sorted = [...q.items].sort((a, b) => a.year - b.year);
-  const shuffled = shuffle(q.items);
+  const shuffled = fisherYatesShuffle(q.items);
   if (shuffled.every((item, idx) => item.id === sorted[idx].id) && shuffled.length > 1) {
     [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
   }
@@ -16050,22 +19330,25 @@ function shuffleChronologyItems(q) {
 }
 function buildCuratedMatch(mode, recentPrompts = []) {
   const recentSet = new Set(recentPrompts.map((p) => p.toLowerCase()));
-  const pickFresh = (pool, count) => {
-    const filtered = pool.filter((q) => {
-      const key = q.type === "true_false" ? q.statement : q.type === "club_trail" || q.type === "career_trail" ? q.answer : q.prompt;
-      return !recentSet.has(key.toLowerCase());
+  const getPromptKey = (q) => q.type === "true_false" ? q.statement : q.type === "club_trail" || q.type === "career_trail" ? q.answer : q.prompt;
+  const pickFresh = (pool, count, modeKey) => {
+    const promptFiltered = recentSet.size > 0 ? pool.filter((q) => !recentSet.has(getPromptKey(q).toLowerCase())) : pool;
+    const candidatePool = promptFiltered.length >= count ? promptFiltered : pool;
+    return pickUnseenWithCycle({
+      items: candidatePool,
+      count,
+      modeKey,
+      getId: (q) => q.id
     });
-    const source = filtered.length >= count ? filtered : pool;
-    return shuffle(source).slice(0, count);
   };
   if (mode === "chronology") {
-    return pickFresh(CURATED_CHRONOLOGY, 5).map(shuffleChronologyItems);
+    return pickFresh(CURATED_CHRONOLOGY, 5, "chronology").map(shuffleChronologyItems);
   }
   if (mode === "rare_call") {
-    return pickFresh(CURATED_RARE_CALL, 5);
+    return pickFresh(CURATED_RARE_CALL, 5, "rare_call");
   }
   if (mode === "true_false") {
-    return pickFresh(CURATED_TRUE_FALSE, 10);
+    return pickFresh(CURATED_TRUE_FALSE, 10, "true_false");
   }
   if (mode === "club_trail") {
     return buildDailyClubTrailMatch();
@@ -16073,7 +19356,7 @@ function buildCuratedMatch(mode, recentPrompts = []) {
   if (mode === "career_trail") {
     return buildDailyCareerTrailMatch();
   }
-  return pickFresh(CURATED_RARE_CALL, 5);
+  return pickFresh(CURATED_RARE_CALL, 5, "rare_call");
 }
 function buildDailyClubTrailMatch(dateKey = getCurrentCetDateKey()) {
   const sortedPool = [...CURATED_CLUB_TRAIL].sort((a, b) => a.id.localeCompare(b.id));

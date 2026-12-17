@@ -1,50 +1,82 @@
-import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Flame, Lock, Trophy } from 'lucide-react';
+import React from 'react';
+import { ArrowLeft, ArrowRight, Flame, Lock, Trophy, User } from 'lucide-react';
 import { MODES_CATALOG, RANK_LADDER } from '../data/modesCatalog';
 import type { GameMode, PlayerStats } from '../types/game';
+import type { AuthUser } from '../utils/auth';
+import { FounderVerifiedBadge } from './shared/FounderVerifiedBadge';
 
 interface CareerViewProps {
   selectedMode: GameMode;
   isGuest: boolean;
+  currentUser?: AuthUser | null;
   stats: PlayerStats;
+  embedded?: boolean;
   onSelectAndLaunch: (mode: GameMode) => void;
-  onResetStats: () => void;
   onBackHome: () => void;
 }
 
 export const CareerView: React.FC<CareerViewProps> = ({
   selectedMode,
   isGuest,
+  currentUser = null,
   stats,
+  embedded = false,
   onSelectAndLaunch,
-  onResetStats,
   onBackHome,
 }) => {
-  const [confirmReset, setConfirmReset] = useState(false);
-
   const accuracy =
     stats.totalRounds > 0 ? Math.round((stats.correctRounds / stats.totalRounds) * 100) : 0;
 
+  const Wrapper: React.ElementType = embedded ? 'div' : 'main';
+  const wrapperClass = embedded
+    ? 'space-y-6'
+    : 'mx-auto max-w-[1060px] 2xl:max-w-[1220px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6';
+
   return (
-    <main className="mx-auto max-w-[1060px] 2xl:max-w-[1220px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6">
+    <Wrapper className={wrapperClass}>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors cursor-pointer mb-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Matchday Hub</span>
-          </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
-            Career &amp; Personal Bests
-          </h1>
-          <p className="text-sm text-[#94A3B8]">
-            Track your top scores across every mode and see how high you climb on the matchday ladder.
-          </p>
-        </div>
+        {!embedded ? (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors cursor-pointer mb-1"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Matchday Hub</span>
+            </button>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+              Career &amp; Personal Bests
+            </h1>
+            <div className="flex flex-wrap items-center gap-2.5 pt-0.5 text-sm text-[#94A3B8]">
+              {currentUser ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-2.5 py-1 text-xs font-semibold text-[#F8FAFC]">
+                  <User className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
+                  <span>{currentUser.username}</span>
+                  <FounderVerifiedBadge username={currentUser.username} size="sm" />
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#131A26] px-2.5 py-1 text-xs font-medium text-[#94A3B8]">
+                  <User className="h-3.5 w-3.5 text-[#64748B] shrink-0" />
+                  <span>Guest Session</span>
+                </span>
+              )}
+              <span>
+                Track your top scores across every mode and see how high you climb on the matchday ladder.
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-0.5">
+            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+              Career &amp; Personal Bests
+            </h2>
+            <p className="text-sm text-[#94A3B8]">
+              Mode records, win streaks, and the matchday rank ladder.
+            </p>
+          </div>
+        )}
 
         {/* Career Highlights Strip */}
         <div className="flex w-full sm:w-auto flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-5 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#131A26] px-4 py-3 sm:px-5 sm:py-3.5">
@@ -219,44 +251,9 @@ export const CareerView: React.FC<CareerViewProps> = ({
               {' · '}Best Streak:{' '}
               <span className="font-mono text-[#E2E8F0] tabular-nums">{stats.bestStreak}</span>
             </div>
-
-            {stats.matchesPlayed > 0 && (
-              <div>
-                {!confirmReset ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[#94A3B8] hover:text-red-400 transition-colors cursor-pointer"
-                  >
-                    Reset Record
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onResetStats();
-                        setConfirmReset(false);
-                      }}
-                      className="inline-flex min-h-[44px] items-center px-2 font-semibold text-red-400 hover:text-red-300 cursor-pointer"
-                    >
-                      Confirm Reset
-                    </button>
-                    <span className="text-[#64748B]">/</span>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="inline-flex min-h-[44px] items-center px-2 text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </section>
-    </main>
+    </Wrapper>
   );
 };

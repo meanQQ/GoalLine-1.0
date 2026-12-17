@@ -2,6 +2,7 @@ import { SHARED_PLAYERS_POOL, getPlayerCareerGA } from '../data/players';
 import { resolveMysteryPlayerRecord } from '../services/llmPlayerLookup';
 import type { HigherLowerVariant } from '../types/game';
 import type { SharedPlayer } from '../types/mysteryPlayer';
+import { fisherYatesShuffle, pickUnseenWithCycle } from './storage';
 
 export const TOTAL_HIGHER_LOWER_ROUNDS = 10;
 
@@ -157,21 +158,44 @@ export function getPlayerStatForMetric(
   return player.instagramFollowersMillions ?? 0;
 }
 
-function pickDistinctPair(candidates: SharedPlayer[]): [SharedPlayer, SharedPlayer] | null {
-  if (candidates.length < 2) return null;
-  const idxA = Math.floor(Math.random() * candidates.length);
-  let idxB = Math.floor(Math.random() * (candidates.length - 1));
-  if (idxB >= idxA) idxB += 1;
-  return [candidates[idxA], candidates[idxB]];
+function buildPairsWithoutIntraMatchDuplicates(
+  players: SharedPlayer[],
+  metricForPair: (idx: number) => HigherLowerMetric,
+  roundCount: number,
+): Array<{ playerA: SharedPlayer; playerB: SharedPlayer; metric: HigherLowerMetric }> {
+  const ordered = fisherYatesShuffle(players);
+  const pairs: Array<{ playerA: SharedPlayer; playerB: SharedPlayer; metric: HigherLowerMetric }> = [];
+
+  for (let i = 0; i < roundCount; i++) {
+    const aIdx = i * 2;
+    const bIdx = i * 2 + 1;
+    if (bIdx >= ordered.length) break;
+    const metric = metricForPair(i);
+    let playerA = ordered[aIdx];
+    let playerB = ordered[bIdx];
+
+    // Prefer non-tied comparisons when a later unused slot swaps cleanly
+    if (getPlayerStatForMetric(playerA, metric) === getPlayerStatForMetric(playerB, metric)) {
+      const swapCandidate = ordered.findIndex(
+        (cand, idx) =>
+          idx > bIdx && getPlayerStatForMetric(cand, metric) !== getPlayerStatForMetric(playerA, metric),
+      );
+      if (swapCandidate !== -1) {
+        [ordered[bIdx], ordered[swapCandidate]] = [ordered[swapCandidate], ordered[bIdx]];
+        playerB = ordered[bIdx];
+      }
+    }
+
+    pairs.push({ playerA, playerB, metric });
+  }
+
+  return pairs;
 }
 
 /**
  * Generates a 10-round Higher or Lower match from the shared active/free-agent pool.
- * - Each round picks 2 distinct players (playerA.id !== playerB.id).
- * - Full replacement across rounds: any player may appear multiple times across the 10 rounds.
- * - In 'stats' variant: randomly chooses G, A, or G+A per round across the full pool.
- * - In 'off_pitch' variant: randomly chooses Age (full pool) or Instagram Followers (verified IG pool only).
- * - In 'transfers' variant: compares verified transfer market value (€M) across the full pool.
+ * - Uses Fisher-Yates shuffling + per-variant seen-ID tracking so players do not repeat
+ *   within a match or across consecutive matches until the pool is exhausted, then cycles cleanly.
  */
 export function generateHigherLowerMatch(
   variant: HigherLowerVariant = 'stats',
@@ -192,27 +216,105 @@ export function generateHigherLowerMatch(
     return [];
   }
 
+  if (variant === 'transfers') {
+    const selected = pickUnseenWithCycle({
+      items: transferPool,
+      count: totalRounds * 2,
+      modeKey: 'higher_lower_transfers',
+      getId: (p) => p.id,
+    });
+    const paired = buildPairsWithoutIntraMatchDuplicates(
+      selected,
+      () => 'market_value',
+      totalRounds,
+    );
+    return paired.map(({ playerA, playerB, metric }, idx) => ({
+      roundNumber: idx + 1,
+      variant,
+      metric,
+      playerA,
+      playerB,
+      statA: getPlayerStatForMetric(playerA, metric),
+      statB: getPlayerStatForMetric(playerB, metric),
+    }));
+  }
+
+  if (variant === 'stats') {
+    const selected = pickUnseenWithCycle({
+      items: pool,
+      count: totalRounds * 2,
+      modeKey: 'higher_lower_stats',
+      getId: (p) => p.id,
+    });
+    const metricSchedule: HigherLowerMetric[] = [];
+    while (metricSchedule.length < totalRounds) {
+      metricSchedule.push(...fisherYatesShuffle(STATS_METRICS));
+    }
+    const paired = buildPairsWithoutIntraMatchDuplicates(
+      selected,
+      (idx) => metricSchedule[idx],
+      totalRounds,
+    );
+    return paired.map(({ playerA, playerB, metric }, idx) => ({
+      roundNumber: idx + 1,
+      variant,
+      metric,
+      playerA,
+      playerB,
+      statA: getPlayerStatForMetric(playerA, metric),
+      statB: getPlayerStatForMetric(playerB, metric),
+    }));
+  }
+
+  // 'off_pitch' variant: mix age (full pool) and Instagram (verified IG pool) without repeating IDs in-match
+  const availableOffPitch =
+    igPool.length >= 2 ? OFF_PITCH_METRICS : (['age'] as HigherLowerMetric[]);
+  const metricsForMatch: HigherLowerMetric[] = [];
+  while (metricsForMatch.length < totalRounds) {
+    metricsForMatch.push(...fisherYatesShuffle(availableOffPitch));
+  }
+  const plannedMetrics = fisherYatesShuffle(metricsForMatch.slice(0, totalRounds));
+  const igCountNeeded = plannedMetrics.filter((m) => m === 'instagram').length * 2;
+  const ageCountNeeded = plannedMetrics.filter((m) => m === 'age').length * 2;
+
+  const pickedIg = fisherYatesShuffle(
+    pickUnseenWithCycle({
+      items: igPool,
+      count: igCountNeeded,
+      modeKey: 'higher_lower_off_pitch_ig',
+      getId: (p) => p.id,
+    }),
+  );
+  const pickedIgIds = new Set(pickedIg.map((p) => p.id));
+  const ageCandidates = pool.filter((p) => !pickedIgIds.has(p.id));
+  const pickedAge = fisherYatesShuffle(
+    pickUnseenWithCycle({
+      items: ageCandidates.length >= ageCountNeeded ? ageCandidates : pool,
+      count: ageCountNeeded,
+      modeKey: 'higher_lower_off_pitch_age',
+      getId: (p) => p.id,
+    }),
+  );
+
+  let igCursor = 0;
+  let ageCursor = 0;
   const rounds: HigherLowerRound[] = [];
-  for (let i = 0; i < totalRounds; i++) {
-    let metric: HigherLowerMetric;
-    if (variant === 'stats') {
-      metric = STATS_METRICS[Math.floor(Math.random() * STATS_METRICS.length)];
-    } else if (variant === 'transfers') {
-      metric = 'market_value';
+
+  for (let i = 0; i < plannedMetrics.length; i++) {
+    const metric = plannedMetrics[i];
+    const source = metric === 'instagram' ? pickedIg : pickedAge;
+    const cursor = metric === 'instagram' ? igCursor : ageCursor;
+    if (cursor + 1 >= source.length) continue;
+    const playerA = source[cursor];
+    const playerB = source[cursor + 1];
+    if (metric === 'instagram') {
+      igCursor += 2;
     } else {
-      const availableOffPitch =
-        igPool.length >= 2 ? OFF_PITCH_METRICS : (['age'] as HigherLowerMetric[]);
-      metric = availableOffPitch[Math.floor(Math.random() * availableOffPitch.length)];
+      ageCursor += 2;
     }
 
-    const candidates =
-      metric === 'instagram' ? igPool : metric === 'market_value' ? transferPool : pool;
-    const pair = pickDistinctPair(candidates);
-    if (!pair) continue;
-    const [playerA, playerB] = pair;
-
     rounds.push({
-      roundNumber: i + 1,
+      roundNumber: rounds.length + 1,
       variant,
       metric,
       playerA,

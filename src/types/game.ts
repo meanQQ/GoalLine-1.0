@@ -268,6 +268,7 @@ export interface TransferChainHistorySummary {
 export interface MatchHistoryEntry {
   id: string;
   completedAt: string;
+  playerUsername?: string;
   mode: GameMode | 'mystery_player' | 'higher_lower' | 'transfer_chain';
   isDailyMatch: boolean;
   cetDateKey: string;

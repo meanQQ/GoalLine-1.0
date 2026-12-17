@@ -10,6 +10,7 @@ import {
   Play,
   Table2,
   Trophy,
+  User,
   X,
 } from 'lucide-react';
 import { MODES_CATALOG } from '../data/modesCatalog';
@@ -28,11 +29,15 @@ import {
   getMysteryPlayerById,
 } from '../utils/mysteryPlayerEngine';
 import { MODE_LABELS } from '../utils/storage';
+import type { AuthUser } from '../utils/auth';
 import { FullTimeSummary } from './FullTimeSummary';
+import { FounderVerifiedBadge } from './shared/FounderVerifiedBadge';
 
 interface HistoryViewProps {
   history: MatchHistoryEntry[];
   stats: PlayerStats;
+  currentUser?: AuthUser | null;
+  embedded?: boolean;
   cetDateKey: string;
   countdownStr: string;
   onPlayMode: (mode: GameMode) => void;
@@ -81,6 +86,8 @@ function formatArrow(arrow: DirectionArrow): string {
 export const HistoryView: React.FC<HistoryViewProps> = ({
   history,
   stats,
+  currentUser = null,
+  embedded = false,
   cetDateKey,
   countdownStr,
   onPlayMode,
@@ -92,6 +99,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onBackHome,
 }) => {
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const Wrapper: React.ElementType = embedded ? 'div' : 'main';
+  const listWrapperClass = embedded
+    ? 'space-y-6'
+    : 'mx-auto max-w-[900px] 2xl:max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6';
+  const detailNarrowClass = embedded
+    ? 'space-y-6'
+    : 'mx-auto max-w-[900px] 2xl:max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6';
+  const detailWideClass = embedded
+    ? 'space-y-6'
+    : 'mx-auto max-w-[1100px] 2xl:max-w-[1220px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6';
 
   const selectedEntry = history.find((item) => item.id === selectedEntryId) ?? null;
 
@@ -107,7 +124,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       const evaluations = guesses.map((g) => evaluateMysteryPlayerGuess(g, target));
 
       return (
-        <main className="mx-auto max-w-[1100px] 2xl:max-w-[1220px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6">
+        <Wrapper className={detailWideClass}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
@@ -236,7 +253,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </table>
             </div>
           </section>
-        </main>
+        </Wrapper>
       );
     }
 
@@ -254,7 +271,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             : 'Higher or Lower: Stats';
 
       return (
-        <main className="mx-auto max-w-[900px] 2xl:max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6">
+        <Wrapper className={detailNarrowClass}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
@@ -357,7 +374,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               })}
             </div>
           </section>
-        </main>
+        </Wrapper>
       );
     }
 
@@ -368,7 +385,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       const totalRounds = tcSummary?.totalRounds ?? 5;
 
       return (
-        <main className="mx-auto max-w-[900px] 2xl:max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6">
+        <Wrapper className={detailNarrowClass}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
@@ -491,7 +508,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               ))}
             </div>
           </section>
-        </main>
+        </Wrapper>
       );
     }
 
@@ -526,28 +543,45 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   }
 
   return (
-    <main className="mx-auto max-w-[900px] 2xl:max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pt-9 space-y-6">
+    <Wrapper className={listWrapperClass}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors cursor-pointer mb-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Matchday Hub</span>
-          </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
-            Match History
-          </h1>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors cursor-pointer mb-1"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Matchday Hub</span>
+            </button>
+          )}
+          {embedded ? (
+            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+              Match History
+            </h2>
+          ) : (
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+              Match History
+            </h1>
+          )}
           <p className="text-sm text-[#94A3B8]">
             Your 10 most recent completed matches. Click any match to inspect its full breakdown.
           </p>
         </div>
 
-        <span className="font-mono text-xs text-[#94A3B8] tabular-nums rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#131A26] px-3 py-1.5">
-          {history.length} last
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {!embedded && currentUser && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3 py-1.5 text-xs font-semibold text-[#F8FAFC]">
+              <User className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
+              <span>{currentUser.username}</span>
+              <FounderVerifiedBadge username={currentUser.username} size="sm" />
+            </span>
+          )}
+          <span className="font-mono text-xs text-[#94A3B8] tabular-nums rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#131A26] px-3 py-1.5">
+            {history.length} last
+          </span>
+        </div>
       </div>
 
       {history.length === 0 ? (
@@ -637,6 +671,18 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#94A3B8]">
+                      {(entry.playerUsername ?? currentUser?.username) && (
+                        <>
+                          <span className="inline-flex items-center gap-1 font-medium text-[#CBD5E1]">
+                            <span>{entry.playerUsername ?? currentUser?.username}</span>
+                            <FounderVerifiedBadge
+                              username={entry.playerUsername ?? currentUser?.username}
+                              size="sm"
+                            />
+                          </span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                         <Calendar className="h-3 w-3 text-[#64748B]" />
                         <span>{formatHistoryDate(entry.completedAt)}</span>
@@ -675,6 +721,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           })}
         </section>
       )}
-    </main>
+    </Wrapper>
   );
 };

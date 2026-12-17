@@ -9,16 +9,19 @@ import type {
 } from '../types/game';
 import { CURATED_CAREER_TRAIL } from './careerTrailBank';
 import { CHRONOLOGY_BANK } from './chronologyBank';
+import { EXTRA_CLUB_TRAIL_BANK } from './clubTrailBank';
 import {
   buildSharedPoolRareCallQuestions,
   syncRareCallWithSharedPlayers,
 } from './players/playerModeSync';
 import { RARE_CALL_BANK } from './rareCallBank';
 import { getTierHintForWeight } from './rareCallTypes';
+import { EXTRA_TRUE_FALSE_BANK } from './trueFalseBank';
 import {
   pickBatchFromCycle,
 } from '../utils/dailyArchive';
 import { getCurrentCetDateKey } from '../utils/dailyQuiz';
+import { fisherYatesShuffle, pickUnseenWithCycle } from '../utils/storage';
 
 export { CURATED_CAREER_TRAIL };
 
@@ -489,7 +492,7 @@ export const CURATED_RARE_CALL: RareCallQuestion[] = [
   ...buildSharedPoolRareCallQuestions(),
 ].map(syncRareCallWithSharedPlayers);
 
-export const CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
+const LEGACY_CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
   {
     id: 'cur-tf-1',
     type: 'true_false',
@@ -620,7 +623,12 @@ export const CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
   },
 ];
 
-export const CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
+export const CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
+  ...LEGACY_CURATED_TRUE_FALSE,
+  ...EXTRA_TRUE_FALSE_BANK,
+];
+
+const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
   {
     id: 'cur-trail-1',
     type: 'club_trail',
@@ -893,18 +901,14 @@ export const CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
   },
 ];
 
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
+export const CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
+  ...LEGACY_CURATED_CLUB_TRAIL,
+  ...EXTRA_CLUB_TRAIL_BANK,
+];
 
 export function shuffleChronologyItems(q: ChronologyQuestion): ChronologyQuestion {
   const sorted = [...q.items].sort((a, b) => a.year - b.year);
-  const shuffled = shuffle(q.items);
+  const shuffled = fisherYatesShuffle(q.items);
   if (shuffled.every((item, idx) => item.id === sorted[idx].id) && shuffled.length > 1) {
     [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
   }
@@ -914,28 +918,39 @@ export function shuffleChronologyItems(q: ChronologyQuestion): ChronologyQuestio
 export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []): MatchQuestion[] {
   const recentSet = new Set(recentPrompts.map((p) => p.toLowerCase()));
 
-  const pickFresh = <T extends MatchQuestion>(pool: T[], count: number): T[] => {
-    const filtered = pool.filter((q) => {
-      const key =
-        q.type === 'true_false'
-          ? q.statement
-          : q.type === 'club_trail' || q.type === 'career_trail'
-          ? q.answer
-          : q.prompt;
-      return !recentSet.has(key.toLowerCase());
+  const getPromptKey = (q: MatchQuestion): string =>
+    q.type === 'true_false'
+      ? q.statement
+      : q.type === 'club_trail' || q.type === 'career_trail'
+        ? q.answer
+        : q.prompt;
+
+  const pickFresh = <T extends MatchQuestion>(
+    pool: T[],
+    count: number,
+    modeKey: string,
+  ): T[] => {
+    const promptFiltered =
+      recentSet.size > 0
+        ? pool.filter((q) => !recentSet.has(getPromptKey(q).toLowerCase()))
+        : pool;
+    const candidatePool = promptFiltered.length >= count ? promptFiltered : pool;
+    return pickUnseenWithCycle({
+      items: candidatePool,
+      count,
+      modeKey,
+      getId: (q) => q.id,
     });
-    const source = filtered.length >= count ? filtered : pool;
-    return shuffle(source).slice(0, count);
   };
 
   if (mode === 'chronology') {
-    return pickFresh(CURATED_CHRONOLOGY, 5).map(shuffleChronologyItems);
+    return pickFresh(CURATED_CHRONOLOGY, 5, 'chronology').map(shuffleChronologyItems);
   }
   if (mode === 'rare_call') {
-    return pickFresh(CURATED_RARE_CALL, 5);
+    return pickFresh(CURATED_RARE_CALL, 5, 'rare_call');
   }
   if (mode === 'true_false') {
-    return pickFresh(CURATED_TRUE_FALSE, 10);
+    return pickFresh(CURATED_TRUE_FALSE, 10, 'true_false');
   }
   if (mode === 'club_trail') {
     return buildDailyClubTrailMatch();
@@ -944,7 +959,7 @@ export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []):
     return buildDailyCareerTrailMatch();
   }
 
-  return pickFresh(CURATED_RARE_CALL, 5);
+  return pickFresh(CURATED_RARE_CALL, 5, 'rare_call');
 }
 
 /**

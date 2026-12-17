@@ -119,6 +119,136 @@ export function resetPlayerStats(): PlayerStats {
   return fresh;
 }
 
+export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const SEEN_IDS_SUFFIX_PREFIX = 'seen_ids_v1_';
+const GUEST_SEEN_IDS_PREFIX = 'goalline_guest_seen_ids_v1_';
+
+function normalizeSeenModeKey(modeKey: string): string {
+  return modeKey.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+}
+
+export function loadSeenQuestionIds(modeKey: string): string[] {
+  const cleanKey = normalizeSeenModeKey(modeKey);
+  if (isGuestOrUnauthenticated()) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const raw = sessionStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.filter((x): x is string => typeof x === 'string');
+          }
+        }
+      }
+    } catch {
+      // fall back to in-memory store
+    }
+    return getGuestMemoryValue<string[]>(`guest_seen_${cleanKey}`) ?? [];
+  }
+
+  try {
+    const raw = localStorage.getItem(
+      `${getUserStoragePrefix()}${SEEN_IDS_SUFFIX_PREFIX}${cleanKey}`,
+    );
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSeenQuestionIds(modeKey: string, ids: readonly string[]): void {
+  const cleanKey = normalizeSeenModeKey(modeKey);
+  const deduped = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
+  if (isGuestOrUnauthenticated()) {
+    setGuestMemoryValue(`guest_seen_${cleanKey}`, deduped);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+    return;
+  }
+
+  try {
+    localStorage.setItem(
+      `${getUserStoragePrefix()}${SEEN_IDS_SUFFIX_PREFIX}${cleanKey}`,
+      JSON.stringify(deduped),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function markQuestionIdsSeen(
+  modeKey: string,
+  ids: readonly string[],
+  poolSizeCap?: number,
+): void {
+  const existing = loadSeenQuestionIds(modeKey);
+  const merged = Array.from(new Set([...existing, ...ids]));
+  const next =
+    typeof poolSizeCap === 'number' && poolSizeCap > 0 && merged.length >= poolSizeCap
+      ? Array.from(new Set(ids))
+      : merged;
+  saveSeenQuestionIds(modeKey, next);
+}
+
+/**
+ * Selects `count` distinct items from `items` without repeating previously seen IDs
+ * until the unseen pool for `modeKey` is exhausted, then cleanly cycles using Fisher-Yates shuffle.
+ */
+export function pickUnseenWithCycle<T>(params: {
+  items: readonly T[];
+  count: number;
+  modeKey: string;
+  getId: (item: T) => string;
+}): T[] {
+  const { items, count, modeKey, getId } = params;
+  if (items.length === 0 || count <= 0) return [];
+
+  const targetCount = Math.min(count, items.length);
+  const seenSet = new Set(loadSeenQuestionIds(modeKey));
+
+  const unseen: T[] = [];
+  const seen: T[] = [];
+  for (const item of items) {
+    if (seenSet.has(getId(item))) {
+      seen.push(item);
+    } else {
+      unseen.push(item);
+    }
+  }
+
+  if (unseen.length >= targetCount) {
+    const picked = fisherYatesShuffle(unseen).slice(0, targetCount);
+    saveSeenQuestionIds(modeKey, [...seenSet, ...picked.map(getId)]);
+    return picked;
+  }
+
+  // Pool exhausted (or fewer unseen than required): consume remaining unseen,
+  // fill the rest from shuffled seen items, and start the next cycle cleanly.
+  const pickedUnseen = fisherYatesShuffle(unseen);
+  const needed = targetCount - pickedUnseen.length;
+  const overflow = fisherYatesShuffle(seen).slice(0, needed);
+  const picked = fisherYatesShuffle([...pickedUnseen, ...overflow]);
+  saveSeenQuestionIds(modeKey, picked.map(getId));
+  return picked;
+}
+
 export function loadRecentPrompts(): string[] {
   if (isGuestOrUnauthenticated()) {
     return getGuestMemoryValue<string[]>(GUEST_PROMPTS_MEM_KEY) ?? [];

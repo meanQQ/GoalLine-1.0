@@ -204,7 +204,7 @@ export const SiteInfoView: React.FC<SiteInfoViewProps> = ({
               GoalLine stores your recent match history, personal best scores, daily challenge
               completion status, and sound preferences locally inside your browser&apos;s{' '}
               <code className="font-mono text-[#CBD5E1]">localStorage</code>. This data stays on
-              your device and can be cleared anytime from your browser settings or Career page.
+              your device and can be cleared anytime from your browser settings.
             </p>
           </div>
 

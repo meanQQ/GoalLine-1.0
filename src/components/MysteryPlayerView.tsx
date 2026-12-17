@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Info,
-  RotateCcw,
   Search,
   Timer,
   Trophy,
@@ -20,7 +19,6 @@ import type {
   MysteryPlayerGuessEvaluation,
 } from '../types/mysteryPlayer';
 import {
-  clearDailyArchiveEntry,
   loadDailyArchiveEntry,
   saveDailyArchiveCompletion,
 } from '../utils/dailyArchive';
@@ -29,7 +27,6 @@ import { computeRankTitle, saveMatchToHistory } from '../utils/storage';
 import {
   MAX_MYSTERY_PLAYER_ATTEMPTS,
   buildMysteryPlayerShareText,
-  clearMysteryPlayerProgress,
   evaluateMysteryPlayerGuess,
   getDailyMysteryPlayer,
   getMysteryPlayerById,
@@ -116,7 +113,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<ActiveTooltip | null>(null);
-  const [testTargetId, setTestTargetId] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
 
@@ -143,7 +139,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
     if (nextDate && nextDate !== activeDateKey) {
       setActiveDateKey(nextDate);
       setGuessIds(loadSavedGuessesForDate(nextDate));
-      setTestTargetId(null);
       setQuery('');
       setDropdownOpen(false);
       setCopied(false);
@@ -153,13 +148,9 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
   }, [cetDateKey, initialDateKey, activeDateKey]);
 
   const targetPlayer: MysteryPlayer = useMemo(() => {
-    if (testTargetId) {
-      const customTarget = getMysteryPlayerById(testTargetId);
-      if (customTarget) return customTarget;
-    }
     return getDailyMysteryPlayer(activeDateKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDateKey, testTargetId, dataRevision]);
+  }, [activeDateKey, dataRevision]);
 
   const poolCount = useMemo(() => getMysteryPlayerPool().length, []);
 
@@ -247,17 +238,15 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
       setActiveTooltip(null);
       inputRef.current?.blur();
 
-      if (!testTargetId) {
-        saveMysteryPlayerProgress({
-          dateKey: activeDateKey,
-          targetPlayerId: targetPlayer.id,
-          guessIds: nextGuessIds,
-          status: wonNow ? 'won' : lostNow ? 'lost' : 'playing',
-          completedAt: wonNow || lostNow ? new Date().toISOString() : undefined,
-        });
-      }
+      saveMysteryPlayerProgress({
+        dateKey: activeDateKey,
+        targetPlayerId: targetPlayer.id,
+        guessIds: nextGuessIds,
+        status: wonNow ? 'won' : lostNow ? 'lost' : 'playing',
+        completedAt: wonNow || lostNow ? new Date().toISOString() : undefined,
+      });
 
-      if ((wonNow || lostNow) && !testTargetId) {
+      if (wonNow || lostNow) {
         const finalScore = wonNow
           ? Math.max(300, 1000 - (nextGuessIds.length - 1) * 100)
           : 0;
@@ -310,7 +299,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
       onHistoryUpdated,
       targetPlayer.id,
       targetPlayer.name,
-      testTargetId,
     ],
   );
 
@@ -361,7 +349,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
     const savedGuesses = loadSavedGuessesForDate(dateKey);
     setActiveDateKey(dateKey);
     setGuessIds(savedGuesses);
-    setTestTargetId(null);
     setQuery('');
     setDropdownOpen(false);
     setCopied(false);
@@ -373,26 +360,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
       typeof window !== 'undefined' &&
       window.matchMedia?.('(pointer: fine)').matches
     ) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  };
-
-  const handleResetDailyTest = () => {
-    clearMysteryPlayerProgress(activeDateKey);
-    clearDailyArchiveEntry('mystery_player', activeDateKey);
-    const pool = getMysteryPlayerPool();
-    const candidates = pool.filter((p) => p.id !== targetPlayer.id);
-    const nextTarget =
-      candidates[Math.floor(Math.random() * candidates.length)] ?? pool[0];
-    if (nextTarget) {
-      setTestTargetId(nextTarget.id);
-    }
-    setGuessIds([]);
-    setQuery('');
-    setDropdownOpen(false);
-    setCopied(false);
-    setActiveTooltip(null);
-    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   };
@@ -472,15 +439,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
                 <span>Archive</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={handleResetDailyTest}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] hover:border-[#A3E635]/60 hover:text-[#A3E635] transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
-              <span>Reset Test</span>
-            </button>
 
             <ReportIssueTriggerButton
               reportOnly={!isGameOver}
@@ -663,15 +621,6 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.28)] bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-[#F8FAFC] hover:border-[#A3E635]/50 transition-colors cursor-pointer min-h-[44px]"
                 >
                   <span>Modes</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleResetDailyTest}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-[#CBD5E1] hover:border-[#A3E635]/50 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Reset Test</span>
                 </button>
               </div>
             </div>

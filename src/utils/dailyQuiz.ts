@@ -18,6 +18,7 @@ import type {
 import {
   createDateSeededPrng,
   deterministicShuffle,
+  pickSingleFromCycle,
 } from './dailyArchive';
 
 import {
@@ -223,11 +224,11 @@ export function buildDailyQuizDeck(dateKey: string = getCurrentCetDateKey()): Ma
 
   // Stage 1: Warm-Up Fact Check (True/False)
   const sortedTf = [...CURATED_TRUE_FALSE].sort((a, b) => a.id.localeCompare(b.id));
-  const tfPick = sortedTf[Math.floor(rand() * sortedTf.length)];
+  const tfPick = pickSingleFromCycle(sortedTf, 'daily-quiz-tf', dateKey, (q) => q.id);
 
   // Stage 2: Football Knowledge (4-choice)
   const sortedIq = [...DAILY_QUIZ_KNOWLEDGE_BANK].sort((a, b) => a.id.localeCompare(b.id));
-  const iqRaw = sortedIq[Math.floor(rand() * sortedIq.length)];
+  const iqRaw = pickSingleFromCycle(sortedIq, 'daily-quiz-iq', dateKey, (q) => q.id);
   const iqPick = deterministicShuffleKnowledgeOptions(iqRaw, rand);
 
   // Stage 3: Head-to-Head Stat Comparison from verified SHARED_PLAYERS_POOL
@@ -236,16 +237,25 @@ export function buildDailyQuizDeck(dateKey: string = getCurrentCetDateKey()): Ma
   // Stage 4: Timeline / Chronology (prefer medium-to-challenging eras for Round 4 progression)
   const sortedChron = [...CURATED_CHRONOLOGY].sort((a, b) => a.id.localeCompare(b.id));
   const tougherChron = sortedChron.filter((q) => (q.difficulty ?? 2) >= 2);
-  const chronPool = tougherChron.length > 0 ? tougherChron : sortedChron;
-  const chronRaw = chronPool[Math.floor(rand() * chronPool.length)];
+  const chronPool = tougherChron.length >= 20 ? tougherChron : sortedChron;
+  const chronRaw = pickSingleFromCycle(chronPool, 'daily-quiz-chron', dateKey, (q) => q.id);
   const chronPick = deterministicShuffleChronology(chronRaw, rand);
 
   // Stage 5: Main Event Dossier (Club Trail or Career Trail)
   const useClubTrail = rand() < 0.5;
-  const trailPool = useClubTrail
-    ? [...CURATED_CLUB_TRAIL].sort((a, b) => a.id.localeCompare(b.id))
-    : [...CURATED_CAREER_TRAIL].sort((a, b) => a.id.localeCompare(b.id));
-  const trailPick = trailPool[Math.floor(rand() * trailPool.length)];
+  const trailPick = useClubTrail
+    ? pickSingleFromCycle(
+        [...CURATED_CLUB_TRAIL].sort((a, b) => a.id.localeCompare(b.id)),
+        'daily-quiz-club',
+        dateKey,
+        (q) => q.id,
+      )
+    : pickSingleFromCycle(
+        [...CURATED_CAREER_TRAIL].sort((a, b) => a.id.localeCompare(b.id)),
+        'daily-quiz-career',
+        dateKey,
+        (q) => q.id,
+      );
 
   return [
     { ...tfPick, id: `daily-${dateKey}-1` },
