@@ -1,0 +1,6 @@
+{
+  "name": "GoalLine",
+  "description": "Football trivia and matchday IQ challenge with Chronology, Rare Call, True or False, and Club Trail mini-games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
