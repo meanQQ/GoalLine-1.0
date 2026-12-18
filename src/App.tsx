@@ -14,6 +14,7 @@ import {
   buildDailyClubTrailMatch,
 } from './data/curatedPool';
 import { AuthModal } from './components/AuthModal';
+import { ChooseUsernameModal } from './components/ChooseUsernameModal';
 import { DailyArchiveModal } from './components/DailyArchiveModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PublicPlayerModal } from './components/PublicPlayerModal';
@@ -136,6 +137,8 @@ export default function App() {
   const [recoveryUpdateMode, setRecoveryUpdateMode] = useState(false);
   const [inspectedPlayer, setInspectedPlayer] = useState<PublicPlayerProfile | null>(null);
   const isGuest = authSession.mode !== 'user';
+  const needsUsernameSetup =
+    authSession.mode === 'user' && Boolean(authSession.user?.needsUsernameSetup);
 
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
   const [history, setHistory] = useState<MatchHistoryEntry[]>(() => loadMatchHistory());
@@ -1239,6 +1242,12 @@ export default function App() {
           setAuthLockNotice(null);
           setRecoveryUpdateMode(false);
         }}
+      />
+      <ChooseUsernameModal
+        isOpen={needsUsernameSetup}
+        user={authSession.user}
+        onCompleted={handleAuthenticated}
+        onLogOut={handleLogOut}
       />
       <PublicPlayerModal
         player={inspectedPlayer}

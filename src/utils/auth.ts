@@ -1,6 +1,6 @@
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { getClubLogoMeta } from '../data/clubLogos';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase, supabaseProjectHost } from '../lib/supabase';
 
 export type AuthMode = 'none' | 'guest' | 'user';
 
@@ -16,6 +16,7 @@ export interface AuthUser {
   bio?: string;
   country?: string;
   totalXp: number;
+  needsUsernameSetup?: boolean;
 }
 
 export interface AuthSession {
@@ -46,6 +47,7 @@ interface SupabaseProfileRow {
 const USERNAME_COOLDOWN_DAYS = 30;
 const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 const GUEST_TAB_KEY = 'goalline_guest_tab_v1';
+const AUTH_EMAIL_REDIRECT_URL = 'https://playgoalline.vercel.app';
 
 const PROFILE_SELECT_FIELDS =
   'id, username, favorite_club, favorite_player, bio, total_xp, last_username_change_at';
@@ -92,21 +94,175 @@ function deriveClubKey(clubName: string): string {
   return getClubLogoMeta(clean.toLowerCase().replace(/\s+/g, '-'), clean).key;
 }
 
+const inFlightProfileLoads = new Map<string, Promise<AuthUser>>();
+
+function sanitizeCandidateUsername(raw: string): string {
+  return raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_.\- ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24)
+    .trim();
+}
+
+const PENDING_SIGNUP_USER_PREFIX = 'goalline_pending_signup_u_v1_';
+const PENDING_SIGNUP_EMAIL_PREFIX = 'goalline_pending_signup_e_v1_';
+
+function savePendingSignupUsername(params: {
+  userId?: string;
+  email?: string;
+  username: string;
+}): void {
+  const clean = params.username.trim();
+  if (!clean) return;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (params.userId) {
+        localStorage.setItem(`${PENDING_SIGNUP_USER_PREFIX}${params.userId}`, clean);
+      }
+      if (params.email) {
+        localStorage.setItem(
+          `${PENDING_SIGNUP_EMAIL_PREFIX}${params.email.trim().toLowerCase()}`,
+          clean,
+        );
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readPendingSignupUsername(supabaseUser: User): string | undefined {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const byId = localStorage.getItem(`${PENDING_SIGNUP_USER_PREFIX}${supabaseUser.id}`)?.trim();
+      if (byId) return byId;
+      const email = supabaseUser.email?.trim().toLowerCase();
+      if (email) {
+        const byEmail = localStorage.getItem(`${PENDING_SIGNUP_EMAIL_PREFIX}${email}`)?.trim();
+        if (byEmail) return byEmail;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return undefined;
+}
+
+function clearPendingSignupUsername(userId?: string, email?: string | null): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (userId) {
+        localStorage.removeItem(`${PENDING_SIGNUP_USER_PREFIX}${userId}`);
+      }
+      const normEmail = email?.trim().toLowerCase();
+      if (normEmail) {
+        localStorage.removeItem(`${PENDING_SIGNUP_EMAIL_PREFIX}${normEmail}`);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function buildInitialUsernameCandidates(
+  supabaseUser: User,
+  preferredUsername?: string,
+): string[] {
+  const meta = (supabaseUser.user_metadata ?? {}) as Record<string, unknown>;
+  const explicitMetaUsername = typeof meta.username === 'string' ? meta.username : undefined;
+  const pendingSignupUsername = readPendingSignupUsername(supabaseUser);
+
+  const rawSources: Array<{ value: string | undefined; isExplicitSignup: boolean }> = [
+    { value: preferredUsername, isExplicitSignup: true },
+    { value: explicitMetaUsername, isExplicitSignup: true },
+    { value: pendingSignupUsername, isExplicitSignup: true },
+    {
+      value: typeof meta.preferred_username === 'string' ? meta.preferred_username : undefined,
+      isExplicitSignup: false,
+    },
+    {
+      value: typeof meta.user_name === 'string' ? meta.user_name : undefined,
+      isExplicitSignup: false,
+    },
+    {
+      value: typeof meta.full_name === 'string' ? meta.full_name : undefined,
+      isExplicitSignup: false,
+    },
+    {
+      value: typeof meta.name === 'string' ? meta.name : undefined,
+      isExplicitSignup: false,
+    },
+    { value: supabaseUser.email?.split('@')[0], isExplicitSignup: false },
+  ];
+
+  const candidates: string[] = [];
+  for (const src of rawSources) {
+    if (typeof src.value !== 'string') continue;
+    const sanitized = sanitizeCandidateUsername(src.value);
+    if (sanitized.length < 2) continue;
+    const upper = sanitized.toUpperCase();
+    if (!src.isExplicitSignup && (upper === 'FOUNDER' || upper === 'ADMIN')) {
+      continue;
+    }
+    if (!candidates.some((c) => c.toLowerCase() === sanitized.toLowerCase())) {
+      candidates.push(sanitized);
+    }
+  }
+
+  if (candidates.length === 0) {
+    candidates.push(`Player_${supabaseUser.id.slice(0, 6)}`);
+  }
+
+  return candidates;
+}
+
+const PENDING_USERNAME_SETUP_PREFIX = 'goalline_pending_username_setup_v1_';
+
+function isGoogleOAuthUser(supabaseUser: User): boolean {
+  const provider = supabaseUser.app_metadata?.provider;
+  const providers = supabaseUser.app_metadata?.providers;
+  if (provider === 'google') return true;
+  if (Array.isArray(providers) && providers.includes('google')) return true;
+  return Boolean(supabaseUser.identities?.some((identity) => identity.provider === 'google'));
+}
+
+function getLocalPendingUsernameSetup(userId: string): boolean {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(`${PENDING_USERNAME_SETUP_PREFIX}${userId}`) === '1';
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
+function setLocalPendingUsernameSetup(userId: string, pending: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const key = `${PENDING_USERNAME_SETUP_PREFIX}${userId}`;
+      if (pending) {
+        localStorage.setItem(key, '1');
+      } else {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function mapProfileRowToAuthUser(
   supabaseUser: User,
   row: SupabaseProfileRow | null,
   fallbackUsername?: string,
+  overrideNeedsUsernameSetup?: boolean,
 ): AuthUser {
-  const metaUsername =
-    typeof supabaseUser.user_metadata?.username === 'string'
-      ? supabaseUser.user_metadata.username.trim()
-      : '';
-  const emailPrefix = supabaseUser.email?.split('@')[0]?.trim() || 'Player';
-  const username =
-    row?.username?.trim() ||
-    fallbackUsername?.trim() ||
-    metaUsername ||
-    emailPrefix;
+  const candidates = buildInitialUsernameCandidates(supabaseUser, fallbackUsername);
+  const username = row?.username?.trim() || candidates[0] || 'Player';
 
   const favoriteClub = (row?.favorite_club ?? '').trim();
   const favoriteClubKey = favoriteClub ? deriveClubKey(favoriteClub) : '';
@@ -121,6 +277,13 @@ function mapProfileRowToAuthUser(
       ? supabaseUser.user_metadata.country.trim()
       : '';
 
+  const metaNeedsSetup = supabaseUser.user_metadata?.username_needs_setup;
+  const needsUsernameSetup =
+    overrideNeedsUsernameSetup !== undefined
+      ? overrideNeedsUsernameSetup
+      : metaNeedsSetup === true ||
+        (metaNeedsSetup !== false && getLocalPendingUsernameSetup(supabaseUser.id));
+
   return {
     id: supabaseUser.id,
     username,
@@ -133,10 +296,11 @@ function mapProfileRowToAuthUser(
     bio,
     country,
     totalXp,
+    needsUsernameSetup,
   };
 }
 
-async function ensureAndFetchProfile(
+async function ensureAndFetchProfileInternal(
   supabaseUser: User,
   preferredUsername?: string,
 ): Promise<AuthUser> {
@@ -150,38 +314,168 @@ async function ensureAndFetchProfile(
     .eq('id', supabaseUser.id)
     .maybeSingle<SupabaseProfileRow>();
 
-  if (!selectError && existing) {
-    return mapProfileRowToAuthUser(supabaseUser, existing, preferredUsername);
+  // If the profile query itself failed transiently, never overwrite existing DB state.
+  if (selectError) {
+    return mapProfileRowToAuthUser(supabaseUser, existing ?? null, preferredUsername);
   }
 
   const metaUsername =
     typeof supabaseUser.user_metadata?.username === 'string'
       ? supabaseUser.user_metadata.username.trim()
       : '';
-  const resolvedUsername =
-    preferredUsername?.trim() ||
-    metaUsername ||
-    supabaseUser.email?.split('@')[0]?.trim() ||
-    'Player';
+  const pendingSignupUsername = readPendingSignupUsername(supabaseUser);
+  const explicitSignupUsername =
+    preferredUsername?.trim() || metaUsername || pendingSignupUsername || '';
+  const emailPrefix = supabaseUser.email?.split('@')[0]?.trim() || '';
 
-  const { data: upserted, error: upsertError } = await supabase
-    .from('profiles')
-    .upsert(
-      {
-        id: supabaseUser.id,
-        username: resolvedUsername,
-        total_xp: 0,
-      },
-      { onConflict: 'id' },
-    )
-    .select(PROFILE_SELECT_FIELDS)
-    .maybeSingle<SupabaseProfileRow>();
+  if (existing && existing.username?.trim()) {
+    const existingName = existing.username.trim();
+    // Only repair an auto-triggered email-prefix username if an explicit signup username exists
+    // and the user hasn't already changed their username. Never overwrite a real custom username.
+    const shouldRepairTriggeredPrefix =
+      !isGoogleOAuthUser(supabaseUser) &&
+      Boolean(explicitSignupUsername) &&
+      existing.last_username_change_at == null &&
+      Boolean(emailPrefix) &&
+      existingName.toLowerCase() === emailPrefix.toLowerCase() &&
+      explicitSignupUsername.toLowerCase() !== existingName.toLowerCase();
 
-  if (!upsertError && upserted) {
-    return mapProfileRowToAuthUser(supabaseUser, upserted, resolvedUsername);
+    if (shouldRepairTriggeredPrefix) {
+      const escapedExplicit = explicitSignupUsername.replace(/[%_\\]/g, '\\$&');
+      const { data: taken } = await supabase
+        .from('profiles')
+        .select('id')
+        .ilike('username', escapedExplicit)
+        .neq('id', supabaseUser.id)
+        .limit(1);
+
+      if (!taken || taken.length === 0) {
+        const { data: repaired } = await supabase
+          .from('profiles')
+          .update({ username: explicitSignupUsername })
+          .eq('id', supabaseUser.id)
+          .select(PROFILE_SELECT_FIELDS)
+          .maybeSingle<SupabaseProfileRow>();
+
+        if (repaired && repaired.username?.trim()) {
+          clearPendingSignupUsername(supabaseUser.id, supabaseUser.email);
+          if (!metaUsername) {
+            void supabase.auth
+              .updateUser({ data: { username: repaired.username.trim() } })
+              .catch(() => {});
+          }
+          return mapProfileRowToAuthUser(supabaseUser, repaired, repaired.username.trim());
+        }
+      }
+    }
+
+    clearPendingSignupUsername(supabaseUser.id, supabaseUser.email);
+    return mapProfileRowToAuthUser(supabaseUser, existing, preferredUsername);
   }
 
-  return mapProfileRowToAuthUser(supabaseUser, existing ?? null, resolvedUsername);
+  const candidates = buildInitialUsernameCandidates(supabaseUser, preferredUsername);
+  const baseName = candidates[0] || `Player_${supabaseUser.id.slice(0, 6)}`;
+  const attemptUsernames = [
+    ...candidates,
+    `${baseName.slice(0, 18).trim()}_${supabaseUser.id.slice(0, 4)}`,
+    `Player_${supabaseUser.id.slice(0, 8)}`,
+    `Player_${Date.now().toString(36).slice(-6)}`,
+  ];
+
+  for (const candidateUsername of attemptUsernames) {
+    const escaped = candidateUsername.replace(/[%_\\]/g, '\\$&');
+    const { data: taken } = await supabase
+      .from('profiles')
+      .select('id')
+      .ilike('username', escaped)
+      .neq('id', supabaseUser.id)
+      .limit(1);
+
+    if (taken && taken.length > 0) {
+      continue;
+    }
+
+    // Use UPDATE when row exists with empty username, otherwise INSERT (never upsert on id)
+    // so an existing profile username can never be overwritten during auth callbacks.
+    const { data: savedRow, error: writeError } = existing
+      ? await supabase
+          .from('profiles')
+          .update({ username: candidateUsername })
+          .eq('id', supabaseUser.id)
+          .select(PROFILE_SELECT_FIELDS)
+          .maybeSingle<SupabaseProfileRow>()
+      : await supabase
+          .from('profiles')
+          .insert({
+            id: supabaseUser.id,
+            username: candidateUsername,
+            total_xp: 0,
+          })
+          .select(PROFILE_SELECT_FIELDS)
+          .maybeSingle<SupabaseProfileRow>();
+
+    if (!writeError && savedRow) {
+      clearPendingSignupUsername(supabaseUser.id, supabaseUser.email);
+      if (!metaUsername && explicitSignupUsername && candidateUsername === explicitSignupUsername) {
+        void supabase.auth
+          .updateUser({ data: { username: candidateUsername } })
+          .catch(() => {});
+      }
+
+      const isFirstTimeGoogle = !preferredUsername && isGoogleOAuthUser(supabaseUser);
+      if (isFirstTimeGoogle) {
+        setLocalPendingUsernameSetup(supabaseUser.id, true);
+        void supabase.auth
+          .updateUser({ data: { username_needs_setup: true } })
+          .catch(() => {});
+      }
+      return mapProfileRowToAuthUser(
+        supabaseUser,
+        savedRow,
+        candidateUsername,
+        isFirstTimeGoogle ? true : undefined,
+      );
+    }
+
+    // If INSERT conflicted on primary key (a concurrent trigger/callback created the row),
+    // fetch and respect that existing row rather than overwriting it.
+    if (writeError?.code === '23505') {
+      const { data: raceExisting } = await supabase
+        .from('profiles')
+        .select(PROFILE_SELECT_FIELDS)
+        .eq('id', supabaseUser.id)
+        .maybeSingle<SupabaseProfileRow>();
+
+      if (raceExisting && raceExisting.username?.trim()) {
+        clearPendingSignupUsername(supabaseUser.id, supabaseUser.email);
+        return mapProfileRowToAuthUser(supabaseUser, raceExisting, preferredUsername);
+      }
+      continue;
+    }
+
+    const msg = writeError?.message?.toLowerCase() ?? '';
+    if (msg.includes('unique') || msg.includes('duplicate')) {
+      continue;
+    }
+    break;
+  }
+
+  return mapProfileRowToAuthUser(supabaseUser, existing ?? null, baseName);
+}
+
+async function ensureAndFetchProfile(
+  supabaseUser: User,
+  preferredUsername?: string,
+): Promise<AuthUser> {
+  const existingPromise = inFlightProfileLoads.get(supabaseUser.id);
+  if (existingPromise) {
+    return existingPromise;
+  }
+  const promise = ensureAndFetchProfileInternal(supabaseUser, preferredUsername).finally(() => {
+    inFlightProfileLoads.delete(supabaseUser.id);
+  });
+  inFlightProfileLoads.set(supabaseUser.id, promise);
+  return promise;
 }
 
 export function getInitialAuthSession(): AuthSession {
@@ -344,20 +638,27 @@ export async function signUpWithProfile(params: {
     return { ok: false, error: 'Unable to create your account right now. Please try again.' };
   }
 
-  // Attempt to insert matching profile row immediately; if email confirmation blocks RLS,
-  // ensureAndFetchProfile will also bootstrap it on first authenticated session.
-  const { error: insertError } = await supabase.from('profiles').insert({
-    id: data.user.id,
+  // Persist chosen username in local pending storage in case email confirmation happens
+  // before RLS allows writing to public.profiles or before user_metadata hydrates.
+  savePendingSignupUsername({
+    userId: data.user.id,
+    email: cleanEmail,
     username: cleanUsername,
   });
 
-  if (insertError && insertError.code !== '23505') {
-    // Ignore RLS deferral when session isn't active yet; surface real duplicate username errors.
-    if (
-      insertError.message.toLowerCase().includes('username') &&
-      insertError.message.toLowerCase().includes('unique')
-    ) {
-      return { ok: false, error: 'That username is already taken. Please pick another.' };
+  if (data.session) {
+    const { error: insertError } = await supabase.from('profiles').insert({
+      id: data.user.id,
+      username: cleanUsername,
+    });
+
+    if (insertError && insertError.code !== '23505') {
+      if (
+        insertError.message.toLowerCase().includes('username') &&
+        insertError.message.toLowerCase().includes('unique')
+      ) {
+        return { ok: false, error: 'That username is already taken. Please pick another.' };
+      }
     }
   }
 
@@ -441,6 +742,31 @@ export async function logInWithCredentials(params: {
   };
 }
 
+export async function signInWithGoogleOAuth(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      error:
+        'Cloud accounts are not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.',
+    };
+  }
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin,
+    },
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true };
+}
+
 export async function requestPasswordReset(
   email: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -458,7 +784,7 @@ export async function requestPasswordReset(
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-    redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    redirectTo: AUTH_EMAIL_REDIRECT_URL,
   });
 
   if (error) {
@@ -625,27 +951,37 @@ export async function updateUserUsername(params: {
     return { ok: false, error: updateError?.message || 'Unable to update username right now.' };
   }
 
-  await supabase.auth.updateUser({ data: { username: cleanUsername } }).catch(() => {});
+  setLocalPendingUsernameSetup(params.userId, false);
+  await supabase.auth
+    .updateUser({ data: { username: cleanUsername, username_needs_setup: false } })
+    .catch(() => {});
 
   return {
     ok: true,
     session: {
       mode: 'user',
-      user: mapProfileRowToAuthUser(sbUser, updatedRow, cleanUsername),
+      user: mapProfileRowToAuthUser(sbUser, updatedRow, cleanUsername, false),
     },
   };
 }
 
-export async function updateUserProfileDetails(params: {
+export async function completeInitialUsernameSetup(params: {
   userId: string;
-  favoriteClub?: string;
-  favoriteClubKey?: string;
-  favoritePlayer?: string;
-  bio?: string;
-  country?: string;
+  username: string;
 }): Promise<{ ok: true; session: AuthSession } | { ok: false; error: string }> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Supabase is not configured.' };
+  }
+
+  const cleanUsername = params.username.trim();
+  if (cleanUsername.length < 2 || cleanUsername.length > 24) {
+    return { ok: false, error: 'Username must be between 2 and 24 characters.' };
+  }
+  if (!/^[a-zA-Z0-9_.\- ]+$/.test(cleanUsername)) {
+    return {
+      ok: false,
+      error: 'Username can only contain letters, numbers, spaces, dots, dashes, or underscores.',
+    };
   }
 
   const {
@@ -653,12 +989,256 @@ export async function updateUserProfileDetails(params: {
   } = await supabase.auth.getUser();
 
   if (!sbUser || sbUser.id !== params.userId) {
-    return { ok: false, error: 'Please sign in again to save profile changes.' };
+    return { ok: false, error: 'Please sign in again to save your username.' };
+  }
+
+  const escapedUsername = cleanUsername.replace(/[%_\\]/g, '\\$&');
+  const { data: taken } = await supabase
+    .from('profiles')
+    .select('id')
+    .ilike('username', escapedUsername)
+    .neq('id', params.userId)
+    .limit(1);
+
+  if (taken && taken.length > 0) {
+    return { ok: false, error: 'That username is already taken. Please pick another.' };
+  }
+
+  const { data: updatedRow, error: updateError } = await supabase
+    .from('profiles')
+    .upsert(
+      {
+        id: params.userId,
+        username: cleanUsername,
+      },
+      { onConflict: 'id' },
+    )
+    .select(PROFILE_SELECT_FIELDS)
+    .single<SupabaseProfileRow>();
+
+  if (updateError || !updatedRow) {
+    const msg = updateError?.message?.toLowerCase() ?? '';
+    if (msg.includes('unique') || msg.includes('duplicate')) {
+      return { ok: false, error: 'That username is already taken. Please pick another.' };
+    }
+    return { ok: false, error: updateError?.message || 'Unable to save username right now.' };
+  }
+
+  setLocalPendingUsernameSetup(params.userId, false);
+  const { data: metaData } = await supabase.auth
+    .updateUser({ data: { username: cleanUsername, username_needs_setup: false } })
+    .catch(() => ({ data: { user: null } }));
+
+  const latestUser = metaData?.user ?? sbUser;
+
+  return {
+    ok: true,
+    session: {
+      mode: 'user',
+      user: mapProfileRowToAuthUser(latestUser, updatedRow, cleanUsername, false),
+    },
+  };
+}
+
+export async function updateUserEmail(params: {
+  userId: string;
+  nextEmail: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase is not configured.' };
+  }
+
+  const cleanEmail = params.nextEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'Please enter a valid email address.' };
+  }
+
+  const {
+    data: { user: sbUser },
+  } = await supabase.auth.getUser();
+
+  if (!sbUser || sbUser.id !== params.userId) {
+    return { ok: false, error: 'Please sign in again to change your email.' };
+  }
+
+  const currentEmail = (sbUser.email ?? '').trim().toLowerCase();
+  if (cleanEmail === currentEmail) {
+    return { ok: false, error: 'Enter a new email address different from your current email.' };
+  }
+
+  const { error } = await supabase.auth.updateUser(
+    { email: cleanEmail },
+    { emailRedirectTo: AUTH_EMAIL_REDIRECT_URL },
+  );
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true };
+}
+
+export async function updateUserPassword(params: {
+  userId: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase is not configured.' };
+  }
+
+  if (!params.currentPassword) {
+    return { ok: false, error: 'Please enter your current password.' };
+  }
+  if (params.newPassword.length < 6) {
+    return { ok: false, error: 'New password must be at least 6 characters.' };
+  }
+  if (params.newPassword === params.currentPassword) {
+    return {
+      ok: false,
+      error: 'New password must be different from your current password.',
+    };
+  }
+
+  const {
+    data: { user: sbUser },
+  } = await supabase.auth.getUser();
+
+  if (!sbUser || sbUser.id !== params.userId || !sbUser.email) {
+    return { ok: false, error: 'Please sign in again to update your password.' };
+  }
+
+  const { error: verifyError } = await supabase.auth.signInWithPassword({
+    email: sbUser.email,
+    password: params.currentPassword,
+  });
+
+  if (verifyError) {
+    const msg = verifyError.message.toLowerCase();
+    if (msg.includes('invalid login credentials') || msg.includes('invalid')) {
+      return { ok: false, error: 'Current password is incorrect. Please try again.' };
+    }
+    return { ok: false, error: verifyError.message };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    password: params.newPassword,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true };
+}
+
+interface SupabaseErrorLike {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+  status?: number | null;
+}
+
+function formatSupabaseError(
+  context: string,
+  err: SupabaseErrorLike | null | undefined,
+): string {
+  const parts: string[] = [];
+  if (err?.code) parts.push(`Code: ${err.code}`);
+  if (typeof err?.status === 'number') parts.push(`Status: ${err.status}`);
+  parts.push(`Message: ${err?.message?.trim() || 'Unknown Supabase error'}`);
+  if (err?.details?.trim()) parts.push(`Details: ${err.details.trim()}`);
+  if (err?.hint?.trim()) parts.push(`Hint: ${err.hint.trim()}`);
+  if (err?.code === '42501') {
+    parts.push(
+      'SQL Fix (Supabase SQL Editor): GRANT USAGE ON SCHEMA public TO anon, authenticated; GRANT SELECT ON public.profiles TO anon, authenticated; GRANT INSERT, UPDATE ON public.profiles TO authenticated;',
+    );
+  }
+  if (supabaseProjectHost) parts.push(`Project: ${supabaseProjectHost}`);
+
+  console.warn(`[GoalLine] ${context}:`, {
+    code: err?.code ?? null,
+    status: err?.status ?? null,
+    message: err?.message ?? null,
+    details: err?.details ?? null,
+    hint: err?.hint ?? null,
+    projectHost: supabaseProjectHost || null,
+  });
+
+  return `${context} — ${parts.join(' | ')}`;
+}
+
+export async function updateUserProfileDetails(params: {
+  userId: string;
+  currentUsername?: string;
+  favoriteClub?: string;
+  favoriteClubKey?: string;
+  favoritePlayer?: string;
+  bio?: string;
+  country?: string;
+}): Promise<{ ok: true; session: AuthSession } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      error:
+        'Supabase client is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY).',
+    };
+  }
+
+  // 1. Verify an active Supabase session exists before touching public.profiles
+  const {
+    data: { session: activeSession },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+
+  if (sessionError) {
+    return {
+      ok: false,
+      error: formatSupabaseError('Session check failed', sessionError),
+    };
+  }
+
+  if (!activeSession || !activeSession.access_token || !activeSession.user) {
+    console.warn('[GoalLine] Save profile aborted: no active Supabase session', {
+      projectHost: supabaseProjectHost || null,
+    });
+    return {
+      ok: false,
+      error: `Auth Error: No active Supabase session (Project: ${supabaseProjectHost || 'unknown'}). Please sign in again before saving.`,
+    };
+  }
+
+  if (activeSession.user.id !== params.userId) {
+    return {
+      ok: false,
+      error: 'Auth Error: Active session user does not match profile ID. Please refresh and sign in again.',
+    };
+  }
+
+  const {
+    data: { user: sbUser },
+    error: getUserError,
+  } = await supabase.auth.getUser();
+
+  if (getUserError) {
+    return {
+      ok: false,
+      error: formatSupabaseError('Auth verification failed', getUserError),
+    };
+  }
+
+  if (!sbUser || sbUser.id !== params.userId) {
+    return {
+      ok: false,
+      error: `Auth Error: Session could not be verified against ${supabaseProjectHost || 'Supabase'}. Please sign in again.`,
+    };
   }
 
   const sanitizeText = (value: string | undefined, maxLen: number): string =>
     (value ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 
+  // 2. Build payload strictly with existing public.profiles columns (never username)
   const updates: {
     favorite_club?: string;
     favorite_player?: string;
@@ -675,47 +1255,117 @@ export async function updateUserProfileDetails(params: {
     updates.bio = params.bio.replace(/\r?\n/g, ' ').trim().slice(0, 160);
   }
 
-  let updatedRow: SupabaseProfileRow | null = null;
-  if (Object.keys(updates).length > 0) {
-    const { data, error: updateError } = await supabase
-      .from('profiles')
-      .update(updates)
-      .eq('id', params.userId)
-      .select(PROFILE_SELECT_FIELDS)
-      .single<SupabaseProfileRow>();
+  // 3. Check existing row first so we UPDATE without touching username, or INSERT safely if missing
+  const { data: existingRow, error: lookupError } = await supabase
+    .from('profiles')
+    .select(PROFILE_SELECT_FIELDS)
+    .eq('id', params.userId)
+    .maybeSingle<SupabaseProfileRow>();
 
-    if (updateError || !data) {
+  if (lookupError) {
+    return {
+      ok: false,
+      error: formatSupabaseError('Profile lookup failed (public.profiles)', lookupError),
+    };
+  }
+
+  let updatedRow: SupabaseProfileRow | null = existingRow ?? null;
+
+  if (existingRow) {
+    if (Object.keys(updates).length > 0) {
+      const { data, error: updateError } = await supabase
+        .from('profiles')
+        .update(updates)
+        .eq('id', params.userId)
+        .select(PROFILE_SELECT_FIELDS)
+        .maybeSingle<SupabaseProfileRow>();
+
+      if (updateError) {
+        return {
+          ok: false,
+          error: formatSupabaseError('Profile update failed (public.profiles)', updateError),
+        };
+      }
+
+      if (!data) {
+        return {
+          ok: false,
+          error: formatSupabaseError('Profile update blocked or returned 0 rows (public.profiles)', {
+            code: 'PGRST116',
+            message: 'Update affected 0 rows in public.profiles.',
+            details: `Row id=${params.userId} exists but UPDATE returned no data.`,
+            hint: 'Verify Row-Level Security (RLS) allows UPDATE on public.profiles where auth.uid() = id.',
+          }),
+        };
+      }
+
+      updatedRow = data;
+    }
+  } else {
+    const safeInitialUsername =
+      params.currentUsername?.trim() ||
+      buildInitialUsernameCandidates(sbUser)[0] ||
+      `Player_${params.userId.slice(0, 6)}`;
+
+    const { data, error: insertError } = await supabase
+      .from('profiles')
+      .insert({
+        id: params.userId,
+        username: safeInitialUsername,
+        total_xp: 0,
+        ...updates,
+      })
+      .select(PROFILE_SELECT_FIELDS)
+      .maybeSingle<SupabaseProfileRow>();
+
+    if (insertError) {
       return {
         ok: false,
-        error: updateError?.message || 'Unable to save profile details right now.',
+        error: formatSupabaseError('Profile insert failed (public.profiles)', insertError),
       };
     }
+
+    if (!data) {
+      return {
+        ok: false,
+        error: formatSupabaseError('Profile insert returned no row (public.profiles)', {
+          code: 'PGRST116',
+          message: 'Insert returned no data from public.profiles.',
+          hint: 'Verify RLS allows INSERT and SELECT on public.profiles where auth.uid() = id.',
+        }),
+      };
+    }
+
     updatedRow = data;
-  } else {
-    const { data } = await supabase
-      .from('profiles')
-      .select(PROFILE_SELECT_FIELDS)
-      .eq('id', params.userId)
-      .maybeSingle<SupabaseProfileRow>();
-    updatedRow = data ?? null;
   }
 
   let latestUser = sbUser;
   if (params.country !== undefined) {
     const cleanCountry = sanitizeText(params.country, 56);
-    const { data: userMetaResult } = await supabase.auth
-      .updateUser({ data: { country: cleanCountry } })
-      .catch(() => ({ data: { user: null } }));
+    const { data: userMetaResult, error: metaError } = await supabase.auth.updateUser({
+      data: { country: cleanCountry },
+    });
+
+    if (metaError) {
+      return {
+        ok: false,
+        error: formatSupabaseError('Country/region update failed (auth user metadata)', metaError),
+      };
+    }
+
     if (userMetaResult?.user) {
       latestUser = userMetaResult.user;
     }
   }
 
+  const preservedUsername =
+    updatedRow?.username?.trim() || existingRow?.username?.trim() || params.currentUsername?.trim();
+
   return {
     ok: true,
     session: {
       mode: 'user',
-      user: mapProfileRowToAuthUser(latestUser, updatedRow),
+      user: mapProfileRowToAuthUser(latestUser, updatedRow, preservedUsername),
     },
   };
 }

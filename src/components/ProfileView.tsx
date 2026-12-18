@@ -3,10 +3,14 @@ import {
   ArrowLeft,
   Check,
   Clock,
+  Eye,
+  EyeOff,
   History,
+  KeyRound,
   Lock,
   LogIn,
   LogOut,
+  Mail,
   Search,
   Settings,
   Shield,
@@ -27,6 +31,8 @@ import type {
 import {
   type AuthSession,
   getUsernameCooldownStatus,
+  updateUserEmail,
+  updateUserPassword,
   updateUserProfileDetails,
   updateUserUsername,
 } from '../utils/auth';
@@ -181,6 +187,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [detailsToast, setDetailsToast] = useState<string | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
+  // Account Security (Email & Password) state
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showSecurityPasswords, setShowSecurityPasswords] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
   const clubInputRef = useRef<HTMLInputElement>(null);
   const playerInputRef = useRef<HTMLInputElement>(null);
   const clubContainerRef = useRef<HTMLDivElement>(null);
@@ -196,9 +221,28 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setPlayerQuery(user?.favoritePlayer ?? '');
     setBioInput(user?.bio ?? '');
     setCountryInput(user?.country ?? '');
+  }, [
+    user?.id,
+    user?.username,
+    user?.favoriteClub,
+    user?.favoriteClubKey,
+    user?.favoritePlayer,
+    user?.bio,
+    user?.country,
+  ]);
+
+  useEffect(() => {
     setUsernameFeedback(null);
     setDetailsError(null);
-  }, [user]);
+    setNewEmailInput('');
+    setEmailFeedback(null);
+    setCurrentPasswordInput('');
+    setShowCurrentPassword(false);
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    setPasswordFeedback(null);
+    setShowSecurityPasswords(false);
+  }, [user?.id]);
 
   useEffect(() => {
     return () => {
@@ -370,6 +414,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       const res = await updateUserProfileDetails({
         userId: user.id,
+        currentUsername: user.username,
         favoriteClub: resolvedClub,
         favoriteClubKey: resolvedClubMeta ? resolvedClubMeta.key : '',
         favoritePlayer: resolvedPlayer,
@@ -391,6 +436,96 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       }, 3400);
     } finally {
       setSavingDetails(false);
+    }
+  };
+
+  const handleChangeEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || savingEmail) return;
+    setEmailFeedback(null);
+
+    const trimmedEmail = newEmailInput.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setEmailFeedback({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+
+    setSavingEmail(true);
+    try {
+      const res = await updateUserEmail({
+        userId: user.id,
+        nextEmail: trimmedEmail,
+      });
+      if (!res.ok) {
+        setEmailFeedback({ type: 'error', message: res.error });
+        return;
+      }
+      setNewEmailInput('');
+      setEmailFeedback({
+        type: 'success',
+        message: 'Check both your current and new inbox to confirm the change.',
+      });
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || savingPassword) return;
+    setPasswordFeedback(null);
+
+    if (!currentPasswordInput) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'Please enter your current password.',
+      });
+      return;
+    }
+    if (newPasswordInput.length < 6) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'New password must be at least 6 characters.',
+      });
+      return;
+    }
+    if (newPasswordInput !== confirmPasswordInput) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'Passwords do not match. Please re-enter them.',
+      });
+      return;
+    }
+    if (newPasswordInput === currentPasswordInput) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'New password must be different from your current password.',
+      });
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const res = await updateUserPassword({
+        userId: user.id,
+        currentPassword: currentPasswordInput,
+        newPassword: newPasswordInput,
+      });
+      if (!res.ok) {
+        setPasswordFeedback({ type: 'error', message: res.error });
+        return;
+      }
+      setCurrentPasswordInput('');
+      setShowCurrentPassword(false);
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+      setShowSecurityPasswords(false);
+      setPasswordFeedback({
+        type: 'success',
+        message: 'Password updated successfully.',
+      });
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -1136,7 +1271,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {detailsError && (
                   <div
                     role="alert"
-                    className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+                    className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-red-200 break-words whitespace-pre-line font-mono"
                   >
                     {detailsError}
                   </div>
@@ -1163,6 +1298,218 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   )}
                 </div>
               </form>
+
+              {/* Full-Width Account Security Card: Change Email & Change Password */}
+              <div className="lg:col-span-12 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#131A26] p-4 sm:p-6 space-y-5">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[#A3E635]" />
+                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                      Account Security
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#94A3B8]">
+                    Update your login email or set a new password for your GoalLine account.
+                  </p>
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2 border-t border-[rgba(148,163,184,0.14)] pt-5">
+                  {/* Change Email Form */}
+                  <form onSubmit={handleChangeEmailSubmit} className="space-y-3.5">
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-4 w-4 text-[#A3E635] shrink-0" />
+                      <h3 className="font-display text-base font-bold text-[#F8FAFC]">
+                        Change Email
+                      </h3>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-new-email-input"
+                        className="block text-xs font-medium text-[#CBD5E1]"
+                      >
+                        New Email Address
+                      </label>
+                      <input
+                        id="profile-new-email-input"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        disabled={savingEmail}
+                        value={newEmailInput}
+                        onChange={(e) => {
+                          setNewEmailInput(e.target.value);
+                          if (emailFeedback) setEmailFeedback(null);
+                        }}
+                        placeholder="new-email@example.com"
+                        className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none disabled:opacity-60 min-h-[44px]"
+                      />
+                      <p className="text-[11px] text-[#94A3B8]">
+                        Current email:{' '}
+                        <span className="font-mono text-[#CBD5E1]">{user.email}</span>
+                      </p>
+                    </div>
+
+                    {emailFeedback && (
+                      <div
+                        role={emailFeedback.type === 'error' ? 'alert' : 'status'}
+                        className={`rounded-lg border px-3 py-2 text-xs ${
+                          emailFeedback.type === 'error'
+                            ? 'border-red-500/35 bg-red-500/10 text-red-200'
+                            : 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200'
+                        }`}
+                      >
+                        {emailFeedback.message}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={savingEmail}
+                      className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#A3E635]/50 bg-[#0B0F17] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635] hover:text-[#0B0F17] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <Mail className="h-4 w-4 shrink-0" />
+                      <span>{savingEmail ? 'Sending Confirmation...' : 'Update Email'}</span>
+                    </button>
+                  </form>
+
+                  {/* Change Password Form */}
+                  <form
+                    onSubmit={handleChangePasswordSubmit}
+                    className="space-y-3.5 md:border-l md:border-[rgba(148,163,184,0.14)] md:pl-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-4 w-4 text-[#A3E635] shrink-0" />
+                      <h3 className="font-display text-base font-bold text-[#F8FAFC]">
+                        Change Password
+                      </h3>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-current-password-input"
+                        className="block text-xs font-medium text-[#CBD5E1]"
+                      >
+                        Current Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="profile-current-password-input"
+                          type={showCurrentPassword ? 'text' : 'password'}
+                          required
+                          autoComplete="current-password"
+                          disabled={savingPassword}
+                          value={currentPasswordInput}
+                          onChange={(e) => {
+                            setCurrentPasswordInput(e.target.value);
+                            if (passwordFeedback) setPasswordFeedback(null);
+                          }}
+                          placeholder="Enter current password"
+                          className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] py-2.5 pl-3.5 pr-11 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none disabled:opacity-60 min-h-[44px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowCurrentPassword((prev) => !prev)}
+                          aria-label={
+                            showCurrentPassword ? 'Hide current password' : 'Show current password'
+                          }
+                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-[#64748B] hover:text-[#F8FAFC] cursor-pointer"
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-new-password-input"
+                        className="block text-xs font-medium text-[#CBD5E1]"
+                      >
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="profile-new-password-input"
+                          type={showSecurityPasswords ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          autoComplete="new-password"
+                          disabled={savingPassword}
+                          value={newPasswordInput}
+                          onChange={(e) => {
+                            setNewPasswordInput(e.target.value);
+                            if (passwordFeedback) setPasswordFeedback(null);
+                          }}
+                          placeholder="At least 6 characters"
+                          className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] py-2.5 pl-3.5 pr-11 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none disabled:opacity-60 min-h-[44px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowSecurityPasswords((prev) => !prev)}
+                          aria-label={showSecurityPasswords ? 'Hide password' : 'Show password'}
+                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-[#64748B] hover:text-[#F8FAFC] cursor-pointer"
+                        >
+                          {showSecurityPasswords ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-confirm-password-input"
+                        className="block text-xs font-medium text-[#CBD5E1]"
+                      >
+                        Confirm New Password
+                      </label>
+                      <input
+                        id="profile-confirm-password-input"
+                        type={showSecurityPasswords ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        autoComplete="new-password"
+                        disabled={savingPassword}
+                        value={confirmPasswordInput}
+                        onChange={(e) => {
+                          setConfirmPasswordInput(e.target.value);
+                          if (passwordFeedback) setPasswordFeedback(null);
+                        }}
+                        placeholder="Re-enter new password"
+                        className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none disabled:opacity-60 min-h-[44px]"
+                      />
+                    </div>
+
+                    {passwordFeedback && (
+                      <div
+                        role={passwordFeedback.type === 'error' ? 'alert' : 'status'}
+                        className={`rounded-lg border px-3 py-2 text-xs ${
+                          passwordFeedback.type === 'error'
+                            ? 'border-red-500/35 bg-red-500/10 text-red-200'
+                            : 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200'
+                        }`}
+                      >
+                        {passwordFeedback.message}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={savingPassword}
+                      className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      <Lock className="h-4 w-4 shrink-0" />
+                      <span>{savingPassword ? 'Updating Password...' : 'Update Password'}</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
             </div>
           )}
         </section>
