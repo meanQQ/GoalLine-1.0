@@ -17,15 +17,16 @@ import { AuthModal } from './components/AuthModal';
 import { ChooseUsernameModal } from './components/ChooseUsernameModal';
 import { DailyArchiveModal } from './components/DailyArchiveModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { PublicPlayerModal } from './components/PublicPlayerModal';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   type AuthSession,
   type PublicPlayerProfile,
+  fetchProfileRecentModes,
   getInitialAuthSession,
   hydrateSupabaseSession,
   logOutSession,
   subscribeToAuthChanges,
+  syncProfileRecentModes,
   syncProfileTotalXp,
 } from './utils/auth';
 
@@ -56,7 +57,13 @@ const HigherLowerView = lazy(() =>
 const SiteInfoView = lazy(() =>
   import('./components/SiteInfoView').then((m) => ({ default: m.SiteInfoView })),
 );
+const PublicPlayerProfileView = lazy(() =>
+  import('./components/PublicPlayerProfileView').then((m) => ({
+    default: m.PublicPlayerProfileView,
+  })),
+);
 import type { ProfileSubTab } from './components/ProfileView';
+import type { PublicPlayerLookup } from './components/PublicPlayerProfileView';
 import type { SiteInfoPage } from './components/SiteInfoView';
 import type {
   GameMode,
@@ -66,6 +73,7 @@ import type {
   MatchHistoryEntry,
   MatchQuestion,
   PlayerStats,
+  RecentPlayedMode,
   RoundRecord,
 } from './types/game';
 import type { DailyModeId } from './types/game';
@@ -91,11 +99,15 @@ import {
   computeRankTitle,
   loadMatchHistory,
   loadPlayerStats,
+  loadRecentPlayedModes,
   loadRecentPrompts,
   loadSoundEnabled,
   markQuestionIdsSeen,
+  mergeRecentPlayedModes,
+  normalizePlayableModeSlug,
   saveMatchToHistory,
   savePlayerStats,
+  saveRecentPlayedModes,
   saveSoundEnabled,
 } from './utils/storage';
 
@@ -106,11 +118,64 @@ type AppScreen =
   | 'TRANSFER_CHAIN'
   | 'HIGHER_LOWER'
   | 'PROFILE'
+  | 'PUBLIC_PLAYER'
   | 'FEEDBACK'
   | 'SITE_INFO'
   | 'PLAYING'
   | 'FULL_TIME_TRANSITION'
   | 'FULL_TIME';
+
+type ParsedAppRoute =
+  | { kind: 'public_player'; lookup: PublicPlayerLookup }
+  | { kind: 'profile_settings' }
+  | { kind: 'profile_career' }
+  | { kind: 'default' };
+
+function parseAppRoutePath(pathname: string): ParsedAppRoute {
+  const cleanPath = pathname.replace(/\/+$/, '') || '/';
+  const playerMatch = /^\/player\/([^/]+)$/i.exec(cleanPath);
+  if (playerMatch) {
+    try {
+      const username = decodeURIComponent(playerMatch[1]).trim();
+      if (username) {
+        return { kind: 'public_player', lookup: { username } };
+      }
+    } catch {
+      return { kind: 'public_player', lookup: { username: playerMatch[1] } };
+    }
+  }
+
+  const userByIdMatch = /^\/u\/([^/]+)$/i.exec(cleanPath);
+  if (userByIdMatch) {
+    try {
+      const id = decodeURIComponent(userByIdMatch[1]).trim();
+      if (id) {
+        return { kind: 'public_player', lookup: { id } };
+      }
+    } catch {
+      return { kind: 'public_player', lookup: { id: userByIdMatch[1] } };
+    }
+  }
+
+  if (/^\/profile\/settings$/i.test(cleanPath)) {
+    return { kind: 'profile_settings' };
+  }
+  if (/^\/profile$/i.test(cleanPath)) {
+    return { kind: 'profile_career' };
+  }
+  return { kind: 'default' };
+}
+
+function getCurrentAppRoute(): ParsedAppRoute {
+  if (typeof window === 'undefined') return { kind: 'default' };
+  return parseAppRoutePath(window.location.pathname);
+}
+
+function pushAppRouteUrl(targetPath: string): void {
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname === targetPath) return;
+  window.history.pushState({}, '', targetPath);
+}
 
 const ScreenFallback: React.FC = () => (
   <div className="flex min-h-[320px] items-center justify-center px-5">
@@ -128,21 +193,48 @@ function getQuestionKey(q: MatchQuestion): string {
 }
 
 export default function App() {
+  const initialRoute = getCurrentAppRoute();
   const [authSession, setAuthSession] = useState<AuthSession>(() => getInitialAuthSession());
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(
-    () => !isSupabaseConfigured && getInitialAuthSession().mode === 'none',
+    () =>
+      initialRoute.kind !== 'public_player' &&
+      !isSupabaseConfigured &&
+      getInitialAuthSession().mode === 'none',
   );
   const [authModalTab, setAuthModalTab] = useState<'signup' | 'login'>('signup');
   const [authLockNotice, setAuthLockNotice] = useState<string | null>(null);
   const [recoveryUpdateMode, setRecoveryUpdateMode] = useState(false);
-  const [inspectedPlayer, setInspectedPlayer] = useState<PublicPlayerProfile | null>(null);
+  const [publicPlayerLookup, setPublicPlayerLookup] = useState<PublicPlayerLookup>(() =>
+    initialRoute.kind === 'public_player' ? initialRoute.lookup : {},
+  );
+  const [publicPlayerSeed, setPublicPlayerSeed] = useState<PublicPlayerProfile | null>(null);
   const isGuest = authSession.mode !== 'user';
   const needsUsernameSetup =
     authSession.mode === 'user' && Boolean(authSession.user?.needsUsernameSetup);
 
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
   const [history, setHistory] = useState<MatchHistoryEntry[]>(() => loadMatchHistory());
+  const [recentModes, setRecentModes] = useState<RecentPlayedMode[]>(() => loadRecentPlayedModes());
   const [selectedMode, setSelectedMode] = useState<GameMode>(() => {
+    if (typeof window !== 'undefined') {
+      const modeParam = new URLSearchParams(window.location.search).get('mode');
+      const normalized = normalizePlayableModeSlug(modeParam);
+      if (
+        normalized === 'chronology' ||
+        normalized === 'rare_call' ||
+        normalized === 'true_false' ||
+        normalized === 'club_trail' ||
+        normalized === 'career_trail'
+      ) {
+        if (
+          getInitialAuthSession().mode !== 'user' &&
+          (normalized === 'club_trail' || normalized === 'career_trail')
+        ) {
+          return 'rare_call';
+        }
+        return normalized;
+      }
+    }
     const initial = loadPlayerStats().lastPlayedMode;
     if (
       getInitialAuthSession().mode !== 'user' &&
@@ -177,8 +269,16 @@ export default function App() {
   );
   const [archiveModalMode, setArchiveModalMode] = useState<DailyModeId | null>(null);
 
-  const [screen, setScreen] = useState<AppScreen>('HOME');
-  const [profileTab, setProfileTab] = useState<ProfileSubTab>('career');
+  const [screen, setScreen] = useState<AppScreen>(() => {
+    if (initialRoute.kind === 'public_player') return 'PUBLIC_PLAYER';
+    if (initialRoute.kind === 'profile_settings' || initialRoute.kind === 'profile_career') {
+      return 'PROFILE';
+    }
+    return 'HOME';
+  });
+  const [profileTab, setProfileTab] = useState<ProfileSubTab>(() =>
+    initialRoute.kind === 'profile_settings' ? 'settings' : 'career',
+  );
   const [questions, setQuestions] = useState<MatchQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [records, setRecords] = useState<RoundRecord[]>([]);
@@ -201,6 +301,7 @@ export default function App() {
   const aiRateLimitedUntilRef = useRef<number>(0);
   const kickoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fullTimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const returnScreenRef = useRef<AppScreen>('HOME');
 
   const clearBroadcastTimers = useCallback(() => {
     if (kickoffTimerRef.current) {
@@ -215,6 +316,39 @@ export default function App() {
 
   useEffect(() => {
     return () => clearBroadcastTimers();
+  }, [clearBroadcastTimers]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const parsed = getCurrentAppRoute();
+      if (parsed.kind === 'public_player') {
+        clearBroadcastTimers();
+        soundFX.stopStadiumAmbience();
+        setKickOffBanner(null);
+        setShowLeavePrompt(false);
+        setPublicPlayerLookup(parsed.lookup);
+        setPublicPlayerSeed(null);
+        setScreen('PUBLIC_PLAYER');
+      } else if (parsed.kind === 'profile_settings') {
+        clearBroadcastTimers();
+        soundFX.stopStadiumAmbience();
+        setKickOffBanner(null);
+        setShowLeavePrompt(false);
+        setProfileTab('settings');
+        setScreen('PROFILE');
+      } else if (parsed.kind === 'profile_career') {
+        clearBroadcastTimers();
+        soundFX.stopStadiumAmbience();
+        setKickOffBanner(null);
+        setShowLeavePrompt(false);
+        setProfileTab('career');
+        setScreen('PROFILE');
+      } else {
+        setScreen((prev) => (prev === 'PUBLIC_PLAYER' || prev === 'PROFILE' ? 'HOME' : prev));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, [clearBroadcastTimers]);
 
   useEffect(() => {
@@ -316,6 +450,7 @@ export default function App() {
     const nextStats = loadPlayerStats();
     setStats(nextStats);
     setHistory(loadMatchHistory());
+    setRecentModes(loadRecentPlayedModes());
     setDailyResult(loadTodayDailyResult());
     const nextMode =
       guestMode &&
@@ -330,6 +465,7 @@ export default function App() {
       const guestMode = nextSession.mode !== 'user';
       refreshScopedState(guestMode);
       if (nextSession.mode === 'user' && nextSession.user) {
+        const userId = nextSession.user.id;
         const scopedStats = loadPlayerStats();
         if (nextSession.user.totalXp > scopedStats.totalPoints) {
           const merged: PlayerStats = {
@@ -339,8 +475,19 @@ export default function App() {
           savePlayerStats(merged);
           setStats(merged);
         } else if (scopedStats.totalPoints > nextSession.user.totalXp) {
-          void syncProfileTotalXp(nextSession.user.id, scopedStats.totalPoints);
+          void syncProfileTotalXp(userId, scopedStats.totalPoints);
         }
+
+        const localRecent = loadRecentPlayedModes();
+        void fetchProfileRecentModes(userId).then((remoteRecent) => {
+          if (remoteRecent.length === 0 && localRecent.length === 0) return;
+          const mergedRecent = mergeRecentPlayedModes(localRecent, remoteRecent);
+          saveRecentPlayedModes(mergedRecent);
+          setRecentModes(mergedRecent);
+          if (mergedRecent.length > remoteRecent.length) {
+            void syncProfileRecentModes(userId, mergedRecent);
+          }
+        });
       }
     },
     [refreshScopedState],
@@ -355,7 +502,11 @@ export default function App() {
       if (!active) return;
       setAuthSession(session);
       syncScopedStateWithSession(session);
-      if (session.mode === 'none' && !recoveryLockRef.current) {
+      if (
+        session.mode === 'none' &&
+        !recoveryLockRef.current &&
+        getCurrentAppRoute().kind !== 'public_player'
+      ) {
         setAuthModalOpen(true);
       }
     });
@@ -416,6 +567,7 @@ export default function App() {
       );
       return;
     }
+    pushAppRouteUrl('/');
     setSelectedMode(modeToPlay);
     setIsDailyMatch(false);
 
@@ -549,6 +701,7 @@ export default function App() {
     }
     soundFX.playTap();
     clearBroadcastTimers();
+    pushAppRouteUrl('/');
     setMysteryInitialDateKey(dateKey);
     setScreen('MYSTERY_PLAYER');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -564,6 +717,7 @@ export default function App() {
     }
     soundFX.playTap();
     clearBroadcastTimers();
+    pushAppRouteUrl('/');
     setTransferInitialDateKey(dateKey);
     setScreen('TRANSFER_CHAIN');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -750,6 +904,11 @@ export default function App() {
       percentile: matchPercentile,
     };
     setHistory(saveMatchToHistory(historyEntry));
+    const nextRecent = loadRecentPlayedModes();
+    setRecentModes(nextRecent);
+    if (authSession.mode === 'user' && authSession.user) {
+      void syncProfileRecentModes(authSession.user.id, nextRecent);
+    }
 
     soundFX.playFullTimeWhistle();
 
@@ -789,6 +948,7 @@ export default function App() {
         TRANSFER_CHAIN: 'Transfer Chain',
         HIGHER_LOWER: 'Higher or Lower',
         PROFILE: 'Player Profile',
+        PUBLIC_PLAYER: 'Public Player Profile',
         FEEDBACK: 'Feedback',
         SITE_INFO:
           siteInfoPage === 'privacy'
@@ -805,6 +965,12 @@ export default function App() {
     if (target === 'PROFILE' && nextProfileTab) {
       setProfileTab(nextProfileTab);
     }
+    if (target === 'PROFILE') {
+      const resolvedTab = nextProfileTab ?? profileTab;
+      pushAppRouteUrl(resolvedTab === 'settings' ? '/profile/settings' : '/profile');
+    } else {
+      pushAppRouteUrl('/');
+    }
     clearBroadcastTimers();
     soundFX.stopStadiumAmbience();
     setKickOffBanner(null);
@@ -816,10 +982,41 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenPublicPlayer = useCallback(
+    (lookup: PublicPlayerLookup, seed?: PublicPlayerProfile | null) => {
+      soundFX.playTap();
+      clearBroadcastTimers();
+      soundFX.stopStadiumAmbience();
+      setKickOffBanner(null);
+      setShowLeavePrompt(false);
+      setQuestions([]);
+      setRecords([]);
+      setCurrentGrade(null);
+      if (
+        screen !== 'PUBLIC_PLAYER' &&
+        screen !== 'PLAYING' &&
+        screen !== 'FULL_TIME_TRANSITION'
+      ) {
+        returnScreenRef.current = screen;
+      }
+      setPublicPlayerLookup(lookup);
+      setPublicPlayerSeed(seed ?? null);
+      setScreen('PUBLIC_PLAYER');
+      if (lookup.username?.trim()) {
+        pushAppRouteUrl(`/player/${encodeURIComponent(lookup.username.trim())}`);
+      } else if (lookup.id?.trim()) {
+        pushAppRouteUrl(`/u/${encodeURIComponent(lookup.id.trim())}`);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [clearBroadcastTimers, screen],
+  );
+
   const handleOpenInfoPage = (page: SiteInfoPage) => {
     soundFX.playTap();
     clearBroadcastTimers();
     soundFX.stopStadiumAmbience();
+    pushAppRouteUrl('/');
     setKickOffBanner(null);
     setShowLeavePrompt(false);
     setQuestions([]);
@@ -860,9 +1057,22 @@ export default function App() {
     handleNavigateTab('HOME');
   };
 
+  const handleHistoryUpdated = useCallback(
+    (nextHistory: MatchHistoryEntry[]) => {
+      setHistory(nextHistory);
+      const nextRecent = loadRecentPlayedModes();
+      setRecentModes(nextRecent);
+      if (authSession.mode === 'user' && authSession.user) {
+        void syncProfileRecentModes(authSession.user.id, nextRecent);
+      }
+    },
+    [authSession],
+  );
+
   const handleLaunchHigherLower = (variant: HigherLowerVariant = 'stats') => {
     soundFX.playTap();
     clearBroadcastTimers();
+    pushAppRouteUrl('/');
     setHigherLowerVariant(variant);
     setScreen('HIGHER_LOWER');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -897,8 +1107,10 @@ export default function App() {
         handleLaunchHigherLower(action.variant);
         return;
       case 'view_player_profile':
-        soundFX.playTap();
-        setInspectedPlayer(action.player);
+        handleOpenPublicPlayer(
+          { username: action.player.username, id: action.player.id },
+          action.player,
+        );
         return;
     }
   };
@@ -953,6 +1165,9 @@ export default function App() {
           onStartMatch={(mode) => handleStartMatch(mode)}
           onStartDailyQuiz={handleStartDailyQuiz}
           onViewDailyResult={handleViewDailyResult}
+          onLaunchMysteryPlayer={() => handleLaunchMysteryPlayer()}
+          onLaunchTransferChain={() => handleLaunchTransferChain()}
+          onLaunchHigherLower={() => handleLaunchHigherLower()}
           onOpenModesDirectory={() => handleNavigateTab('MODES')}
           onOpenCareer={() => handleNavigateTab('PROFILE', 'career')}
           onOpenHistory={() => handleNavigateTab('PROFILE', 'history')}
@@ -962,6 +1177,7 @@ export default function App() {
           countdownStr={countdownStr}
           stats={stats}
           history={history}
+          recentModes={recentModes}
           isLoading={false}
           errorMessage={null}
         />
@@ -996,7 +1212,7 @@ export default function App() {
             cetDateKey={cetDateKey}
             initialDateKey={mysteryInitialDateKey}
             countdownStr={countdownStr}
-            onHistoryUpdated={setHistory}
+            onHistoryUpdated={handleHistoryUpdated}
             onBackToModes={() => handleNavigateTab('MODES')}
           />
         </Suspense>
@@ -1008,7 +1224,7 @@ export default function App() {
             cetDateKey={cetDateKey}
             initialDateKey={transferInitialDateKey}
             countdownStr={countdownStr}
-            onHistoryUpdated={setHistory}
+            onHistoryUpdated={handleHistoryUpdated}
             onBackToModes={() => handleNavigateTab('MODES')}
             onBackToHub={() => handleNavigateTab('HOME')}
           />
@@ -1020,7 +1236,7 @@ export default function App() {
           <HigherLowerView
             cetDateKey={cetDateKey}
             variant={higherLowerVariant}
-            onHistoryUpdated={setHistory}
+            onHistoryUpdated={handleHistoryUpdated}
             onBackToModes={() => handleNavigateTab('MODES')}
             onBackToHub={() => handleNavigateTab('HOME')}
           />
@@ -1035,18 +1251,54 @@ export default function App() {
             selectedMode={selectedMode}
             stats={stats}
             history={history}
+            recentModes={recentModes}
             cetDateKey={cetDateKey}
             countdownStr={countdownStr}
             onSessionUpdated={(nextSession) => setAuthSession(nextSession)}
             onOpenAuthModal={(tab) => openAuthModal(tab ?? 'signup', null)}
             onLogOut={handleLogOut}
             onSelectAndLaunch={(mode) => handleStartMatch(mode)}
+            onLaunchDailyQuiz={() => {
+              if (dailyResult) {
+                handleViewDailyResult();
+              } else {
+                handleStartDailyQuiz();
+              }
+            }}
             onLaunchMysteryPlayer={() => handleLaunchMysteryPlayer()}
             onLaunchTransferChain={() => handleLaunchTransferChain()}
             onOpenArchive={handleOpenArchive}
             onLaunchHigherLower={handleLaunchHigherLower}
             onOpenModes={() => handleNavigateTab('MODES')}
             onBackHome={() => handleNavigateTab('HOME')}
+          />
+        </Suspense>
+      )}
+
+      {screen === 'PUBLIC_PLAYER' && (
+        <Suspense fallback={<ScreenFallback />}>
+          <PublicPlayerProfileView
+            lookup={publicPlayerLookup}
+            initialPlayer={publicPlayerSeed}
+            currentUserId={authSession.mode === 'user' ? authSession.user?.id : null}
+            ownRecentModes={recentModes}
+            onEditProfile={() => {
+              soundFX.playTap();
+              navigateCleanlyTo('PROFILE', 'settings');
+            }}
+            onBack={() => {
+              soundFX.playTap();
+              const returnTarget = returnScreenRef.current;
+              if (
+                returnTarget === 'MODES' ||
+                returnTarget === 'PROFILE' ||
+                returnTarget === 'FEEDBACK'
+              ) {
+                navigateCleanlyTo(returnTarget);
+              } else {
+                navigateCleanlyTo('HOME');
+              }
+            }}
           />
         </Suspense>
       )}
@@ -1248,10 +1500,6 @@ export default function App() {
         user={authSession.user}
         onCompleted={handleAuthenticated}
         onLogOut={handleLogOut}
-      />
-      <PublicPlayerModal
-        player={inspectedPlayer}
-        onClose={() => setInspectedPlayer(null)}
       />
         </div>
         {screen !== 'PLAYING' && screen !== 'FULL_TIME_TRANSITION' && (

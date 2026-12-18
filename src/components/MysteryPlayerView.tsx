@@ -37,9 +37,16 @@ import {
   searchMysteryPlayers,
 } from '../utils/mysteryPlayerEngine';
 import { AdSlot } from './AdSlot';
+import { CopyFallbackModal } from './CopyFallbackModal';
 import { DailyArchiveModal } from './DailyArchiveModal';
 import { ReportIssueModal, ReportIssueTriggerButton } from './ReportIssueModal';
 import { DataDisclaimerNote } from './shared/DataDisclaimerNote';
+import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
+import {
+  type ShareCopyDebugMeta,
+  buildCanonicalModeUrl,
+  copyShareTextWithDiagnostics,
+} from '../utils/share';
 
 interface MysteryPlayerViewProps {
   cetDateKey: string;
@@ -112,6 +119,12 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [copyFallbackPayload, setCopyFallbackPayload] = useState<{
+    open: boolean;
+    text: string;
+    errorReason: string | null;
+    debugMeta?: ShareCopyDebugMeta;
+  }>({ open: false, text: '', errorReason: null });
   const [activeTooltip, setActiveTooltip] = useState<ActiveTooltip | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -334,12 +347,36 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
 
   const handleCopyResult = async () => {
     const shareText = buildMysteryPlayerShareText(activeDateKey, evaluations, hasWon);
-    try {
-      await navigator.clipboard.writeText(shareText);
+    const authState = getActiveUserId()
+      ? 'user'
+      : isGuestOrUnauthenticated()
+        ? 'guest'
+        : 'none';
+    const debugMeta: ShareCopyDebugMeta = {
+      modeSlug: 'mystery_player',
+      score: hasWon ? evaluations.length : 0,
+      maxScore: MAX_MYSTERY_PLAYER_ATTEMPTS,
+      result: hasWon
+        ? `Solved ${evaluations.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS}`
+        : `Missed (${evaluations.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS})`,
+      timestamp: new Date().toISOString(),
+      authState,
+      historySource: authState === 'user' ? 'local_storage' : 'guest_memory',
+      shareUrl: buildCanonicalModeUrl('mystery_player'),
+    };
+
+    const res = await copyShareTextWithDiagnostics(shareText, debugMeta);
+    if (res.ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore clipboard failure cleanly
+    } else {
+      setCopied(false);
+      setCopyFallbackPayload({
+        open: true,
+        text: res.payload || shareText,
+        errorReason: res.errorReason ?? 'Unable to write to clipboard automatically.',
+        debugMeta,
+      });
     }
   };
 
@@ -935,6 +972,14 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
             : undefined
         }
         onClose={() => setReportOpen(false)}
+      />
+
+      <CopyFallbackModal
+        isOpen={copyFallbackPayload.open}
+        text={copyFallbackPayload.text}
+        errorReason={copyFallbackPayload.errorReason}
+        debugMeta={copyFallbackPayload.debugMeta}
+        onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
       />
     </main>
   );

@@ -1,6 +1,8 @@
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { getClubLogoMeta } from '../data/clubLogos';
 import { isSupabaseConfigured, supabase, supabaseProjectHost } from '../lib/supabase';
+import type { PlayableModeSlug, RecentPlayedMode } from '../types/game';
+import { SITE_URL } from './share';
 
 export type AuthMode = 'none' | 'guest' | 'user';
 
@@ -27,31 +29,39 @@ export interface AuthSession {
 export interface PublicPlayerProfile {
   id: string;
   username: string;
+  avatarUrl?: string;
   favoriteClub: string;
   favoriteClubKey: string;
   favoritePlayer: string;
   bio: string;
+  countryRegion?: string;
   totalXp: number;
+  recentModes?: RecentPlayedMode[];
 }
 
 interface SupabaseProfileRow {
   id: string;
   username: string | null;
+  avatar_url?: string | null;
   favorite_club?: string | null;
   favorite_player?: string | null;
   bio?: string | null;
+  country_region?: string | null;
   total_xp?: number | null;
+  recent_modes?: unknown;
   last_username_change_at?: string | null;
 }
 
 const USERNAME_COOLDOWN_DAYS = 30;
 const USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
 const GUEST_TAB_KEY = 'goalline_guest_tab_v1';
-const AUTH_EMAIL_REDIRECT_URL = 'https://playgoalline.vercel.app';
+const AUTH_EMAIL_REDIRECT_URL = SITE_URL;
 
 const PROFILE_SELECT_FIELDS =
   'id, username, favorite_club, favorite_player, bio, total_xp, last_username_change_at';
-const PUBLIC_SEARCH_SELECT_FIELDS =
+const PUBLIC_PLAYER_EXTENDED_FIELDS =
+  'id, username, avatar_url, favorite_club, favorite_player, bio, country_region, total_xp, recent_modes';
+const PUBLIC_PLAYER_BASE_FIELDS =
   'id, username, favorite_club, favorite_player, bio, total_xp';
 
 // Synchronous user ID cache kept aligned with active Supabase session for storage scoping
@@ -1387,6 +1397,130 @@ export async function syncProfileTotalXp(
   return typeof data?.total_xp === 'number' ? data.total_xp : safeXp;
 }
 
+const VALID_RECENT_MODE_IDS = new Set<PlayableModeSlug>([
+  'chronology',
+  'rare_call',
+  'true_false',
+  'club_trail',
+  'career_trail',
+  'daily_quiz',
+  'mystery_player',
+  'transfer_chain',
+  'higher_lower',
+]);
+
+function normalizeRecentModesColumn(raw: unknown): RecentPlayedMode[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const byMode = new Map<PlayableModeSlug, RecentPlayedMode>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Partial<RecentPlayedMode>;
+    if (
+      typeof candidate.modeId !== 'string' ||
+      !VALID_RECENT_MODE_IDS.has(candidate.modeId as PlayableModeSlug)
+    ) {
+      continue;
+    }
+    const modeId = candidate.modeId as PlayableModeSlug;
+    if (
+      typeof candidate.lastPlayedAt !== 'string' ||
+      !Number.isFinite(Date.parse(candidate.lastPlayedAt))
+    ) {
+      continue;
+    }
+    const existing = byMode.get(modeId);
+    if (!existing || Date.parse(candidate.lastPlayedAt) > Date.parse(existing.lastPlayedAt)) {
+      byMode.set(modeId, {
+        modeId,
+        lastPlayedAt: candidate.lastPlayedAt,
+        ...(typeof candidate.lastScore === 'number' && Number.isFinite(candidate.lastScore)
+          ? { lastScore: candidate.lastScore }
+          : {}),
+        ...(typeof candidate.maxScore === 'number' && Number.isFinite(candidate.maxScore)
+          ? { maxScore: candidate.maxScore }
+          : {}),
+      });
+    }
+  }
+  return Array.from(byMode.values())
+    .sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt))
+    .slice(0, 9);
+}
+
+export async function syncProfileRecentModes(
+  userId: string,
+  recentModes: readonly RecentPlayedMode[],
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !userId) return;
+  try {
+    await supabase
+      .from('profiles')
+      .update({ recent_modes: recentModes.slice(0, 9) })
+      .eq('id', userId);
+  } catch {
+    // Best-effort sync; ignore if recent_modes column is absent or offline
+  }
+}
+
+export async function fetchProfileRecentModes(userId: string): Promise<RecentPlayedMode[]> {
+  if (!isSupabaseConfigured || !supabase || !userId) return [];
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('recent_modes')
+      .eq('id', userId)
+      .maybeSingle<{ recent_modes?: unknown }>();
+    if (error || !data) return [];
+    return normalizeRecentModesColumn(data.recent_modes) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMissingColumnError(err: SupabaseErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return true;
+  const msg = (err.message ?? '').toLowerCase();
+  return msg.includes('does not exist') || msg.includes('schema cache');
+}
+
+function sanitizeAvatarUrl(raw: string | null | undefined): string | undefined {
+  const clean = (raw ?? '').trim();
+  if (!clean) return undefined;
+  if (clean.startsWith('https://') || clean.startsWith('http://') || clean.startsWith('/')) {
+    return clean;
+  }
+  return undefined;
+}
+
+function mapPublicProfileRow(row: SupabaseProfileRow | null | undefined): PublicPlayerProfile | null {
+  if (!row?.id || typeof row.username !== 'string' || !row.username.trim()) {
+    return null;
+  }
+  const favoriteClub = (row.favorite_club ?? '').trim();
+  const avatarUrl = sanitizeAvatarUrl(row.avatar_url);
+  const countryRegion = (row.country_region ?? '').trim() || undefined;
+  const recentModes = normalizeRecentModesColumn(row.recent_modes);
+  return {
+    id: row.id,
+    username: row.username.trim(),
+    ...(avatarUrl ? { avatarUrl } : {}),
+    favoriteClub,
+    favoriteClubKey: favoriteClub ? deriveClubKey(favoriteClub) : '',
+    favoritePlayer: (row.favorite_player ?? '').trim(),
+    bio: (row.bio ?? '').trim(),
+    ...(countryRegion ? { countryRegion } : {}),
+    totalXp:
+      typeof row.total_xp === 'number' && Number.isFinite(row.total_xp)
+        ? Math.max(0, Math.round(row.total_xp))
+        : 0,
+    ...(recentModes ? { recentModes } : {}),
+  };
+}
+
 export async function searchPublicProfiles(
   rawQuery: string,
 ): Promise<PublicPlayerProfile[]> {
@@ -1396,34 +1530,108 @@ export async function searchPublicProfiles(
   }
 
   const escaped = trimmed.replace(/[%_\\]/g, '\\$&');
-  const { data, error } = await supabase
+  const extendedRes = await supabase
     .from('profiles')
-    .select(PUBLIC_SEARCH_SELECT_FIELDS)
+    .select(PUBLIC_PLAYER_EXTENDED_FIELDS)
     .ilike('username', `%${escaped}%`)
     .limit(5);
 
-  if (error || !Array.isArray(data)) {
+  let rows: SupabaseProfileRow[] | null =
+    (extendedRes.data as SupabaseProfileRow[] | null) ?? null;
+  let error = extendedRes.error;
+
+  if (error && isMissingColumnError(error)) {
+    const fallbackRes = await supabase
+      .from('profiles')
+      .select(PUBLIC_PLAYER_BASE_FIELDS)
+      .ilike('username', `%${escaped}%`)
+      .limit(5);
+    rows = (fallbackRes.data as SupabaseProfileRow[] | null) ?? null;
+    error = fallbackRes.error;
+  }
+
+  if (error || !Array.isArray(rows)) {
     return [];
   }
 
-  const rows = data as SupabaseProfileRow[];
   return rows
-    .filter((row): row is SupabaseProfileRow & { username: string } =>
-      Boolean(row?.id && typeof row.username === 'string' && row.username.trim().length > 0),
-    )
-    .map((row) => {
-      const favoriteClub = (row.favorite_club ?? '').trim();
+    .map((row) => mapPublicProfileRow(row))
+    .filter((profile): profile is PublicPlayerProfile => profile !== null);
+}
+
+async function queryPublicProfileByColumn(
+  column: 'username' | 'id',
+  value: string,
+): Promise<{ row: SupabaseProfileRow | null; error: SupabaseErrorLike | null }> {
+  const client = supabase;
+  if (!client) {
+    return { row: null, error: { message: 'Supabase client is not configured.' } };
+  }
+
+  const runQuery = async (fields: string) => {
+    const base = client.from('profiles').select(fields);
+    if (column === 'username') {
+      const escaped = value.replace(/[%_\\]/g, '\\$&');
+      return base.ilike('username', escaped).limit(1).maybeSingle<SupabaseProfileRow>();
+    }
+    return base.eq('id', value).maybeSingle<SupabaseProfileRow>();
+  };
+
+  let { data, error } = await runQuery(PUBLIC_PLAYER_EXTENDED_FIELDS);
+  if (error && isMissingColumnError(error)) {
+    const fallback = await runQuery(PUBLIC_PLAYER_BASE_FIELDS);
+    data = fallback.data;
+    error = fallback.error;
+  }
+
+  return { row: data ?? null, error: error ?? null };
+}
+
+export async function fetchPublicPlayerProfile(lookup: {
+  username?: string;
+  id?: string;
+}): Promise<{ ok: true; player: PublicPlayerProfile | null } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      error: 'Player profiles require an active cloud connection.',
+    };
+  }
+
+  const cleanUsername = (lookup.username ?? '').trim();
+  const cleanId = (lookup.id ?? '').trim();
+
+  if (cleanUsername) {
+    const { row, error } = await queryPublicProfileByColumn('username', cleanUsername);
+    if (error) {
       return {
-        id: row.id,
-        username: row.username.trim(),
-        favoriteClub,
-        favoriteClubKey: favoriteClub ? deriveClubKey(favoriteClub) : '',
-        favoritePlayer: (row.favorite_player ?? '').trim(),
-        bio: (row.bio ?? '').trim(),
-        totalXp:
-          typeof row.total_xp === 'number' && Number.isFinite(row.total_xp)
-            ? Math.max(0, Math.round(row.total_xp))
-            : 0,
+        ok: false,
+        error: formatSupabaseError('Public player lookup failed (public.profiles)', error),
       };
-    });
+    }
+    const mapped = mapPublicProfileRow(row);
+    if (mapped) {
+      return { ok: true, player: mapped };
+    }
+  }
+
+  const fallbackId =
+    cleanId && UUID_PATTERN.test(cleanId)
+      ? cleanId
+      : !cleanId && cleanUsername && UUID_PATTERN.test(cleanUsername)
+        ? cleanUsername
+        : '';
+
+  if (fallbackId) {
+    const { row, error } = await queryPublicProfileByColumn('id', fallbackId);
+    if (error) {
+      return {
+        ok: false,
+        error: formatSupabaseError('Public player lookup failed (public.profiles)', error),
+      };
+    }
+    return { ok: true, player: mapPublicProfileRow(row) };
+  }
+
+  return { ok: true, player: null };
 }

@@ -1963,6 +1963,27 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "ballonDorTop30": 0
   },
   {
+    "id": "lookman",
+    "name": "Ademola Lookman",
+    "aliases": [
+      "Lookman"
+    ],
+    "birthDate": "1997-10-20",
+    "team": "Atletico Madrid",
+    "teamCountry": "Spain",
+    "teamContinent": "Europe",
+    "country": "Nigeria",
+    "countryContinent": "Africa",
+    "shirtNumber": 11,
+    "marketValueMillions": 55,
+    "careerGoals": 118,
+    "careerAssists": 58,
+    "position": "LW",
+    "positionGroup": "FWD",
+    "trophies": 1,
+    "ballonDorTop30": 1
+  },
+  {
     "id": "oihan-sancet",
     "name": "Oihan Sancet",
     "aliases": [

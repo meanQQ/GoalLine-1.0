@@ -2339,7 +2339,7 @@ export const PREMIER_LEAGUE_PLAYERS: SharedPlayerRaw[] = [
       "Tonali"
     ],
     "birthDate": "2000-05-08",
-    "team": "Newcastle United",
+    "team": "Tottenham Hotspur",
     "teamCountry": "England",
     "teamContinent": "Europe",
     "country": "Italy",

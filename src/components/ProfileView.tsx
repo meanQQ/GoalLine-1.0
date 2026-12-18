@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Clock,
   Eye,
@@ -21,12 +22,15 @@ import {
 } from 'lucide-react';
 import { CLUB_LOGOS, getClubLogoMeta } from '../data/clubLogos';
 import { getClubEntityDictionary, getPlayerEntityDictionary } from '../data/footballDirectory';
+import { PLAYABLE_MODE_META, formatPlayedTimeAgo } from '../data/modesCatalog';
 import type {
   DailyModeId,
   GameMode,
   HigherLowerVariant,
   MatchHistoryEntry,
+  PlayableModeSlug,
   PlayerStats,
+  RecentPlayedMode,
 } from '../types/game';
 import {
   type AuthSession,
@@ -50,12 +54,14 @@ interface ProfileViewProps {
   selectedMode: GameMode;
   stats: PlayerStats;
   history: MatchHistoryEntry[];
+  recentModes?: RecentPlayedMode[];
   cetDateKey: string;
   countdownStr: string;
   onSessionUpdated: (nextSession: AuthSession) => void;
   onOpenAuthModal: (tab?: 'signup' | 'login') => void;
   onLogOut: () => void;
   onSelectAndLaunch: (mode: GameMode) => void;
+  onLaunchDailyQuiz?: () => void;
   onLaunchMysteryPlayer: () => void;
   onLaunchTransferChain?: () => void;
   onOpenArchive?: (modeId: DailyModeId) => void;
@@ -143,12 +149,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   selectedMode,
   stats,
   history,
+  recentModes = [],
   cetDateKey,
   countdownStr,
   onSessionUpdated,
   onOpenAuthModal,
   onLogOut,
   onSelectAndLaunch,
+  onLaunchDailyQuiz,
   onLaunchMysteryPlayer,
   onLaunchTransferChain,
   onOpenArchive,
@@ -830,15 +838,110 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Sub-Tab Panel Content */}
       {activeTab === 'career' && (
-        <CareerView
-          embedded
-          selectedMode={selectedMode}
-          isGuest={!isSignedIn}
-          currentUser={user}
-          stats={stats}
-          onSelectAndLaunch={onSelectAndLaunch}
-          onBackHome={onBackHome}
-        />
+        <div className="space-y-6">
+          {recentModes.length > 0 && (
+            <section
+              aria-label="Recently played modes"
+              className="rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#131A26] p-4 sm:p-6 space-y-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2">
+                  <History className="h-4 w-4 text-[#A3E635]" />
+                  <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+                    Recent Modes
+                  </h2>
+                </div>
+                <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
+                  {Math.min(recentModes.length, 5)}{' '}
+                  {Math.min(recentModes.length, 5) === 1 ? 'mode played' : 'modes played'}
+                </span>
+              </div>
+
+              <div
+                className={`grid gap-3 ${
+                  recentModes.slice(0, 5).length === 1
+                    ? 'grid-cols-1 max-w-sm'
+                    : recentModes.slice(0, 5).length === 2
+                      ? 'sm:grid-cols-2'
+                      : recentModes.slice(0, 5).length === 3
+                        ? 'sm:grid-cols-3'
+                        : 'sm:grid-cols-2 lg:grid-cols-5'
+                }`}
+              >
+                {recentModes.slice(0, 5).map((recent) => {
+                  const meta = PLAYABLE_MODE_META[recent.modeId];
+                  const Icon = meta.icon;
+                  const handleLaunchRecent = (modeId: PlayableModeSlug) => {
+                    switch (modeId) {
+                      case 'daily_quiz':
+                        if (onLaunchDailyQuiz) {
+                          onLaunchDailyQuiz();
+                        } else {
+                          onBackHome();
+                        }
+                        return;
+                      case 'mystery_player':
+                        onLaunchMysteryPlayer();
+                        return;
+                      case 'transfer_chain':
+                        if (onLaunchTransferChain) {
+                          onLaunchTransferChain();
+                        } else {
+                          onOpenModes();
+                        }
+                        return;
+                      case 'higher_lower':
+                        if (onLaunchHigherLower) {
+                          onLaunchHigherLower();
+                        } else {
+                          onOpenModes();
+                        }
+                        return;
+                      default:
+                        onSelectAndLaunch(modeId);
+                    }
+                  };
+                  return (
+                    <button
+                      key={recent.modeId}
+                      type="button"
+                      onClick={() => handleLaunchRecent(recent.modeId)}
+                      className="group flex flex-col justify-between rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/80 p-3.5 text-left hover:border-[#A3E635]/55 transition-colors cursor-pointer"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#A3E635]/30 bg-[#131A26] text-[#A3E635]">
+                            <Icon className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
+                            {formatPlayedTimeAgo(recent.lastPlayedAt)}
+                          </span>
+                        </div>
+                        <div className="font-display text-sm font-semibold text-[#F8FAFC] truncate">
+                          {meta.title}
+                        </div>
+                      </div>
+                      <div className="mt-2.5 pt-2 border-t border-[rgba(148,163,184,0.1)] flex items-center justify-between gap-2 text-[11px] font-semibold text-[#A3E635]">
+                        <span>Kick Off</span>
+                        <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <CareerView
+            embedded
+            selectedMode={selectedMode}
+            isGuest={!isSignedIn}
+            currentUser={user}
+            stats={stats}
+            onSelectAndLaunch={onSelectAndLaunch}
+            onBackHome={onBackHome}
+          />
+        </div>
       )}
 
       {activeTab === 'history' && (

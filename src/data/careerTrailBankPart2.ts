@@ -897,4 +897,18 @@ export const CAREER_TRAIL_ENTRIES_PART_2: CompactCareerTrailInput[] = [
     difficulty: 4,
     note: 'Henrik Larsson scored 242 goals for Celtic and provided two assists off the bench in Barcelona’s 2006 UCL final win.',
   },
+  {
+    id: 'cur-career-117',
+    topic: 'Dublin Hat-Trick to Madrid',
+    answer: 'Ademola Lookman',
+    aliases: ['ademola lookman', 'lookman'],
+    clues: [
+      'London-born winger and second striker who began at Charlton Athletic before spells with Everton, RB Leipzig, Fulham, and Leicester City.',
+      'Represented Nigeria at the Africa Cup of Nations and earned the 2024 CAF African Footballer of the Year award.',
+      'Scored a historic hat-trick in Dublin for former club Atalanta (2022–2026) to defeat Bayer Leverkusen 3–0 in the 2024 Europa League final.',
+      'Joined Atlético Madrid in February 2026 wearing the number 11 shirt.',
+    ],
+    difficulty: 2,
+    note: 'Ademola Lookman starred for Nigeria and Atalanta (2022–2026) before transferring to Atlético Madrid in February 2026.',
+  },
 ];

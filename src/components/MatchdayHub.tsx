@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -7,22 +7,32 @@ import {
   History,
   Lock,
   Shield,
+  Sparkles,
   Swords,
   Timer,
   Trophy,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import duelTeaserImg from '../assets/images/duel_1v1_stadium_teaser_1797535541352.jpg';
-import { FEATURED_MODES, MODES_CATALOG, RANK_LADDER } from '../data/modesCatalog';
+import {
+  FEATURED_MODES,
+  MODES_CATALOG,
+  PLAYABLE_MODE_META,
+  RANK_LADDER,
+  RECOMMENDED_STARTER_MODE_IDS,
+  formatPlayedTimeAgo,
+} from '../data/modesCatalog';
 import type {
   DailyModeId,
   GameMode,
   MatchHistoryEntry,
+  PlayableModeSlug,
   PlayerStats,
+  RecentPlayedMode,
 } from '../types/game';
 import { loadDailyArchiveEntry } from '../utils/dailyArchive';
 import type { DailyQuizResult } from '../utils/dailyQuiz';
-import { MODE_LABELS } from '../utils/storage';
+import { MODE_LABELS, computeRecentModesFromSources } from '../utils/storage';
 import { AdSlot } from './AdSlot';
 import { GoalLineBrand } from './GoalLineLogo';
 
@@ -33,6 +43,9 @@ interface MatchdayHubProps {
   onStartMatch: (mode?: GameMode) => void;
   onStartDailyQuiz: () => void;
   onViewDailyResult: () => void;
+  onLaunchMysteryPlayer: () => void;
+  onLaunchTransferChain: () => void;
+  onLaunchHigherLower: () => void;
   onOpenModesDirectory: () => void;
   onOpenCareer: () => void;
   onOpenHistory: () => void;
@@ -42,6 +55,7 @@ interface MatchdayHubProps {
   countdownStr: string;
   stats: PlayerStats;
   history: MatchHistoryEntry[];
+  recentModes: RecentPlayedMode[];
   isLoading: boolean;
   errorMessage: string | null;
 }
@@ -60,6 +74,9 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   onStartMatch,
   onStartDailyQuiz,
   onViewDailyResult,
+  onLaunchMysteryPlayer,
+  onLaunchTransferChain,
+  onLaunchHigherLower,
   onOpenModesDirectory,
   onOpenCareer,
   onOpenHistory,
@@ -69,6 +86,7 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   countdownStr,
   stats,
   history,
+  recentModes,
   isLoading,
   errorMessage,
 }) => {
@@ -138,6 +156,51 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
 
   const latestMatch = history[0] ?? null;
   const recentFive = history.slice(0, 5);
+  const shelfState = useMemo(
+    () => computeRecentModesFromSources({ recentModes, history, maxItems: 5 }),
+    [recentModes, history],
+  );
+  const recentModesToShow = shelfState.modes;
+  const showModesDebug = import.meta.env.VITE_DEBUG_MODES === 'true';
+
+  useEffect(() => {
+    console.debug('[GoalLine:ModesShelf]', {
+      rawCount: shelfState.rawCount,
+      normalizedCount: shelfState.normalizedCount,
+      branch: shelfState.branch,
+      isGuest,
+      modes: shelfState.modes.map((m) => m.modeId),
+      ...(shelfState.error ? { error: shelfState.error } : {}),
+    });
+  }, [shelfState, isGuest]);
+
+  const launchPlayableMode = (modeId: PlayableModeSlug) => {
+    const meta = PLAYABLE_MODE_META[modeId];
+    if (isGuest && meta.requiresAccount) {
+      onRequireAuth(`Sign up or log in to unlock ${meta.title} and all daily challenges.`);
+      return;
+    }
+    switch (modeId) {
+      case 'daily_quiz':
+        if (dailyResult) {
+          onViewDailyResult();
+        } else {
+          onStartDailyQuiz();
+        }
+        return;
+      case 'mystery_player':
+        onLaunchMysteryPlayer();
+        return;
+      case 'transfer_chain':
+        onLaunchTransferChain();
+        return;
+      case 'higher_lower':
+        onLaunchHigherLower();
+        return;
+      default:
+        onStartMatch(modeId);
+    }
+  };
 
   const tickerItems = [
     `DAILY QUIZ (${cetDateKey} CET): ${
@@ -564,23 +627,33 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
               !isGuest && isDaily && (mode.id === 'club_trail' || mode.id === 'career_trail')
                 ? loadDailyArchiveEntry(mode.id as DailyModeId, cetDateKey)
                 : null;
+            const handleSelectCard = () => {
+              if (isLockedForGuest) {
+                onRequireAuth(
+                  `Sign up or log in to unlock ${mode.title} and all daily challenges.`,
+                );
+                return;
+              }
+              onSelectMode(mode.id);
+            };
             return (
-              <motion.button
+              <motion.div
                 key={mode.id}
-                type="button"
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected && !isLockedForGuest}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: idx * 0.04 }}
-                onClick={() => {
-                  if (isLockedForGuest) {
-                    onRequireAuth(
-                      `Sign up or log in to unlock ${mode.title} and all daily challenges.`,
-                    );
-                    return;
+                onClick={handleSelectCard}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleSelectCard();
                   }
-                  onSelectMode(mode.id);
                 }}
-                className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[152px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
+                className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[168px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
                   isLockedForGuest
                     ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
                     : isSelected
@@ -629,19 +702,209 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] text-[11px] font-mono text-[#94A3B8] tabular-nums">
-                  {isLockedForGuest
-                    ? 'Locked for guests · Free account unlocks'
-                    : dailyEntry
-                      ? `Done today · ${dailyEntry.compactSummary}`
-                      : isDaily
-                        ? `Daily · Next in ${countdownStr} CET`
-                        : `Unlimited · ${mode.mechanicTag}`}
+                <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] space-y-2.5">
+                  <div className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+                    {isLockedForGuest
+                      ? 'Locked for guests · Free account unlocks'
+                      : dailyEntry
+                        ? `Done today · ${dailyEntry.compactSummary}`
+                        : isDaily
+                          ? `Daily · Next in ${countdownStr} CET`
+                          : `Unlimited · ${mode.mechanicTag}`}
+                  </div>
+
+                  {isSelected && !isLockedForGuest && (
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStartMatch(mode.id);
+                      }}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[38px] disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <span>{dailyEntry ? 'View Result' : 'Kick Off'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-              </motion.button>
+              </motion.div>
             );
           })}
         </div>
+      </section>
+
+      {/* Smart Modes Shelf: Recommended Modes (0 played) OR Recent Modes (1–5 unique played) */}
+      <section aria-labelledby="smart-modes-shelf-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              {recentModesToShow.length === 0 ? (
+                <Sparkles className="h-4 w-4 text-[#A3E635]" />
+              ) : (
+                <History className="h-4 w-4 text-[#A3E635]" />
+              )}
+              <h2
+                id="smart-modes-shelf-heading"
+                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]"
+              >
+                {recentModesToShow.length === 0 ? 'Recommended Modes' : 'Recent Modes'}
+              </h2>
+            </div>
+            <p className="mt-0.5 text-sm text-[#94A3B8]">
+              {recentModesToShow.length === 0
+                ? 'Curated starter challenges to kick off your GoalLine matchday.'
+                : 'Your most recently played modes, ready for another kick off.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {showModesDebug && (
+              <span className="rounded border border-[rgba(148,163,184,0.2)] bg-[#0B0F17]/80 px-2 py-0.5 font-mono text-[10px] text-[#94A3B8] tabular-nums">
+                raw:{shelfState.rawCount} · unique:{shelfState.normalizedCount} · branch:
+                {shelfState.branch}
+              </span>
+            )}
+            {recentModesToShow.length > 0 && (
+              <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
+                {recentModesToShow.length}{' '}
+                {recentModesToShow.length === 1 ? 'mode played' : 'modes played'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {recentModesToShow.length === 0 ? (
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {RECOMMENDED_STARTER_MODE_IDS.map((modeId) => {
+              const meta = PLAYABLE_MODE_META[modeId];
+              const Icon = meta.icon;
+              const isLockedForGuest = isGuest && meta.requiresAccount;
+
+              return (
+                <button
+                  key={modeId}
+                  type="button"
+                  onClick={() => launchPlayableMode(modeId)}
+                  className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[144px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
+                    isLockedForGuest
+                      ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
+                      : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/55 hover:bg-[#192232]/85'
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#A3E635]">
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+                          {meta.badge}
+                        </span>
+                      </div>
+                      {isLockedForGuest ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                          <Lock className="h-3 w-3" />
+                          <span>Account</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-[#A3E635]">Starter</span>
+                      )}
+                    </div>
+
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-[#F8FAFC]">
+                        {meta.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
+                        {meta.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] flex items-center justify-between gap-2 text-xs font-semibold">
+                    <span className={isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'}>
+                      {isLockedForGuest ? 'Unlock Mode' : 'Kick Off'}
+                    </span>
+                    <ArrowRight
+                      className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${
+                        isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'
+                      }`}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className={`grid gap-3.5 ${
+              recentModesToShow.length === 1
+                ? 'grid-cols-1 max-w-md'
+                : recentModesToShow.length === 2
+                  ? 'sm:grid-cols-2'
+                  : recentModesToShow.length === 3
+                    ? 'sm:grid-cols-3'
+                    : recentModesToShow.length === 4
+                      ? 'sm:grid-cols-2 lg:grid-cols-4'
+                      : 'sm:grid-cols-2 lg:grid-cols-5'
+            }`}
+          >
+            {recentModesToShow.map((recent) => {
+              const meta = PLAYABLE_MODE_META[recent.modeId];
+              const Icon = meta.icon;
+              const isLockedForGuest = isGuest && meta.requiresAccount;
+
+              return (
+                <button
+                  key={recent.modeId}
+                  type="button"
+                  onClick={() => launchPlayableMode(recent.modeId)}
+                  className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[138px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
+                    isLockedForGuest
+                      ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
+                      : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] hover:border-[#A3E635]/60 hover:bg-[#192232]/85'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#A3E635]/30 bg-[#0B0F17] text-[#A3E635]">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span className="font-mono text-[10px] text-[#94A3B8] tabular-nums">
+                        {formatPlayedTimeAgo(recent.lastPlayedAt)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-[#F8FAFC] truncate">
+                        {meta.title}
+                      </h3>
+                      <div className="mt-1 font-mono text-[11px] text-[#94A3B8] tabular-nums">
+                        {typeof recent.lastScore === 'number' &&
+                        typeof recent.maxScore === 'number' &&
+                        recent.maxScore > 0
+                          ? `Last: ${recent.lastScore.toLocaleString('en-US')}/${recent.maxScore.toLocaleString('en-US')} pts`
+                          : meta.badge}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] flex items-center justify-between gap-2 text-xs font-semibold">
+                    <span className={isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'}>
+                      {isLockedForGuest ? 'Unlock Mode' : 'Kick Off'}
+                    </span>
+                    <ArrowRight
+                      className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${
+                        isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'
+                      }`}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Recent Form / Last Result + Scoring & Ranks Quick Reference */}

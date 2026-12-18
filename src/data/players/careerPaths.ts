@@ -346,7 +346,8 @@ export const PLAYER_CAREER_PATHS: Record<string, CareerPathStep[]> = {
   tonali: [
     { club: 'Brescia', logoKey: 'brescia', years: '2017–2020', fee: 'Academy' },
     { club: 'AC Milan', logoKey: 'ac-milan', years: '2020–2023', fee: '€14.5M' },
-    { club: 'Newcastle United', logoKey: 'newcastle', years: '2023–', fee: '€64M' },
+    { club: 'Newcastle United', logoKey: 'newcastle', years: '2023–2026', fee: '€64M' },
+    { club: 'Tottenham Hotspur', logoKey: 'tottenham', years: '2026–', fee: '€115M' },
   ],
   romero: [
     { club: 'Belgrano', logoKey: 'belgrano', years: '2016–2018', fee: 'Academy' },
@@ -667,7 +668,8 @@ export const PLAYER_CAREER_PATHS: Record<string, CareerPathStep[]> = {
     { club: 'RB Leipzig', logoKey: 'rb-leipzig', years: '2018–2022', fee: '€18M' },
     { club: 'Fulham', logoKey: 'fulham', years: '2020–2021', fee: 'Loan', isLoan: true },
     { club: 'Leicester City', logoKey: 'leicester-city', years: '2021–2022', fee: 'Loan', isLoan: true },
-    { club: 'Atalanta', logoKey: 'atalanta', years: '2022–', fee: '€10.9M' },
+    { club: 'Atalanta', logoKey: 'atalanta', years: '2022–2026', fee: '€10.9M' },
+    { club: 'Atletico Madrid', logoKey: 'atletico-madrid', years: '2026–', fee: '€35M' },
   ],
 
   // === LIGUE 1 ===

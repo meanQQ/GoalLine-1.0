@@ -624,27 +624,6 @@ export const FRANCE_AND_WORLD_PLAYERS: SharedPlayerRaw[] = [
     "ballonDorTop30": 2
   },
   {
-    "id": "lookman",
-    "name": "Ademola Lookman",
-    "aliases": [
-      "Lookman"
-    ],
-    "birthDate": "1997-10-20",
-    "team": "Atalanta",
-    "teamCountry": "Italy",
-    "teamContinent": "Europe",
-    "country": "Nigeria",
-    "countryContinent": "Africa",
-    "shirtNumber": 11,
-    "marketValueMillions": 55,
-    "careerGoals": 112,
-    "careerAssists": 54,
-    "position": "LW",
-    "positionGroup": "FWD",
-    "trophies": 1,
-    "ballonDorTop30": 1
-  },
-  {
     "id": "calhanoglu",
     "name": "Hakan Calhanoglu",
     "aliases": [

@@ -2,8 +2,10 @@ import type {
   GameMode,
   MatchHistoryEntry,
   ModeBestRecord,
+  PlayableModeSlug,
   PlayerStats,
   RankTitle,
+  RecentPlayedMode,
   RoundRecord,
 } from '../types/game';
 import {
@@ -12,15 +14,19 @@ import {
   isGuestOrUnauthenticated,
   setGuestMemoryValue,
 } from './auth';
+import { sanitizeCanonicalShareUrl } from './share';
 
 const STATS_SUFFIX = 'player_stats_v1';
 const RECENT_PROMPTS_SUFFIX = 'recent_prompts_v1';
 const SOUND_KEY = 'goalline_sound_enabled_v1';
 const HISTORY_SUFFIX = 'match_history_v1';
+const RECENT_MODES_SUFFIX = 'recent_modes_v1';
 const GUEST_STATS_MEM_KEY = 'guest_stats';
 const GUEST_PROMPTS_MEM_KEY = 'guest_prompts';
 const GUEST_HISTORY_MEM_KEY = 'guest_history';
+const GUEST_RECENT_MODES_MEM_KEY = 'guest_recent_modes';
 const MAX_HISTORY_ENTRIES = 10;
+const MAX_STORED_RECENT_MODES = 9;
 
 const EMPTY_MODE_BEST: ModeBestRecord = {
   bestScore: 0,
@@ -346,11 +352,10 @@ export function formatShareableResult(
       ? `I scored ${formattedScore}/${formattedMax} pts (Ahead of ${options.percentile}% of players!)`
       : `I scored ${formattedScore}/${formattedMax} pts (${correctCount}/${records.length})`;
 
-  const resolvedUrl =
-    options?.shareUrl ?? (typeof window !== 'undefined' ? window.location.origin : '');
-  const ctaLine = resolvedUrl
-    ? `Can you beat my score? Play now: ${resolvedUrl}`
-    : 'Can you beat my score on GoalLine?';
+  const resolvedUrl = sanitizeCanonicalShareUrl(options?.shareUrl, mode, {
+    isDailyMatch: isDaily,
+  });
+  const ctaLine = `Can you beat my score? Play now: ${resolvedUrl}`;
 
   return [
     `GoalLine — ${modeTitle}`,
@@ -448,6 +453,204 @@ export function saveMatchRating(rating: number, mode: GameMode, dateKey: string)
   }
 }
 
+const MODE_SLUG_ALIASES: Record<string, PlayableModeSlug> = {
+  chronology: 'chronology',
+  rare_call: 'rare_call',
+  true_false: 'true_false',
+  club_trail: 'club_trail',
+  career_trail: 'career_trail',
+  daily_quiz: 'daily_quiz',
+  daily: 'daily_quiz',
+  mystery_player: 'mystery_player',
+  transfer_chain: 'transfer_chain',
+  higher_lower: 'higher_lower',
+};
+
+export function normalizePlayableModeSlug(rawSlug: unknown): PlayableModeSlug | null {
+  if (typeof rawSlug !== 'string') return null;
+  const normalized = rawSlug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return MODE_SLUG_ALIASES[normalized] ?? null;
+}
+
+export function sanitizeRecentPlayedModes(input: unknown): RecentPlayedMode[] {
+  if (!Array.isArray(input)) return [];
+  const byMode = new Map<PlayableModeSlug, RecentPlayedMode>();
+
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Partial<RecentPlayedMode>;
+    const modeId = normalizePlayableModeSlug(raw.modeId);
+    if (!modeId) continue;
+
+    const parsedTs =
+      typeof raw.lastPlayedAt === 'string' && Number.isFinite(Date.parse(raw.lastPlayedAt))
+        ? raw.lastPlayedAt
+        : null;
+    if (!parsedTs) continue;
+
+    const existing = byMode.get(modeId);
+    if (!existing || Date.parse(parsedTs) > Date.parse(existing.lastPlayedAt)) {
+      byMode.set(modeId, {
+        modeId,
+        lastPlayedAt: parsedTs,
+        ...(typeof raw.lastScore === 'number' && Number.isFinite(raw.lastScore)
+          ? { lastScore: raw.lastScore }
+          : {}),
+        ...(typeof raw.maxScore === 'number' && Number.isFinite(raw.maxScore)
+          ? { maxScore: raw.maxScore }
+          : {}),
+      });
+    }
+  }
+
+  return Array.from(byMode.values())
+    .sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt))
+    .slice(0, MAX_STORED_RECENT_MODES);
+}
+
+export function saveRecentPlayedModes(modes: readonly RecentPlayedMode[]): RecentPlayedMode[] {
+  const clean = sanitizeRecentPlayedModes(modes);
+  if (isGuestOrUnauthenticated()) {
+    setGuestMemoryValue(GUEST_RECENT_MODES_MEM_KEY, clean);
+    return clean;
+  }
+  try {
+    localStorage.setItem(`${getUserStoragePrefix()}${RECENT_MODES_SUFFIX}`, JSON.stringify(clean));
+  } catch {
+    // ignore storage quota failures
+  }
+  return clean;
+}
+
+function mapHistoryToRecentModes(history: readonly MatchHistoryEntry[]): RecentPlayedMode[] {
+  const mapped: RecentPlayedMode[] = [];
+  for (const entry of history) {
+    if (!entry || typeof entry !== 'object') continue;
+    const slug = normalizePlayableModeSlug(entry.isDailyMatch ? 'daily_quiz' : entry.mode);
+    if (!slug) continue;
+    const ts =
+      typeof entry.completedAt === 'string' && Number.isFinite(Date.parse(entry.completedAt))
+        ? entry.completedAt
+        : new Date().toISOString();
+    mapped.push({
+      modeId: slug,
+      lastPlayedAt: ts,
+      ...(typeof entry.totalScore === 'number' && Number.isFinite(entry.totalScore)
+        ? { lastScore: entry.totalScore }
+        : {}),
+      ...(typeof entry.maxPossibleScore === 'number' && Number.isFinite(entry.maxPossibleScore)
+        ? { maxScore: entry.maxPossibleScore }
+        : {}),
+    });
+  }
+  return sanitizeRecentPlayedModes(mapped);
+}
+
+export function loadRecentPlayedModes(): RecentPlayedMode[] {
+  try {
+    const history = loadMatchHistory();
+    const historyDerived = mapHistoryToRecentModes(history);
+
+    if (isGuestOrUnauthenticated()) {
+      const mem = getGuestMemoryValue<RecentPlayedMode[]>(GUEST_RECENT_MODES_MEM_KEY);
+      const merged = sanitizeRecentPlayedModes([...(Array.isArray(mem) ? mem : []), ...historyDerived]);
+      if (merged.length > 0 && (!Array.isArray(mem) || merged.length !== mem.length)) {
+        setGuestMemoryValue(GUEST_RECENT_MODES_MEM_KEY, merged);
+      }
+      return merged;
+    }
+
+    const raw = localStorage.getItem(`${getUserStoragePrefix()}${RECENT_MODES_SUFFIX}`);
+    const parsedStored = raw !== null ? sanitizeRecentPlayedModes(JSON.parse(raw)) : [];
+    const merged = sanitizeRecentPlayedModes([...parsedStored, ...historyDerived]);
+    if (merged.length > 0 && (raw === null || merged.length !== parsedStored.length)) {
+      localStorage.setItem(`${getUserStoragePrefix()}${RECENT_MODES_SUFFIX}`, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return [];
+  }
+}
+
+export interface RecentModesShelfResolution {
+  modes: RecentPlayedMode[];
+  rawCount: number;
+  normalizedCount: number;
+  branch: 'recommended' | 'recent';
+  error?: string;
+}
+
+export function computeRecentModesFromSources(params: {
+  recentModes?: readonly RecentPlayedMode[] | null;
+  history?: readonly MatchHistoryEntry[] | null;
+  maxItems?: number;
+}): RecentModesShelfResolution {
+  const maxItems = Math.max(1, Math.min(9, params.maxItems ?? 5));
+  try {
+    const safeRecent = Array.isArray(params.recentModes) ? params.recentModes : [];
+    const safeHistory = Array.isArray(params.history) ? params.history : [];
+    const rawCount = safeRecent.length + safeHistory.length;
+    const fromHistory = mapHistoryToRecentModes(safeHistory);
+    const merged = sanitizeRecentPlayedModes([...safeRecent, ...fromHistory]);
+    const capped = merged.slice(0, maxItems);
+    return {
+      modes: capped,
+      rawCount,
+      normalizedCount: capped.length,
+      branch: capped.length > 0 ? 'recent' : 'recommended',
+    };
+  } catch (err) {
+    return {
+      modes: [],
+      rawCount: 0,
+      normalizedCount: 0,
+      branch: 'recommended',
+      error: err instanceof Error ? err.message : 'Unable to compute recent modes',
+    };
+  }
+}
+
+export function recordPlayedMode(input: {
+  modeId: PlayableModeSlug;
+  playedAt?: string;
+  score?: number;
+  maxScore?: number;
+}): RecentPlayedMode[] {
+  const normalizedId = normalizePlayableModeSlug(input.modeId);
+  if (!normalizedId) {
+    return loadRecentPlayedModes();
+  }
+  const timestamp =
+    input.playedAt && Number.isFinite(Date.parse(input.playedAt))
+      ? input.playedAt
+      : new Date().toISOString();
+
+  const current = loadRecentPlayedModes().filter((item) => item.modeId !== normalizedId);
+  const nextEntry: RecentPlayedMode = {
+    modeId: normalizedId,
+    lastPlayedAt: timestamp,
+    ...(typeof input.score === 'number' && Number.isFinite(input.score)
+      ? { lastScore: input.score }
+      : {}),
+    ...(typeof input.maxScore === 'number' && Number.isFinite(input.maxScore)
+      ? { maxScore: input.maxScore }
+      : {}),
+  };
+
+  return saveRecentPlayedModes([nextEntry, ...current]);
+}
+
+export function mergeRecentPlayedModes(
+  primary: readonly RecentPlayedMode[],
+  secondary: readonly RecentPlayedMode[],
+): RecentPlayedMode[] {
+  return sanitizeRecentPlayedModes([...primary, ...secondary]);
+}
+
 export function loadMatchHistory(): MatchHistoryEntry[] {
   if (isGuestOrUnauthenticated()) {
     return (getGuestMemoryValue<MatchHistoryEntry[]>(GUEST_HISTORY_MEM_KEY) ?? []).slice(
@@ -470,6 +673,15 @@ export function saveMatchToHistory(entry: MatchHistoryEntry): MatchHistoryEntry[
   const current = loadMatchHistory();
   const filtered = current.filter((item) => item.id !== entry.id);
   const next = [entry, ...filtered].slice(0, MAX_HISTORY_ENTRIES);
+
+  const playableSlug: PlayableModeSlug = entry.isDailyMatch ? 'daily_quiz' : entry.mode;
+  recordPlayedMode({
+    modeId: playableSlug,
+    playedAt: entry.completedAt,
+    score: entry.totalScore,
+    maxScore: entry.maxPossibleScore,
+  });
+
   if (isGuestOrUnauthenticated()) {
     setGuestMemoryValue(GUEST_HISTORY_MEM_KEY, next);
     return next;

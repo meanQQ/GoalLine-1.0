@@ -46,7 +46,7 @@ const BASE_PLAYER_NAMES = [
   'Dani Alves', 'Petr Cech', 'Edwin van der Sar', 'Karim Benzema', 'Raul Gonzalez',
   'David Villa', 'Fernando Torres', 'Pavel Nedved', 'Hristo Stoichkov', 'George Weah',
   'Marco van Basten', 'Roberto Baggio', 'Jay-Jay Okocha', 'Gheorghe Hagi', 'Davor Suker',
-  'Gaizka Mendieta', 'Claude Makelele', 'Lilian Thuram', 'Henrik Larsson',
+  'Gaizka Mendieta', 'Claude Makelele', 'Lilian Thuram', 'Henrik Larsson', 'Ademola Lookman',
 ];
 
 const BASE_CLUB_ENTRIES: AnswerCandidateEntity[] = [

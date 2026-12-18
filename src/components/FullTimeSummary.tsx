@@ -52,6 +52,14 @@ import {
   ReportIssueTriggerButton,
   type ReportableModeName,
 } from './ReportIssueModal';
+import { CopyFallbackModal } from './CopyFallbackModal';
+import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
+import {
+  type ShareCopyDebugMeta,
+  buildCanonicalModeUrl,
+  copyShareTextWithDiagnostics,
+  normalizeShareModeSlug,
+} from '../utils/share';
 
 interface FullTimeSummaryProps {
   mode: GameMode;
@@ -656,6 +664,13 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
   onBackToHistory,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copyErrorBanner, setCopyErrorBanner] = useState<string | null>(null);
+  const [copyFallbackPayload, setCopyFallbackPayload] = useState<{
+    open: boolean;
+    text: string;
+    errorReason: string | null;
+    debugMeta?: ShareCopyDebugMeta;
+  }>({ open: false, text: '', errorReason: null });
   const [expandedRoundId, setExpandedRoundId] = useState<string | null>(() => {
     const firstRare = records.find((r) => r.question.type === 'rare_call');
     return firstRare ? firstRare.question.id : null;
@@ -742,23 +757,50 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
   }, [onPlayAgain, onOpenArchive, onBackToHub, onBackToHistory, isDailyMatch, isDailySoloMode, reportOpen]);
 
   const handleCopy = async () => {
+    const modeSlug = normalizeShareModeSlug(mode, isDailyMatch);
+    const shareUrl = buildCanonicalModeUrl(mode, { isDailyMatch });
+    const authState = getActiveUserId()
+      ? 'user'
+      : isGuestOrUnauthenticated()
+        ? 'guest'
+        : 'none';
+    const historySource = onBackToHistory
+      ? authState === 'user'
+        ? 'local_storage'
+        : 'guest_memory'
+      : 'live_match';
+
+    const debugMeta: ShareCopyDebugMeta = {
+      modeSlug,
+      score: totalScore,
+      maxScore: maxPossibleScore,
+      result: `${rank} (${records.filter((r) => r.grade.isCorrect).length}/${records.length})`,
+      timestamp: new Date().toISOString(),
+      authState,
+      historySource,
+      shareUrl,
+    };
+
     const text = formatShareableResult(mode, records, totalScore, maxPossibleScore, rank, {
       isDailyMatch,
       percentile: matchPercentile,
+      shareUrl,
     });
-    try {
-      await navigator.clipboard.writeText(text);
+
+    const res = await copyShareTextWithDiagnostics(text, debugMeta);
+    if (res.ok) {
+      setCopyErrorBanner(null);
       setCopied(true);
       setTimeout(() => setCopied(false), 2400);
-    } catch {
-      const el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2400);
+    } else {
+      setCopied(false);
+      setCopyErrorBanner(res.errorReason ?? 'Copy failed.');
+      setCopyFallbackPayload({
+        open: true,
+        text: res.payload || text,
+        errorReason: res.errorReason ?? 'Unable to write to clipboard automatically.',
+        debugMeta,
+      });
     }
   };
 
@@ -828,7 +870,25 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       <Check className="h-4 w-4 text-[#A3E635]" />
       <span>Copied! Ready to share with friends.</span>
     </div>
+  ) : copyErrorBanner ? (
+    <div
+      role="alert"
+      className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-5 sm:right-5 z-40 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-[#0B0F17]/95 px-4 py-2.5 text-xs text-amber-200 shadow-lg backdrop-blur-md"
+    >
+      <AlertCircle className="h-4 w-4 text-amber-300 shrink-0" />
+      <span>{copyErrorBanner}</span>
+    </div>
   ) : null;
+
+  const copyFallbackModal = (
+    <CopyFallbackModal
+      isOpen={copyFallbackPayload.open}
+      text={copyFallbackPayload.text}
+      errorReason={copyFallbackPayload.errorReason}
+      debugMeta={copyFallbackPayload.debugMeta}
+      onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
+    />
+  );
 
   const bottomRecapAndFeedback = (
     <section
@@ -1228,6 +1288,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         {isDailyMatch && bottomRecapAndFeedback}
         <DataDisclaimerNote className="text-center" />
         {copiedToast}
+        {copyFallbackModal}
         <ReportIssueModal
           isOpen={reportOpen}
           defaultType="bug"
@@ -1449,6 +1510,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       <DataDisclaimerNote className="text-center" />
       <AdSlot placement="post_match" format="banner" />
       {copiedToast}
+      {copyFallbackModal}
       <ReportIssueModal
         isOpen={reportOpen}
         defaultType="bug"

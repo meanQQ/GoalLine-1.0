@@ -16,6 +16,7 @@ import {
 import { getUserStoragePrefix, isGuestOrUnauthenticated } from './auth';
 import { getCurrentCetDateKey } from './dailyQuiz';
 import { damerauLevenshtein, normalizeName } from './instantGrader';
+import { buildCanonicalModeUrl } from './share';
 
 export const MAX_MYSTERY_PLAYER_ATTEMPTS = 8;
 
@@ -371,5 +372,6 @@ export function buildMysteryPlayerShareText(
     ].join(''),
   );
 
-  return [header, ...rows].join('\n');
+  const playUrl = buildCanonicalModeUrl('mystery_player');
+  return [header, ...rows, `Play Mystery Player: ${playUrl}`].join('\n');
 }

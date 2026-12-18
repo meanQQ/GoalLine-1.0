@@ -11,6 +11,20 @@ export type DailyModeId =
   | 'club_trail'
   | 'career_trail';
 
+export type PlayableModeSlug =
+  | GameMode
+  | 'daily_quiz'
+  | 'mystery_player'
+  | 'transfer_chain'
+  | 'higher_lower';
+
+export interface RecentPlayedMode {
+  modeId: PlayableModeSlug;
+  lastPlayedAt: string;
+  lastScore?: number;
+  maxScore?: number;
+}
+
 export type RoundType =
   | 'chronology'
   | 'rare_call'
