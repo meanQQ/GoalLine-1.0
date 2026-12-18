@@ -17088,11 +17088,1242 @@ var EXTRA_TRUE_FALSE_BANK = [
   }
 ];
 
+// src/data/clubLogos.ts
+var espnPng = (id) => `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+var RAW_CLUB_LOGOS = {
+  // England
+  arsenal: {
+    displayName: "Arsenal",
+    logoUrl: espnPng(359),
+    shortCode: "ARS",
+    primaryColor: "#EF0107",
+    accentColor: "#FFFFFF"
+  },
+  "aston-villa": {
+    displayName: "Aston Villa",
+    logoUrl: espnPng(362),
+    shortCode: "AVL",
+    primaryColor: "#670E36",
+    accentColor: "#95BFE5"
+  },
+  "birmingham-city": {
+    displayName: "Birmingham City",
+    logoUrl: espnPng(392),
+    shortCode: "BIR",
+    primaryColor: "#0000FF",
+    accentColor: "#FFFFFF"
+  },
+  "blackburn-rovers": {
+    displayName: "Blackburn Rovers",
+    logoUrl: espnPng(365),
+    shortCode: "BLB",
+    primaryColor: "#009EE0",
+    accentColor: "#FFFFFF"
+  },
+  bournemouth: {
+    displayName: "Bournemouth",
+    logoUrl: espnPng(349),
+    shortCode: "BOU",
+    primaryColor: "#DA291C",
+    accentColor: "#111827"
+  },
+  brentford: {
+    displayName: "Brentford",
+    logoUrl: espnPng(337),
+    shortCode: "BRE",
+    primaryColor: "#E30613",
+    accentColor: "#FFFFFF"
+  },
+  brighton: {
+    displayName: "Brighton & Hove Albion",
+    logoUrl: espnPng(331),
+    shortCode: "BHA",
+    primaryColor: "#0057B8",
+    accentColor: "#FFFFFF"
+  },
+  "charlton-athletic": {
+    displayName: "Charlton Athletic",
+    logoUrl: espnPng(372),
+    shortCode: "CHA",
+    primaryColor: "#D4021D",
+    accentColor: "#FFFFFF"
+  },
+  chelsea: {
+    displayName: "Chelsea",
+    logoUrl: espnPng(363),
+    shortCode: "CHE",
+    primaryColor: "#034694",
+    accentColor: "#DBA111"
+  },
+  "coventry-city": {
+    displayName: "Coventry City",
+    logoUrl: espnPng(388),
+    shortCode: "COV",
+    primaryColor: "#68B0E2",
+    accentColor: "#FFFFFF"
+  },
+  "crystal-palace": {
+    displayName: "Crystal Palace",
+    logoUrl: espnPng(384),
+    shortCode: "CRY",
+    primaryColor: "#1B458F",
+    accentColor: "#C4122E"
+  },
+  "derby-county": {
+    displayName: "Derby County",
+    logoUrl: espnPng(374),
+    shortCode: "DER",
+    primaryColor: "#1E293B",
+    accentColor: "#FFFFFF"
+  },
+  everton: {
+    displayName: "Everton",
+    logoUrl: espnPng(368),
+    shortCode: "EVE",
+    primaryColor: "#003399",
+    accentColor: "#FFFFFF"
+  },
+  fulham: {
+    displayName: "Fulham",
+    logoUrl: espnPng(370),
+    shortCode: "FUL",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  "hull-city": {
+    displayName: "Hull City",
+    logoUrl: espnPng(306),
+    shortCode: "HUL",
+    primaryColor: "#F5971D",
+    accentColor: "#111827"
+  },
+  "leeds-united": {
+    displayName: "Leeds United",
+    logoUrl: espnPng(357),
+    shortCode: "LEE",
+    primaryColor: "#FFCD00",
+    accentColor: "#1D428A"
+  },
+  "leicester-city": {
+    displayName: "Leicester City",
+    logoUrl: espnPng(375),
+    shortCode: "LEI",
+    primaryColor: "#003090",
+    accentColor: "#FDBE11"
+  },
+  liverpool: {
+    displayName: "Liverpool",
+    logoUrl: espnPng(364),
+    shortCode: "LIV",
+    primaryColor: "#C8102E",
+    accentColor: "#00B2A9"
+  },
+  "manchester-city": {
+    displayName: "Manchester City",
+    logoUrl: espnPng(382),
+    shortCode: "MCI",
+    primaryColor: "#6CABDD",
+    accentColor: "#1C2C5B"
+  },
+  "manchester-united": {
+    displayName: "Manchester United",
+    logoUrl: espnPng(360),
+    shortCode: "MUN",
+    primaryColor: "#DA291C",
+    accentColor: "#FBE122"
+  },
+  newcastle: {
+    displayName: "Newcastle United",
+    logoUrl: espnPng(361),
+    shortCode: "NEW",
+    primaryColor: "#241F20",
+    accentColor: "#FFFFFF"
+  },
+  "nottingham-forest": {
+    displayName: "Nottingham Forest",
+    logoUrl: espnPng(393),
+    shortCode: "NFO",
+    primaryColor: "#DD0000",
+    accentColor: "#FFFFFF"
+  },
+  qpr: {
+    displayName: "Queens Park Rangers",
+    logoUrl: espnPng(334),
+    shortCode: "QPR",
+    primaryColor: "#1D5BA4",
+    accentColor: "#FFFFFF"
+  },
+  reading: {
+    displayName: "Reading",
+    logoUrl: espnPng(338),
+    shortCode: "REA",
+    primaryColor: "#004494",
+    accentColor: "#FFFFFF"
+  },
+  "sheffield-united": {
+    displayName: "Sheffield United",
+    logoUrl: espnPng(398),
+    shortCode: "SHU",
+    primaryColor: "#EE2737",
+    accentColor: "#FFFFFF"
+  },
+  southampton: {
+    displayName: "Southampton",
+    logoUrl: espnPng(376),
+    shortCode: "SOU",
+    primaryColor: "#D71920",
+    accentColor: "#FFC20E"
+  },
+  sunderland: {
+    displayName: "Sunderland",
+    logoUrl: espnPng(366),
+    shortCode: "SUN",
+    primaryColor: "#EB172B",
+    accentColor: "#FFFFFF"
+  },
+  "swansea-city": {
+    displayName: "Swansea City",
+    logoUrl: espnPng(318),
+    shortCode: "SWA",
+    primaryColor: "#121212",
+    accentColor: "#FFFFFF"
+  },
+  tottenham: {
+    displayName: "Tottenham Hotspur",
+    logoUrl: espnPng(367),
+    shortCode: "TOT",
+    primaryColor: "#132257",
+    accentColor: "#FFFFFF"
+  },
+  watford: {
+    displayName: "Watford",
+    logoUrl: espnPng(395),
+    shortCode: "WAT",
+    primaryColor: "#FBEE23",
+    accentColor: "#ED2127"
+  },
+  "west-ham": {
+    displayName: "West Ham United",
+    logoUrl: espnPng(371),
+    shortCode: "WHU",
+    primaryColor: "#7A263A",
+    accentColor: "#1BB1E7"
+  },
+  wolves: {
+    displayName: "Wolverhampton Wanderers",
+    logoUrl: espnPng(380),
+    shortCode: "WOL",
+    primaryColor: "#FDB913",
+    accentColor: "#231F20"
+  },
+  // Spain
+  "athletic-club": {
+    displayName: "Athletic Club",
+    logoUrl: espnPng(93),
+    shortCode: "ATH",
+    primaryColor: "#EE2523",
+    accentColor: "#FFFFFF"
+  },
+  "atletico-madrid": {
+    displayName: "Atletico Madrid",
+    logoUrl: espnPng(1068),
+    shortCode: "ATM",
+    primaryColor: "#CB3524",
+    accentColor: "#272E61"
+  },
+  barcelona: {
+    displayName: "Barcelona",
+    logoUrl: espnPng(83),
+    shortCode: "BAR",
+    primaryColor: "#A50044",
+    accentColor: "#004D98"
+  },
+  "real-betis": {
+    displayName: "Real Betis",
+    logoUrl: espnPng(244),
+    shortCode: "BET",
+    primaryColor: "#0BB363",
+    accentColor: "#FFFFFF"
+  },
+  eibar: {
+    displayName: "Eibar",
+    logoUrl: espnPng(3752),
+    shortCode: "EIB",
+    primaryColor: "#8C1D40",
+    accentColor: "#00519E"
+  },
+  getafe: {
+    displayName: "Getafe",
+    logoUrl: espnPng(2922),
+    shortCode: "GET",
+    primaryColor: "#005999",
+    accentColor: "#FFFFFF"
+  },
+  girona: {
+    displayName: "Girona",
+    logoUrl: espnPng(9812),
+    shortCode: "GIR",
+    primaryColor: "#CD122D",
+    accentColor: "#FFFFFF"
+  },
+  "las-palmas": {
+    displayName: "Las Palmas",
+    logoUrl: espnPng(98),
+    shortCode: "LPA",
+    primaryColor: "#FFE400",
+    accentColor: "#00529F"
+  },
+  leganes: {
+    displayName: "Leganes",
+    logoUrl: espnPng(17534),
+    shortCode: "LEG",
+    primaryColor: "#00529F",
+    accentColor: "#FFFFFF"
+  },
+  levante: {
+    displayName: "Levante",
+    logoUrl: espnPng(1538),
+    shortCode: "LEV",
+    primaryColor: "#004A99",
+    accentColor: "#A50044"
+  },
+  osasuna: {
+    displayName: "Osasuna",
+    logoUrl: espnPng(97),
+    shortCode: "OSA",
+    primaryColor: "#D91A21",
+    accentColor: "#0A346F"
+  },
+  "real-madrid": {
+    displayName: "Real Madrid",
+    logoUrl: espnPng(86),
+    shortCode: "RMA",
+    primaryColor: "#1E293B",
+    accentColor: "#FEBE10"
+  },
+  "real-sociedad": {
+    displayName: "Real Sociedad",
+    logoUrl: espnPng(89),
+    shortCode: "RSO",
+    primaryColor: "#0067B1",
+    accentColor: "#FFFFFF"
+  },
+  sevilla: {
+    displayName: "Sevilla",
+    logoUrl: espnPng(243),
+    shortCode: "SEV",
+    primaryColor: "#D4021D",
+    accentColor: "#FFFFFF"
+  },
+  valencia: {
+    displayName: "Valencia",
+    logoUrl: espnPng(94),
+    shortCode: "VAL",
+    primaryColor: "#EE3524",
+    accentColor: "#FBBF24"
+  },
+  villarreal: {
+    displayName: "Villarreal",
+    logoUrl: espnPng(102),
+    shortCode: "VIL",
+    primaryColor: "#F5E216",
+    accentColor: "#005187"
+  },
+  // Germany
+  "bayern-munich": {
+    displayName: "Bayern Munich",
+    logoUrl: espnPng(132),
+    shortCode: "BAY",
+    primaryColor: "#DC052D",
+    accentColor: "#0066B2"
+  },
+  "bayer-leverkusen": {
+    displayName: "Bayer Leverkusen",
+    logoUrl: espnPng(131),
+    shortCode: "B04",
+    primaryColor: "#E32221",
+    accentColor: "#111827"
+  },
+  "borussia-dortmund": {
+    displayName: "Borussia Dortmund",
+    logoUrl: espnPng(124),
+    shortCode: "BVB",
+    primaryColor: "#FDE100",
+    accentColor: "#111827"
+  },
+  "eintracht-frankfurt": {
+    displayName: "Eintracht Frankfurt",
+    logoUrl: espnPng(125),
+    shortCode: "SGE",
+    primaryColor: "#E1000F",
+    accentColor: "#111827"
+  },
+  gladbach: {
+    displayName: "Borussia Monchengladbach",
+    logoUrl: espnPng(268),
+    shortCode: "BMG",
+    primaryColor: "#111827",
+    accentColor: "#22C55E"
+  },
+  "hamburger-sv": {
+    displayName: "Hamburger SV",
+    logoUrl: espnPng(127),
+    shortCode: "HSV",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  "hertha-bsc": {
+    displayName: "Hertha BSC",
+    logoUrl: espnPng(129),
+    shortCode: "BSC",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  hoffenheim: {
+    displayName: "TSG Hoffenheim",
+    logoUrl: espnPng(7911),
+    shortCode: "TSG",
+    primaryColor: "#1961B5",
+    accentColor: "#FFFFFF"
+  },
+  koln: {
+    displayName: "1. FC Koln",
+    logoUrl: espnPng(122),
+    shortCode: "KOE",
+    primaryColor: "#ED1C24",
+    accentColor: "#FFFFFF"
+  },
+  "rb-leipzig": {
+    displayName: "RB Leipzig",
+    logoUrl: espnPng(11420),
+    shortCode: "RBL",
+    primaryColor: "#DD0741",
+    accentColor: "#001F47"
+  },
+  nurnberg: {
+    displayName: "1. FC Nurnberg",
+    logoUrl: espnPng(269),
+    shortCode: "FCN",
+    primaryColor: "#8B0015",
+    accentColor: "#FFFFFF"
+  },
+  "schalke-04": {
+    displayName: "Schalke 04",
+    logoUrl: espnPng(133),
+    shortCode: "S04",
+    primaryColor: "#004D9D",
+    accentColor: "#FFFFFF"
+  },
+  "vfb-stuttgart": {
+    displayName: "VfB Stuttgart",
+    logoUrl: espnPng(134),
+    shortCode: "VFB",
+    primaryColor: "#E32219",
+    accentColor: "#FFFFFF"
+  },
+  "werder-bremen": {
+    displayName: "Werder Bremen",
+    logoUrl: espnPng(137),
+    shortCode: "SVW",
+    primaryColor: "#1D9053",
+    accentColor: "#FFFFFF"
+  },
+  wolfsburg: {
+    displayName: "VfL Wolfsburg",
+    logoUrl: espnPng(138),
+    shortCode: "WOB",
+    primaryColor: "#65B32E",
+    accentColor: "#FFFFFF"
+  },
+  "rot-weiss-ahlen": {
+    displayName: "Rot Weiss Ahlen",
+    logoUrl: null,
+    shortCode: "RWA",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  // Italy
+  "ac-milan": {
+    displayName: "AC Milan",
+    logoUrl: espnPng(103),
+    shortCode: "MIL",
+    primaryColor: "#FB090B",
+    accentColor: "#111827"
+  },
+  "as-roma": {
+    displayName: "AS Roma",
+    logoUrl: espnPng(104),
+    shortCode: "ROM",
+    primaryColor: "#8E1F2F",
+    accentColor: "#F0BC42"
+  },
+  atalanta: {
+    displayName: "Atalanta",
+    logoUrl: espnPng(105),
+    shortCode: "ATA",
+    primaryColor: "#1E71B8",
+    accentColor: "#111827"
+  },
+  brescia: {
+    displayName: "Brescia",
+    logoUrl: null,
+    shortCode: "BRE",
+    primaryColor: "#004A99",
+    accentColor: "#FFFFFF"
+  },
+  fiorentina: {
+    displayName: "Fiorentina",
+    logoUrl: espnPng(109),
+    shortCode: "FIO",
+    primaryColor: "#482E92",
+    accentColor: "#FFFFFF"
+  },
+  genoa: {
+    displayName: "Genoa",
+    logoUrl: espnPng(3263),
+    shortCode: "GEN",
+    primaryColor: "#AD1919",
+    accentColor: "#002F6C"
+  },
+  "inter-milan": {
+    displayName: "Inter Milan",
+    logoUrl: espnPng(110),
+    shortCode: "INT",
+    primaryColor: "#010E80",
+    accentColor: "#000000"
+  },
+  juventus: {
+    displayName: "Juventus",
+    logoUrl: espnPng(111),
+    shortCode: "JUV",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  lazio: {
+    displayName: "Lazio",
+    logoUrl: espnPng(112),
+    shortCode: "LAZ",
+    primaryColor: "#87D8F7",
+    accentColor: "#1E293B"
+  },
+  napoli: {
+    displayName: "Napoli",
+    logoUrl: espnPng(114),
+    shortCode: "NAP",
+    primaryColor: "#12A0D7",
+    accentColor: "#FFFFFF"
+  },
+  novara: {
+    displayName: "Novara",
+    logoUrl: null,
+    shortCode: "NOV",
+    primaryColor: "#0066B3",
+    accentColor: "#FFFFFF"
+  },
+  palermo: {
+    displayName: "Palermo",
+    logoUrl: espnPng(2923),
+    shortCode: "PAL",
+    primaryColor: "#F39CB2",
+    accentColor: "#111827"
+  },
+  sampdoria: {
+    displayName: "Sampdoria",
+    logoUrl: espnPng(2734),
+    shortCode: "SAM",
+    primaryColor: "#1B5497",
+    accentColor: "#FFFFFF"
+  },
+  udinese: {
+    displayName: "Udinese",
+    logoUrl: espnPng(118),
+    shortCode: "UDI",
+    primaryColor: "#1F2937",
+    accentColor: "#FFFFFF"
+  },
+  // France
+  amiens: {
+    displayName: "Amiens",
+    logoUrl: null,
+    shortCode: "ASC",
+    primaryColor: "#334155",
+    accentColor: "#FFFFFF"
+  },
+  "as-monaco": {
+    displayName: "AS Monaco",
+    logoUrl: espnPng(174),
+    shortCode: "MON",
+    primaryColor: "#E51B24",
+    accentColor: "#FFFFFF"
+  },
+  bordeaux: {
+    displayName: "Bordeaux",
+    logoUrl: espnPng(159),
+    shortCode: "BDX",
+    primaryColor: "#001B50",
+    accentColor: "#FFFFFF"
+  },
+  caen: {
+    displayName: "Caen",
+    logoUrl: null,
+    shortCode: "SMC",
+    primaryColor: "#004D9D",
+    accentColor: "#DC2626"
+  },
+  guingamp: {
+    displayName: "Guingamp",
+    logoUrl: espnPng(171),
+    shortCode: "EAG",
+    primaryColor: "#D61E24",
+    accentColor: "#111827"
+  },
+  "le-havre": {
+    displayName: "Le Havre",
+    logoUrl: espnPng(3236),
+    shortCode: "HAC",
+    primaryColor: "#75BEE9",
+    accentColor: "#002D62"
+  },
+  lens: {
+    displayName: "RC Lens",
+    logoUrl: espnPng(175),
+    shortCode: "RCL",
+    primaryColor: "#E30613",
+    accentColor: "#FFE100"
+  },
+  lille: {
+    displayName: "Lille",
+    logoUrl: espnPng(166),
+    shortCode: "LIL",
+    primaryColor: "#E01E13",
+    accentColor: "#1E293B"
+  },
+  lyon: {
+    displayName: "Lyon",
+    logoUrl: espnPng(167),
+    shortCode: "OL",
+    primaryColor: "#14387F",
+    accentColor: "#DA291C"
+  },
+  marseille: {
+    displayName: "Marseille",
+    logoUrl: espnPng(176),
+    shortCode: "OM",
+    primaryColor: "#2FAEE0",
+    accentColor: "#FFFFFF"
+  },
+  metz: {
+    displayName: "Metz",
+    logoUrl: espnPng(177),
+    shortCode: "FCM",
+    primaryColor: "#7B1E3D",
+    accentColor: "#FFFFFF"
+  },
+  montpellier: {
+    displayName: "Montpellier",
+    logoUrl: espnPng(274),
+    shortCode: "MHSC",
+    primaryColor: "#003C71",
+    accentColor: "#F37021"
+  },
+  nice: {
+    displayName: "OGC Nice",
+    logoUrl: espnPng(2502),
+    shortCode: "OGCN",
+    primaryColor: "#CC0000",
+    accentColor: "#111827"
+  },
+  psg: {
+    displayName: "Paris Saint-Germain",
+    logoUrl: espnPng(160),
+    shortCode: "PSG",
+    primaryColor: "#004170",
+    accentColor: "#DA291C"
+  },
+  reims: {
+    displayName: "Stade de Reims",
+    logoUrl: espnPng(3243),
+    shortCode: "SDR",
+    primaryColor: "#D71920",
+    accentColor: "#FFFFFF"
+  },
+  rennes: {
+    displayName: "Rennes",
+    logoUrl: espnPng(169),
+    shortCode: "SRFC",
+    primaryColor: "#E30613",
+    accentColor: "#111827"
+  },
+  "saint-etienne": {
+    displayName: "Saint-Etienne",
+    logoUrl: espnPng(178),
+    shortCode: "ASSE",
+    primaryColor: "#008C3E",
+    accentColor: "#FFFFFF"
+  },
+  sochaux: {
+    displayName: "Sochaux",
+    logoUrl: espnPng(272),
+    shortCode: "FCSM",
+    primaryColor: "#FFD100",
+    accentColor: "#00387B"
+  },
+  tours: {
+    displayName: "Tours",
+    logoUrl: null,
+    shortCode: "TOU",
+    primaryColor: "#2563EB",
+    accentColor: "#FFFFFF"
+  },
+  troyes: {
+    displayName: "Troyes",
+    logoUrl: espnPng(170),
+    shortCode: "ESTAC",
+    primaryColor: "#0055A4",
+    accentColor: "#FFFFFF"
+  },
+  // Netherlands, Portugal, Belgium, Scotland, Switzerland, Austria, Turkey, Greece, Russia, Poland, Scandinavia
+  ajax: {
+    displayName: "Ajax",
+    logoUrl: espnPng(139),
+    shortCode: "AJA",
+    primaryColor: "#D2122E",
+    accentColor: "#FFFFFF"
+  },
+  groningen: {
+    displayName: "Groningen",
+    logoUrl: espnPng(145),
+    shortCode: "GRO",
+    primaryColor: "#00864B",
+    accentColor: "#FFFFFF"
+  },
+  heerenveen: {
+    displayName: "Heerenveen",
+    logoUrl: espnPng(146),
+    shortCode: "HEE",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  psv: {
+    displayName: "PSV Eindhoven",
+    logoUrl: espnPng(148),
+    shortCode: "PSV",
+    primaryColor: "#ED1C24",
+    accentColor: "#FFFFFF"
+  },
+  vitesse: {
+    displayName: "Vitesse",
+    logoUrl: espnPng(154),
+    shortCode: "VIT",
+    primaryColor: "#FFD100",
+    accentColor: "#111827"
+  },
+  "willem-ii": {
+    displayName: "Willem II",
+    logoUrl: espnPng(156),
+    shortCode: "WIL",
+    primaryColor: "#E30613",
+    accentColor: "#004A99"
+  },
+  benfica: {
+    displayName: "Benfica",
+    logoUrl: espnPng(1929),
+    shortCode: "SLB",
+    primaryColor: "#E30613",
+    accentColor: "#FFFFFF"
+  },
+  braga: {
+    displayName: "Braga",
+    logoUrl: espnPng(2994),
+    shortCode: "SCB",
+    primaryColor: "#CC0000",
+    accentColor: "#FFFFFF"
+  },
+  porto: {
+    displayName: "Porto",
+    logoUrl: espnPng(437),
+    shortCode: "FCP",
+    primaryColor: "#00428C",
+    accentColor: "#FFFFFF"
+  },
+  mafra: {
+    displayName: "Mafra",
+    logoUrl: null,
+    shortCode: "CDM",
+    primaryColor: "#D97706",
+    accentColor: "#15803D"
+  },
+  midtjylland: {
+    displayName: "FC Midtjylland",
+    logoUrl: espnPng(10435),
+    shortCode: "FCM",
+    primaryColor: "#111827",
+    accentColor: "#E11D48"
+  },
+  "rio-ave": {
+    displayName: "Rio Ave",
+    logoUrl: espnPng(3822),
+    shortCode: "RIO",
+    primaryColor: "#008542",
+    accentColor: "#FFFFFF"
+  },
+  "sporting-cp": {
+    displayName: "Sporting CP",
+    logoUrl: espnPng(2250),
+    shortCode: "SCP",
+    primaryColor: "#008057",
+    accentColor: "#FFFFFF"
+  },
+  "vitoria-guimaraes": {
+    displayName: "Vitoria Guimaraes",
+    logoUrl: espnPng(5309),
+    shortCode: "VSC",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  anderlecht: {
+    displayName: "Anderlecht",
+    logoUrl: espnPng(441),
+    shortCode: "RSCA",
+    primaryColor: "#4F2D7F",
+    accentColor: "#FFFFFF"
+  },
+  beerschot: {
+    displayName: "Beerschot",
+    logoUrl: null,
+    shortCode: "BEE",
+    primaryColor: "#5B21B6",
+    accentColor: "#FFFFFF"
+  },
+  charleroi: {
+    displayName: "Charleroi",
+    logoUrl: espnPng(3616),
+    shortCode: "CHA",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  genk: {
+    displayName: "Genk",
+    logoUrl: espnPng(938),
+    shortCode: "GNK",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  celtic: {
+    displayName: "Celtic",
+    logoUrl: espnPng(256),
+    shortCode: "CEL",
+    primaryColor: "#018749",
+    accentColor: "#FFFFFF"
+  },
+  basel: {
+    displayName: "Basel",
+    logoUrl: espnPng(989),
+    shortCode: "FCB",
+    primaryColor: "#D61F26",
+    accentColor: "#004A99"
+  },
+  sion: {
+    displayName: "Sion",
+    logoUrl: espnPng(3076),
+    shortCode: "SIO",
+    primaryColor: "#D61E24",
+    accentColor: "#FFFFFF"
+  },
+  "rb-salzburg": {
+    displayName: "Red Bull Salzburg",
+    logoUrl: espnPng(2790),
+    shortCode: "RBS",
+    primaryColor: "#DD0741",
+    accentColor: "#FFFFFF"
+  },
+  "dinamo-zagreb": {
+    displayName: "Dinamo Zagreb",
+    logoUrl: espnPng(597),
+    shortCode: "DZG",
+    primaryColor: "#004A99",
+    accentColor: "#FFFFFF"
+  },
+  "olimpija-ljubljana": {
+    displayName: "Olimpija Ljubljana",
+    logoUrl: null,
+    shortCode: "OLI",
+    primaryColor: "#16A34A",
+    accentColor: "#FFFFFF"
+  },
+  besiktas: {
+    displayName: "Besiktas",
+    logoUrl: espnPng(1895),
+    shortCode: "BJK",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  fenerbahce: {
+    displayName: "Fenerbahce",
+    logoUrl: espnPng(436),
+    shortCode: "FEN",
+    primaryColor: "#FFED00",
+    accentColor: "#002D72"
+  },
+  galatasaray: {
+    displayName: "Galatasaray",
+    logoUrl: espnPng(432),
+    shortCode: "GAL",
+    primaryColor: "#A90432",
+    accentColor: "#FDB912"
+  },
+  trabzonspor: {
+    displayName: "Trabzonspor",
+    logoUrl: espnPng(997),
+    shortCode: "TS",
+    primaryColor: "#7A1C38",
+    accentColor: "#38BDF8"
+  },
+  "rubin-kazan": {
+    displayName: "Rubin Kazan",
+    logoUrl: espnPng(3851),
+    shortCode: "RUB",
+    primaryColor: "#7F1D1D",
+    accentColor: "#10B981"
+  },
+  "dinamo-batumi": {
+    displayName: "Dinamo Batumi",
+    logoUrl: null,
+    shortCode: "DBA",
+    primaryColor: "#0284C7",
+    accentColor: "#FFFFFF"
+  },
+  "lech-poznan": {
+    displayName: "Lech Poznan",
+    logoUrl: null,
+    shortCode: "LPO",
+    primaryColor: "#004A99",
+    accentColor: "#FFFFFF"
+  },
+  aik: {
+    displayName: "AIK",
+    logoUrl: espnPng(994),
+    shortCode: "AIK",
+    primaryColor: "#111827",
+    accentColor: "#FACC15"
+  },
+  brommapojkarna: {
+    displayName: "Brommapojkarna",
+    logoUrl: espnPng(8221),
+    shortCode: "BP",
+    primaryColor: "#DC2626",
+    accentColor: "#111827"
+  },
+  bryne: {
+    displayName: "Bryne FK",
+    logoUrl: null,
+    shortCode: "BRY",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  molde: {
+    displayName: "Molde",
+    logoUrl: espnPng(2715),
+    shortCode: "MFK",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  rosenborg: {
+    displayName: "Rosenborg",
+    logoUrl: espnPng(438),
+    shortCode: "RBK",
+    primaryColor: "#111827",
+    accentColor: "#FFFFFF"
+  },
+  stromsgodset: {
+    displayName: "Stromsgodset",
+    logoUrl: null,
+    shortCode: "SIF",
+    primaryColor: "#1D4ED8",
+    accentColor: "#FFFFFF"
+  },
+  // Americas, Asia, Saudi Pro League
+  "al-ahli": {
+    displayName: "Al-Ahli",
+    logoUrl: espnPng(8346),
+    shortCode: "AHL",
+    primaryColor: "#006837",
+    accentColor: "#FFFFFF"
+  },
+  "al-ettifaq": {
+    displayName: "Al-Ettifaq",
+    logoUrl: null,
+    shortCode: "ETT",
+    primaryColor: "#15803D",
+    accentColor: "#FFFFFF"
+  },
+  "al-hilal": {
+    displayName: "Al-Hilal",
+    logoUrl: espnPng(929),
+    shortCode: "HIL",
+    primaryColor: "#004A99",
+    accentColor: "#FFFFFF"
+  },
+  "al-ittihad": {
+    displayName: "Al-Ittihad",
+    logoUrl: espnPng(2276),
+    shortCode: "ITT",
+    primaryColor: "#FACC15",
+    accentColor: "#111827"
+  },
+  "al-nassr": {
+    displayName: "Al-Nassr",
+    logoUrl: espnPng(817),
+    shortCode: "NAS",
+    primaryColor: "#FACC15",
+    accentColor: "#003399"
+  },
+  "al-qadsiah": {
+    displayName: "Al-Qadsiah",
+    logoUrl: espnPng(22022),
+    shortCode: "QAD",
+    primaryColor: "#DC2626",
+    accentColor: "#FACC15"
+  },
+  "beijing-guoan": {
+    displayName: "Beijing Guoan",
+    logoUrl: espnPng(2052),
+    shortCode: "BJG",
+    primaryColor: "#15803D",
+    accentColor: "#FACC15"
+  },
+  "jeonbuk-hyundai": {
+    displayName: "Jeonbuk Hyundai",
+    logoUrl: null,
+    shortCode: "JBH",
+    primaryColor: "#15803D",
+    accentColor: "#FFFFFF"
+  },
+  "chicago-fire": {
+    displayName: "Chicago Fire",
+    logoUrl: espnPng(182),
+    shortCode: "CHI",
+    primaryColor: "#C8102E",
+    accentColor: "#0A173B"
+  },
+  "inter-miami": {
+    displayName: "Inter Miami",
+    logoUrl: espnPng(20232),
+    shortCode: "MIA",
+    primaryColor: "#F7B5CD",
+    accentColor: "#111827"
+  },
+  "la-galaxy": {
+    displayName: "LA Galaxy",
+    logoUrl: espnPng(187),
+    shortCode: "LAG",
+    primaryColor: "#00245D",
+    accentColor: "#FFD200"
+  },
+  lafc: {
+    displayName: "Los Angeles FC",
+    logoUrl: espnPng(18966),
+    shortCode: "LAFC",
+    primaryColor: "#111827",
+    accentColor: "#C39E6D"
+  },
+  "vancouver-whitecaps": {
+    displayName: "Vancouver Whitecaps",
+    logoUrl: espnPng(9727),
+    shortCode: "VAN",
+    primaryColor: "#00245E",
+    accentColor: "#9DC2EA"
+  },
+  "argentinos-juniors": {
+    displayName: "Argentinos Juniors",
+    logoUrl: espnPng(3),
+    shortCode: "ARG",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  belgrano: {
+    displayName: "Belgrano",
+    logoUrl: espnPng(4),
+    shortCode: "BEL",
+    primaryColor: "#0EA5E9",
+    accentColor: "#FFFFFF"
+  },
+  "boca-juniors": {
+    displayName: "Boca Juniors",
+    logoUrl: espnPng(5),
+    shortCode: "BOC",
+    primaryColor: "#003399",
+    accentColor: "#FFD100"
+  },
+  "defensa-y-justicia": {
+    displayName: "Defensa y Justicia",
+    logoUrl: espnPng(8950),
+    shortCode: "DYJ",
+    primaryColor: "#15803D",
+    accentColor: "#FACC15"
+  },
+  instituto: {
+    displayName: "Instituto",
+    logoUrl: espnPng(2975),
+    shortCode: "INS",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  newells: {
+    displayName: "Newell's Old Boys",
+    logoUrl: espnPng(14),
+    shortCode: "NOB",
+    primaryColor: "#DC2626",
+    accentColor: "#111827"
+  },
+  "racing-club": {
+    displayName: "Racing Club",
+    logoUrl: espnPng(15),
+    shortCode: "RAC",
+    primaryColor: "#38BDF8",
+    accentColor: "#FFFFFF"
+  },
+  "river-plate": {
+    displayName: "River Plate",
+    logoUrl: espnPng(16),
+    shortCode: "RIV",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  avai: {
+    displayName: "Avai",
+    logoUrl: espnPng(9966),
+    shortCode: "AVA",
+    primaryColor: "#005CA9",
+    accentColor: "#FFFFFF"
+  },
+  fluminense: {
+    displayName: "Fluminense",
+    logoUrl: espnPng(3445),
+    shortCode: "FLU",
+    primaryColor: "#7B1E3D",
+    accentColor: "#006837"
+  },
+  gremio: {
+    displayName: "Gremio",
+    logoUrl: espnPng(6273),
+    shortCode: "GRE",
+    primaryColor: "#0D80BF",
+    accentColor: "#111827"
+  },
+  internacional: {
+    displayName: "Internacional",
+    logoUrl: espnPng(1936),
+    shortCode: "INT",
+    primaryColor: "#DC2626",
+    accentColor: "#FFFFFF"
+  },
+  palmeiras: {
+    displayName: "Palmeiras",
+    logoUrl: espnPng(2029),
+    shortCode: "PAL",
+    primaryColor: "#006437",
+    accentColor: "#FFFFFF"
+  },
+  santos: {
+    displayName: "Santos",
+    logoUrl: espnPng(2674),
+    shortCode: "SAN",
+    primaryColor: "#1E293B",
+    accentColor: "#FFFFFF"
+  },
+  "boston-river": {
+    displayName: "Boston River",
+    logoUrl: espnPng(9999),
+    shortCode: "BRV",
+    primaryColor: "#DC2626",
+    accentColor: "#16A34A"
+  },
+  nacional: {
+    displayName: "Nacional",
+    logoUrl: espnPng(2684),
+    shortCode: "NAC",
+    primaryColor: "#1E40AF",
+    accentColor: "#DC2626"
+  },
+  "independiente-del-valle": {
+    displayName: "Independiente del Valle",
+    logoUrl: espnPng(17086),
+    shortCode: "IDV",
+    primaryColor: "#1E293B",
+    accentColor: "#EC4899"
+  },
+  junior: {
+    displayName: "Junior",
+    logoUrl: espnPng(4815),
+    shortCode: "JUN",
+    primaryColor: "#DC2626",
+    accentColor: "#1D4ED8"
+  },
+  "wadi-degla": {
+    displayName: "Wadi Degla",
+    logoUrl: null,
+    shortCode: "WDG",
+    primaryColor: "#CA8A04",
+    accentColor: "#111827"
+  },
+  monterrey: {
+    displayName: "Monterrey",
+    logoUrl: espnPng(220),
+    shortCode: "MTY",
+    primaryColor: "#002D62",
+    accentColor: "#FFFFFF"
+  },
+  flamengo: {
+    displayName: "Flamengo",
+    logoUrl: espnPng(819),
+    shortCode: "FLA",
+    primaryColor: "#C52613",
+    accentColor: "#111827"
+  },
+  cruzeiro: {
+    displayName: "Cruzeiro",
+    logoUrl: espnPng(2022),
+    shortCode: "CRU",
+    primaryColor: "#004A99",
+    accentColor: "#FFFFFF"
+  },
+  defensor: {
+    displayName: "Defensor Sporting",
+    logoUrl: espnPng(1007),
+    shortCode: "DEF",
+    primaryColor: "#6D28D9",
+    accentColor: "#FFFFFF"
+  },
+  penarol: {
+    displayName: "Penarol",
+    logoUrl: espnPng(2683),
+    shortCode: "PEN",
+    primaryColor: "#FACC15",
+    accentColor: "#111827"
+  }
+};
+var CLUB_LOGOS = Object.fromEntries(
+  Object.entries(RAW_CLUB_LOGOS).map(([key, meta]) => [key, { key, ...meta }])
+);
+
+// src/lib/supabase.ts
+import { createClient } from "@supabase/supabase-js";
+var supabaseUrl = (typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.VITE_SUPABASE_URL ?? "" : "").trim();
+var supabasePublishableKey = (typeof import.meta !== "undefined" && import.meta.env ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "" : "").trim();
+var isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
+var supabase = typeof window !== "undefined" && isSupabaseConfigured ? createClient(supabaseUrl, supabasePublishableKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  }
+}) : null;
+
 // src/utils/auth.ts
 var USERNAME_COOLDOWN_DAYS = 30;
 var USERNAME_COOLDOWN_MS = USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1e3;
-var USERS_KEY = "goalline_auth_users_v1";
-var USER_SESSION_KEY = "goalline_auth_session_v1";
+var activeAuthUserId = null;
 var guestMemoryStore = /* @__PURE__ */ new Map();
 function getGuestMemoryValue(key) {
   return guestMemoryStore.get(key);
@@ -17100,39 +18331,11 @@ function getGuestMemoryValue(key) {
 function setGuestMemoryValue(key, value) {
   guestMemoryStore.set(key, value);
 }
-function readStoredUsers() {
-  if (typeof localStorage === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (u) => Boolean(u && typeof u.id === "string" && typeof u.email === "string" && typeof u.username === "string")
-    );
-  } catch {
-    return [];
-  }
-}
-function getActiveUserId() {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const rawSession = localStorage.getItem(USER_SESSION_KEY);
-    if (!rawSession) return null;
-    const parsed = JSON.parse(rawSession);
-    if (!parsed?.userId) return null;
-    const found = readStoredUsers().some((u) => u.id === parsed.userId);
-    return found ? parsed.userId : null;
-  } catch {
-    return null;
-  }
-}
 function isGuestOrUnauthenticated() {
-  return getActiveUserId() === null;
+  return activeAuthUserId === null;
 }
 function getUserStoragePrefix() {
-  const userId = getActiveUserId();
-  return userId ? `goalline_u_${userId}_` : "goalline_";
+  return activeAuthUserId ? `goalline_u_${activeAuthUserId}_` : "goalline_";
 }
 
 // src/data/footballIqBank.ts
@@ -19954,7 +21157,7 @@ var FEEDBACK_TYPE_TITLES = {
   question: "Question Submission"
 };
 var MODE_DISPLAY_NAMES = {
-  general: "General / Any Mode",
+  general: "General / Other",
   daily_quiz: "Daily Quiz",
   chronology: "Chronology",
   rare_call: "Rare Call",
@@ -19963,7 +21166,9 @@ var MODE_DISPLAY_NAMES = {
   career_trail: "Career Trail",
   mystery_player: "Mystery Player",
   higher_lower: "Higher or Lower",
-  transfer_chain: "Transfer Chain"
+  transfer_chain: "Transfer Chain",
+  profile_account: "Profile / Account",
+  ui_mobile: "UI / Mobile"
 };
 var VALID_FEEDBACK_MODES = new Set(Object.keys(MODE_DISPLAY_NAMES));
 function sanitizeSingleLine(value, maxLen) {
@@ -20051,14 +21256,14 @@ async function startServer() {
       const chatId = (process.env.TELEGRAM_CHAT_ID || process.env.VITE_TELEGRAM_CHAT_ID || "").trim();
       if (!botToken || !chatId) {
         return res.status(503).json({
-          error: "Telegram delivery is not configured yet. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Settings > Secrets."
+          error: "Feedback delivery is not configured yet. Please use Email directly or try again later."
         });
       }
       const sentIso = new Date(now).toISOString().replace("T", " ").slice(0, 19) + " UTC";
       const lines = [
         `[GoalLine \xB7 ${FEEDBACK_TYPE_TITLES[feedbackType]}]`,
         `Type: ${feedbackType.toUpperCase()}`,
-        feedbackType === "question" ? `Target Mode: ${MODE_DISPLAY_NAMES[targetMode]}` : `Active Mode: ${MODE_DISPLAY_NAMES[targetMode]}`,
+        `Category / Mode: ${MODE_DISPLAY_NAMES[targetMode]}`,
         contextNote ? `Context: ${contextNote}` : null,
         `Sent: ${sentIso}`,
         "",
@@ -20078,7 +21283,7 @@ async function startServer() {
       if (!tgResponse.ok || !tgData?.ok) {
         console.error("Telegram API rejected feedback request:", tgResponse.status);
         return res.status(502).json({
-          error: "Could not deliver to Telegram right now. Check your bot token/chat ID or try again shortly."
+          error: "Could not deliver your feedback right now. Please try again shortly."
         });
       }
       feedbackCooldownByIp.set(clientIp, now);
@@ -20087,7 +21292,7 @@ async function startServer() {
       const isTimeout = error instanceof Error && error.name === "TimeoutError";
       console.error("Feedback endpoint error:", isTimeout ? "Request timed out" : "Network error");
       return res.status(502).json({
-        error: isTimeout ? "Telegram request timed out. Please try again." : "Network error while contacting Telegram. Please try again."
+        error: isTimeout ? "Feedback request timed out. Please try again." : "Network error while sending feedback. Please try again."
       });
     }
   });

@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Lock, Search, X } from 'lucide-react';
+import { CornerDownLeft, Loader2, Lock, Search, X } from 'lucide-react';
 import {
+  buildPlayerSearchItems,
   buildSiteSearchItems,
   filterAndGroupSiteSearchItems,
   type SiteSearchBadge,
   type SiteSearchItem,
   type SiteSearchProvider,
 } from '../data/siteSearchRegistry';
+import { type PublicPlayerProfile, searchPublicProfiles } from '../utils/auth';
+import { FounderVerifiedBadge } from './shared/FounderVerifiedBadge';
 
 interface QuickSearchModalProps {
   isOpen: boolean;
@@ -35,6 +38,8 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [matchedPlayers, setMatchedPlayers] = useState<PublicPlayerProfile[]>([]);
+  const [searchingPlayers, setSearchingPlayers] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -43,9 +48,14 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
     [dailyCompleted, isGuest, extraProviders],
   );
 
+  const playerItems = useMemo(
+    () => (query.trim().length >= 2 ? buildPlayerSearchItems(matchedPlayers) : []),
+    [matchedPlayers, query],
+  );
+
   const groupedResults = useMemo(
-    () => filterAndGroupSiteSearchItems(allItems, query),
-    [allItems, query],
+    () => filterAndGroupSiteSearchItems(allItems, query, playerItems),
+    [allItems, query, playerItems],
   );
 
   const flatResults = useMemo(
@@ -56,12 +66,46 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setQuery('');
+    setMatchedPlayers([]);
+    setSearchingPlayers(false);
     setActiveIndex(0);
     const frame = requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setMatchedPlayers([]);
+      setSearchingPlayers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingPlayers(true);
+
+    const timer = setTimeout(() => {
+      void searchPublicProfiles(trimmed)
+        .then((players) => {
+          if (!cancelled) {
+            setMatchedPlayers(players);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setSearchingPlayers(false);
+          }
+        });
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, query]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -143,7 +187,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search modes & sections..."
+            placeholder="Search modes, sections, or players..."
             className="min-h-[44px] w-full min-w-0 bg-transparent text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none"
           />
           {query && (
@@ -176,17 +220,17 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
           aria-label="Search results"
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2.5 py-2.5 sm:px-3 sm:py-3 space-y-4"
         >
-          {flatResults.length === 0 ? (
+          {flatResults.length === 0 && !searchingPlayers ? (
             <div className="py-10 px-4 text-center space-y-3">
               <div className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#0B0F17] text-[#64748B]">
                 <Search className="h-4 w-4" />
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-[#E2E8F0]">
-                  No matching modes or sections found
+                  No matching modes, sections, or players found
                 </p>
                 <p className="text-xs text-[#64748B]">
-                  Try searching for Daily Quiz, Rare Call, Mystery Player, History, or Settings.
+                  Try searching for Daily Quiz, Rare Call, History, Settings, or a player username.
                 </p>
               </div>
               <button
@@ -252,6 +296,9 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
                               <span className="truncate text-sm font-semibold text-[#F8FAFC]">
                                 {item.title}
                               </span>
+                              {item.verifiedUsername && (
+                                <FounderVerifiedBadge username={item.verifiedUsername} size="sm" />
+                              )}
                               {item.requiresAccount && (
                                 <Lock
                                   className="h-3 w-3 text-amber-300 shrink-0"
@@ -284,6 +331,13 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
               </div>
             ))
           )}
+
+          {searchingPlayers && query.trim().length >= 2 && (
+            <div className="flex items-center gap-2 px-3 py-2 text-xs font-mono text-[#94A3B8]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#A3E635]" />
+              <span>Searching players...</span>
+            </div>
+          )}
         </div>
 
         {/* Footer Keyboard Legend */}
@@ -295,7 +349,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             </span>
             <span>Esc Close</span>
           </div>
-          <span>Modes &amp; Sections</span>
+          <span>Modes, Sections &amp; Players</span>
         </div>
       </div>
     </div>

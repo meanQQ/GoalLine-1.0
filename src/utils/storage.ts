@@ -370,6 +370,8 @@ export type FeedbackTargetMode =
   | 'mystery_player'
   | 'higher_lower'
   | 'transfer_chain'
+  | 'profile_account'
+  | 'ui_mobile'
   | 'general';
 
 export interface QuestionSuggestion {

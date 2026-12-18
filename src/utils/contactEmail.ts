@@ -10,15 +10,14 @@ function assembleContactAddress(): string {
 
 export async function triggerContactEmail(
   subject: string = DEFAULT_CONTACT_SUBJECT,
+  body?: string,
 ): Promise<{ copied: boolean }> {
   const address = assembleContactAddress();
-  const mailtoHref = [
-    'mail',
-    'to:',
-    address,
-    '?subject=',
-    encodeURIComponent(subject),
-  ].join('');
+  const params = [`subject=${encodeURIComponent(subject)}`];
+  if (body && body.trim().length > 0) {
+    params.push(`body=${encodeURIComponent(body)}`);
+  }
+  const mailtoHref = ['mail', 'to:', address, '?', params.join('&')].join('');
 
   let copied = false;
   try {

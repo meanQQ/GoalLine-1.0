@@ -16,12 +16,14 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  User,
   UserCheck,
 } from 'lucide-react';
 import type { NavDestination } from '../components/TopBar';
 import type { ProfileSubTab } from '../components/ProfileView';
 import type { SiteInfoPage } from '../components/SiteInfoView';
 import type { GameMode, HigherLowerVariant } from '../types/game';
+import type { PublicPlayerProfile } from '../utils/auth';
 import { MODES_CATALOG } from './modesCatalog';
 
 export type SearchGroupId = 'sections' | 'game_modes' | 'players' | 'clubs';
@@ -48,7 +50,8 @@ export type SiteSearchAction =
   | { type: 'start_mode'; mode: GameMode }
   | { type: 'launch_mystery_player' }
   | { type: 'launch_transfer_chain' }
-  | { type: 'launch_higher_lower'; variant: HigherLowerVariant };
+  | { type: 'launch_higher_lower'; variant: HigherLowerVariant }
+  | { type: 'view_player_profile'; player: PublicPlayerProfile };
 
 export interface SiteSearchItem {
   id: string;
@@ -58,6 +61,7 @@ export interface SiteSearchItem {
   badge: SiteSearchBadge;
   statusNote?: string;
   requiresAccount?: boolean;
+  verifiedUsername?: string;
   keywords: string[];
   icon: ComponentType<{ className?: string }>;
   action: SiteSearchAction;
@@ -337,9 +341,32 @@ function scoreSearchItem(item: SiteSearchItem, tokens: string[], normalizedQuery
   return 15;
 }
 
+export function buildPlayerSearchItems(players: PublicPlayerProfile[]): SiteSearchItem[] {
+  return players.map((player) => {
+    const details = [
+      `${player.totalXp.toLocaleString('en-US')} XP`,
+      player.favoriteClub || null,
+      player.favoritePlayer ? `Fav: ${player.favoritePlayer}` : null,
+    ].filter((part): part is string => Boolean(part));
+
+    return {
+      id: `player-${player.id}`,
+      group: 'players',
+      title: player.username,
+      description: details.join(' · ') || 'GoalLine Player',
+      badge: 'Player',
+      verifiedUsername: player.username,
+      keywords: [player.username, player.favoriteClub, player.favoritePlayer].filter(Boolean),
+      icon: User,
+      action: { type: 'view_player_profile', player },
+    };
+  });
+}
+
 export function filterAndGroupSiteSearchItems(
   items: SiteSearchItem[],
   rawQuery: string,
+  extraMatchedItems: SiteSearchItem[] = [],
 ): SearchResultGroup[] {
   const normalizedQuery = rawQuery.trim().toLowerCase();
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
@@ -360,6 +387,15 @@ export function filterAndGroupSiteSearchItems(
     groupedMap.set(entry.item.group, bucket);
   }
 
+  for (let i = 0; i < extraMatchedItems.length; i++) {
+    const extraItem = extraMatchedItems[i];
+    const bucket = groupedMap.get(extraItem.group) ?? [];
+    if (!bucket.some((existing) => existing.item.id === extraItem.id)) {
+      bucket.push({ item: extraItem, originalIndex: 1000 + i, score: 50 });
+      groupedMap.set(extraItem.group, bucket);
+    }
+  }
+
   const orderedGroupIds = (Object.keys(SEARCH_GROUP_META) as SearchGroupId[]).sort(
     (a, b) => SEARCH_GROUP_META[a].order - SEARCH_GROUP_META[b].order,
   );
@@ -370,7 +406,7 @@ export function filterAndGroupSiteSearchItems(
     const bucket = groupedMap.get(groupId);
     if (!bucket || bucket.length === 0) continue;
 
-    if (tokens.length > 0) {
+    if (tokens.length > 0 && groupId !== 'players') {
       bucket.sort((a, b) => b.score - a.score || a.originalIndex - b.originalIndex);
     }
 

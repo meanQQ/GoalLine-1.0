@@ -40,10 +40,12 @@ type FeedbackTargetMode =
   | 'mystery_player'
   | 'higher_lower'
   | 'transfer_chain'
+  | 'profile_account'
+  | 'ui_mobile'
   | 'general';
 
 const MODE_DISPLAY_NAMES: Record<FeedbackTargetMode, string> = {
-  general: 'General / Any Mode',
+  general: 'General / Other',
   daily_quiz: 'Daily Quiz',
   chronology: 'Chronology',
   rare_call: 'Rare Call',
@@ -53,6 +55,8 @@ const MODE_DISPLAY_NAMES: Record<FeedbackTargetMode, string> = {
   mystery_player: 'Mystery Player',
   higher_lower: 'Higher or Lower',
   transfer_chain: 'Transfer Chain',
+  profile_account: 'Profile / Account',
+  ui_mobile: 'UI / Mobile',
 };
 
 const VALID_FEEDBACK_MODES = new Set<string>(Object.keys(MODE_DISPLAY_NAMES));
@@ -180,7 +184,7 @@ async function startServer() {
       if (!botToken || !chatId) {
         return res.status(503).json({
           error:
-            'Telegram delivery is not configured yet. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Settings > Secrets.',
+            'Feedback delivery is not configured yet. Please use Email directly or try again later.',
         });
       }
 
@@ -188,9 +192,7 @@ async function startServer() {
       const lines = [
         `[GoalLine · ${FEEDBACK_TYPE_TITLES[feedbackType]}]`,
         `Type: ${feedbackType.toUpperCase()}`,
-        feedbackType === 'question'
-          ? `Target Mode: ${MODE_DISPLAY_NAMES[targetMode]}`
-          : `Active Mode: ${MODE_DISPLAY_NAMES[targetMode]}`,
+        `Category / Mode: ${MODE_DISPLAY_NAMES[targetMode]}`,
         contextNote ? `Context: ${contextNote}` : null,
         `Sent: ${sentIso}`,
         '',
@@ -216,8 +218,7 @@ async function startServer() {
       if (!tgResponse.ok || !tgData?.ok) {
         console.error('Telegram API rejected feedback request:', tgResponse.status);
         return res.status(502).json({
-          error:
-            'Could not deliver to Telegram right now. Check your bot token/chat ID or try again shortly.',
+          error: 'Could not deliver your feedback right now. Please try again shortly.',
         });
       }
 
@@ -228,8 +229,8 @@ async function startServer() {
       console.error('Feedback endpoint error:', isTimeout ? 'Request timed out' : 'Network error');
       return res.status(502).json({
         error: isTimeout
-          ? 'Telegram request timed out. Please try again.'
-          : 'Network error while contacting Telegram. Please try again.',
+          ? 'Feedback request timed out. Please try again.'
+          : 'Network error while sending feedback. Please try again.',
       });
     }
   });

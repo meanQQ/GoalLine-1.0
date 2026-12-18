@@ -16,10 +16,16 @@ import {
 import { AuthModal } from './components/AuthModal';
 import { DailyArchiveModal } from './components/DailyArchiveModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PublicPlayerModal } from './components/PublicPlayerModal';
+import { isSupabaseConfigured } from './lib/supabase';
 import {
   type AuthSession,
+  type PublicPlayerProfile,
   getInitialAuthSession,
+  hydrateSupabaseSession,
   logOutSession,
+  subscribeToAuthChanges,
+  syncProfileTotalXp,
 } from './utils/auth';
 
 const ModesDirectory = lazy(() =>
@@ -123,10 +129,12 @@ function getQuestionKey(q: MatchQuestion): string {
 export default function App() {
   const [authSession, setAuthSession] = useState<AuthSession>(() => getInitialAuthSession());
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(
-    () => getInitialAuthSession().mode === 'none',
+    () => !isSupabaseConfigured && getInitialAuthSession().mode === 'none',
   );
   const [authModalTab, setAuthModalTab] = useState<'signup' | 'login'>('signup');
   const [authLockNotice, setAuthLockNotice] = useState<string | null>(null);
+  const [recoveryUpdateMode, setRecoveryUpdateMode] = useState(false);
+  const [inspectedPlayer, setInspectedPlayer] = useState<PublicPlayerProfile | null>(null);
   const isGuest = authSession.mode !== 'user';
 
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
@@ -314,8 +322,69 @@ export default function App() {
     setSelectedMode(nextMode);
   }, []);
 
+  const syncScopedStateWithSession = useCallback(
+    (nextSession: AuthSession) => {
+      const guestMode = nextSession.mode !== 'user';
+      refreshScopedState(guestMode);
+      if (nextSession.mode === 'user' && nextSession.user) {
+        const scopedStats = loadPlayerStats();
+        if (nextSession.user.totalXp > scopedStats.totalPoints) {
+          const merged: PlayerStats = {
+            ...scopedStats,
+            totalPoints: nextSession.user.totalXp,
+          };
+          savePlayerStats(merged);
+          setStats(merged);
+        } else if (scopedStats.totalPoints > nextSession.user.totalXp) {
+          void syncProfileTotalXp(nextSession.user.id, scopedStats.totalPoints);
+        }
+      }
+    },
+    [refreshScopedState],
+  );
+
+  const recoveryLockRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void hydrateSupabaseSession().then((session) => {
+      if (!active) return;
+      setAuthSession(session);
+      syncScopedStateWithSession(session);
+      if (session.mode === 'none' && !recoveryLockRef.current) {
+        setAuthModalOpen(true);
+      }
+    });
+
+    const unsubscribe = subscribeToAuthChanges(({ event, session }) => {
+      if (!active) return;
+      setAuthSession(session);
+      syncScopedStateWithSession(session);
+
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryLockRef.current = true;
+        setRecoveryUpdateMode(true);
+        setAuthModalOpen(true);
+        return;
+      }
+
+      if (session.mode === 'user' && !recoveryLockRef.current) {
+        setAuthLockNotice(null);
+        setAuthModalOpen(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [syncScopedStateWithSession]);
+
   const openAuthModal = useCallback(
     (tab: 'signup' | 'login' = 'signup', notice: string | null = null) => {
+      recoveryLockRef.current = false;
+      setRecoveryUpdateMode(false);
       setAuthModalTab(tab);
       setAuthLockNotice(notice);
       setAuthModalOpen(true);
@@ -325,12 +394,14 @@ export default function App() {
 
   const handleAuthenticated = useCallback(
     (nextSession: AuthSession) => {
+      recoveryLockRef.current = false;
       setAuthSession(nextSession);
       setAuthLockNotice(null);
+      setRecoveryUpdateMode(false);
       setAuthModalOpen(false);
-      refreshScopedState(nextSession.mode !== 'user');
+      syncScopedStateWithSession(nextSession);
     },
-    [refreshScopedState],
+    [syncScopedStateWithSession],
   );
 
   const handleStartMatch = (modeOverride?: GameMode, dateKeyOverride?: string) => {
@@ -632,6 +703,20 @@ export default function App() {
     setIsNewBest(finalScore > stats.bestScore && finalScore > 0);
     setStats(updatedStats);
     savePlayerStats(updatedStats);
+    if (authSession.mode === 'user' && authSession.user) {
+      void syncProfileTotalXp(authSession.user.id, updatedStats.totalPoints);
+      setAuthSession((prev) =>
+        prev.mode === 'user' && prev.user
+          ? {
+              ...prev,
+              user: {
+                ...prev.user,
+                totalXp: Math.max(prev.user.totalXp, updatedStats.totalPoints),
+              },
+            }
+          : prev,
+      );
+    }
 
     const matchPercentile =
       selectedMode === 'rare_call' || isDailyMatch
@@ -746,8 +831,8 @@ export default function App() {
     navigateCleanlyTo('HOME');
   };
 
-  const handleLogOut = () => {
-    const nextSession = logOutSession();
+  const handleLogOut = async () => {
+    const nextSession = await logOutSession();
     setAuthSession(nextSession);
     setArchiveModalMode(null);
     refreshScopedState(true);
@@ -807,6 +892,10 @@ export default function App() {
         return;
       case 'launch_higher_lower':
         handleLaunchHigherLower(action.variant);
+        return;
+      case 'view_player_profile':
+        soundFX.playTap();
+        setInspectedPlayer(action.player);
         return;
     }
   };
@@ -1138,11 +1227,22 @@ export default function App() {
         initialTab={authModalTab}
         lockNotice={authLockNotice}
         allowClose={authSession.mode !== 'none'}
+        recoveryUpdateMode={recoveryUpdateMode}
         onAuthenticated={handleAuthenticated}
+        onRecoveryComplete={() => {
+          recoveryLockRef.current = false;
+          setRecoveryUpdateMode(false);
+        }}
         onClose={() => {
+          recoveryLockRef.current = false;
           setAuthModalOpen(false);
           setAuthLockNotice(null);
+          setRecoveryUpdateMode(false);
         }}
+      />
+      <PublicPlayerModal
+        player={inspectedPlayer}
+        onClose={() => setInspectedPlayer(null)}
       />
         </div>
         {screen !== 'PLAYING' && screen !== 'FULL_TIME_TRANSITION' && (

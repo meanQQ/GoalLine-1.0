@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bug,
   Check,
+  ChevronDown,
   Clock,
   HelpCircle,
   Lightbulb,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { GameMode } from '../types/game';
 import { triggerContactEmail } from '../utils/contactEmail';
-import { type FeedbackTargetMode, MODE_LABELS } from '../utils/storage';
+import type { FeedbackTargetMode } from '../utils/storage';
 import {
   FEEDBACK_MAX_CHARS,
   FEEDBACK_MIN_CHARS,
@@ -23,7 +24,7 @@ import {
 } from '../utils/telegramFeedback';
 
 interface FeedbackViewProps {
-  selectedMode: GameMode;
+  selectedMode?: GameMode;
   previousContext: string;
   onBackHome: () => void;
 }
@@ -68,7 +69,7 @@ const TYPE_CONFIGS: TypeConfig[] = [
   },
 ];
 
-const MODE_OPTIONS: Array<{ value: FeedbackTargetMode; label: string }> = [
+const FEEDBACK_CATEGORY_OPTIONS: Array<{ value: FeedbackTargetMode; label: string }> = [
   { value: 'daily_quiz', label: 'Daily Quiz' },
   { value: 'rare_call', label: 'Rare Call' },
   { value: 'chronology', label: 'Chronology' },
@@ -78,8 +79,30 @@ const MODE_OPTIONS: Array<{ value: FeedbackTargetMode; label: string }> = [
   { value: 'mystery_player', label: 'Mystery Player' },
   { value: 'transfer_chain', label: 'Transfer Chain' },
   { value: 'higher_lower', label: 'Higher or Lower' },
-  { value: 'general', label: 'Any / General Mode' },
+  { value: 'profile_account', label: 'Profile / Account' },
+  { value: 'ui_mobile', label: 'UI / Mobile' },
+  { value: 'general', label: 'General / Other' },
 ];
+
+function resolveInitialFeedbackCategory(
+  selectedMode: GameMode | undefined,
+  previousContext: string,
+): FeedbackTargetMode {
+  const normalizedCtx = previousContext.trim().toLowerCase();
+  if (normalizedCtx === 'mystery player') return 'mystery_player';
+  if (normalizedCtx === 'transfer chain') return 'transfer_chain';
+  if (normalizedCtx === 'higher or lower') return 'higher_lower';
+  if (normalizedCtx === 'player profile') return 'profile_account';
+
+  if (
+    selectedMode &&
+    FEEDBACK_CATEGORY_OPTIONS.some((opt) => opt.value === selectedMode)
+  ) {
+    return selectedMode;
+  }
+
+  return 'general';
+}
 
 export const FeedbackView: React.FC<FeedbackViewProps> = ({
   selectedMode,
@@ -87,7 +110,9 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
   onBackHome,
 }) => {
   const [activeType, setActiveType] = useState<FeedbackType>('bug');
-  const [targetMode, setTargetMode] = useState<FeedbackTargetMode>(selectedMode);
+  const [selectedCategory, setSelectedCategory] = useState<FeedbackTargetMode>(() =>
+    resolveInitialFeedbackCategory(selectedMode, previousContext),
+  );
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
@@ -114,6 +139,10 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
   const activeConfig =
     TYPE_CONFIGS.find((cfg) => cfg.id === activeType) ?? TYPE_CONFIGS[0];
 
+  const selectedCategoryLabel =
+    FEEDBACK_CATEGORY_OPTIONS.find((opt) => opt.value === selectedCategory)?.label ??
+    'General / Other';
+
   const trimmedLength = message.trim().length;
   const canSubmit =
     status !== 'sending' &&
@@ -130,7 +159,17 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
   };
 
   const handleDirectEmail = async () => {
-    const { copied } = await triggerContactEmail(`GoalLine — ${activeConfig.heading}`);
+    const draftBody = [
+      `Submission Type: ${activeConfig.label}`,
+      `Category / Mode: ${selectedCategoryLabel}`,
+      '',
+      message.trim() || '(Describe your feedback here)',
+    ].join('\n');
+
+    const { copied } = await triggerContactEmail(
+      `GoalLine — ${activeConfig.heading} [${selectedCategoryLabel}]`,
+      draftBody,
+    );
     if (emailToastTimerRef.current) clearTimeout(emailToastTimerRef.current);
     setEmailCopied(copied);
     if (copied) {
@@ -165,16 +204,13 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
     const result = await sendToTelegram({
       type: activeType,
       message,
-      targetMode: activeType === 'question' ? targetMode : selectedMode,
-      context:
-        activeType === 'question'
-          ? `Submitted from ${previousContext}`
-          : `${previousContext} · Active: ${MODE_LABELS[selectedMode]}`,
+      targetMode: selectedCategory,
+      context: `Category: ${selectedCategoryLabel} · Page: ${previousContext}`,
     });
 
     if (result.ok) {
       setStatus('sent');
-      setStatusMessage('Sent to Telegram');
+      setStatusMessage('Feedback sent! Thank you.');
       setMessage('');
       setCooldownSec(getRemainingFeedbackCooldownSec());
     } else {
@@ -233,48 +269,45 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
           })}
         </div>
 
-        {/* Active Type Heading + Subtle Context */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(148,163,184,0.12)] pb-4">
-          <div className="space-y-1">
+        {/* Active Type Heading + Category / Mode Selector */}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5 border-b border-[rgba(148,163,184,0.12)] pb-4">
+          <div className="space-y-1 min-w-0">
             <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
               {activeConfig.heading}
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">{activeConfig.description}</p>
           </div>
 
-          {activeType !== 'question' && (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-[rgba(148,163,184,0.16)] bg-[#0B0F17] px-2.5 py-1 text-[11px] font-mono text-[#94A3B8] shrink-0">
-              <span>Context:</span>
-              <span className="text-[#CBD5E1]">{MODE_LABELS[selectedMode]}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Submission Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {activeType === 'question' && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="feedback-target-mode"
-                className="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]"
-              >
-                Target Game Mode
-              </label>
+          <div className="w-full sm:w-56 shrink-0 space-y-1">
+            <label
+              htmlFor="feedback-category-select"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]"
+            >
+              Category / Mode
+            </label>
+            <div className="relative">
               <select
-                id="feedback-target-mode"
-                value={targetMode}
-                onChange={(e) => setTargetMode(e.target.value as FeedbackTargetMode)}
-                className="w-full sm:w-72 rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+                id="feedback-category-select"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as FeedbackTargetMode)}
+                className="w-full appearance-none rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] py-2.5 pl-3.5 pr-9 text-base sm:text-xs font-medium text-[#F8FAFC] hover:border-[rgba(148,163,184,0.4)] focus:border-[#A3E635] focus:outline-none min-h-[44px] cursor-pointer transition-colors"
               >
-                {MODE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                {FEEDBACK_CATEGORY_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value} className="bg-[#0B0F17] text-[#F8FAFC]">
                     {opt.label}
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]"
+                aria-hidden="true"
+              />
             </div>
-          )}
+          </div>
+        </div>
 
+        {/* Submission Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label
@@ -367,7 +400,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  <span>Send to Telegram</span>
+                  <span>Send Feedback</span>
                 </>
               )}
             </button>

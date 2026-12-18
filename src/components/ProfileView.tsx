@@ -176,6 +176,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const [bioInput, setBioInput] = useState(user?.bio ?? '');
   const [countryInput, setCountryInput] = useState(user?.country ?? '');
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
   const [detailsToast, setDetailsToast] = useState<string | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
@@ -320,67 +322,79 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     playerInputRef.current?.blur();
   };
 
-  const handleUsernameSubmit = (e: React.FormEvent) => {
+  const handleUsernameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || savingUsername) return;
     setUsernameFeedback(null);
+    setSavingUsername(true);
 
-    const res = updateUserUsername({
-      userId: user.id,
-      nextUsername: usernameInput,
-    });
-    if (!res.ok) {
-      setUsernameFeedback({ type: 'error', message: res.error });
-      return;
+    try {
+      const res = await updateUserUsername({
+        userId: user.id,
+        nextUsername: usernameInput,
+      });
+      if (!res.ok) {
+        setUsernameFeedback({ type: 'error', message: res.error });
+        return;
+      }
+      onSessionUpdated(res.session);
+      setUsernameFeedback({
+        type: 'success',
+        message: 'Username updated. Next change available in 30 days.',
+      });
+    } finally {
+      setSavingUsername(false);
     }
-    onSessionUpdated(res.session);
-    setUsernameFeedback({
-      type: 'success',
-      message: 'Username updated. Next change available in 30 days.',
-    });
   };
 
-  const handleSaveDetails = (e: React.FormEvent) => {
+  const handleSaveDetails = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || savingDetails) return;
     setDetailsError(null);
+    setSavingDetails(true);
 
-    const resolvedClub = clubQuery.trim()
-      ? clubQuery.trim() === favoriteClub
-        ? favoriteClub
-        : clubQuery.trim()
-      : '';
-    const resolvedClubMeta = resolvedClub
-      ? getClubLogoMeta(
-          resolvedClub.toLowerCase().replace(/\s+/g, '-'),
-          resolvedClub,
-        )
-      : null;
+    try {
+      const resolvedClub = clubQuery.trim()
+        ? clubQuery.trim() === favoriteClub
+          ? favoriteClub
+          : clubQuery.trim()
+        : '';
+      const resolvedClubMeta = resolvedClub
+        ? getClubLogoMeta(
+            resolvedClub.toLowerCase().replace(/\s+/g, '-'),
+            resolvedClub,
+          )
+        : null;
 
-    const resolvedPlayer = playerQuery.trim();
+      const resolvedPlayer = playerQuery.trim();
 
-    const res = updateUserProfileDetails({
-      userId: user.id,
-      favoriteClub: resolvedClub,
-      favoriteClubKey: resolvedClubMeta ? resolvedClubMeta.key : '',
-      favoritePlayer: resolvedPlayer,
-      bio: bioInput,
-      country: countryInput,
-    });
-    if (!res.ok) {
-      setDetailsError(res.error);
-      return;
+      const res = await updateUserProfileDetails({
+        userId: user.id,
+        favoriteClub: resolvedClub,
+        favoriteClubKey: resolvedClubMeta ? resolvedClubMeta.key : '',
+        favoritePlayer: resolvedPlayer,
+        bio: bioInput,
+        country: countryInput,
+      });
+      if (!res.ok) {
+        setDetailsError(res.error);
+        return;
+      }
+      onSessionUpdated(res.session);
+      setDetailsToast('Profile synced to cloud.');
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = setTimeout(() => {
+        setDetailsToast(null);
+        toastTimerRef.current = null;
+      }, 3400);
+    } finally {
+      setSavingDetails(false);
     }
-    onSessionUpdated(res.session);
-    setDetailsToast('Profile details saved.');
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setDetailsToast(null);
-      toastTimerRef.current = null;
-    }, 3400);
   };
+
+  const effectiveTotalXp = user ? Math.max(user.totalXp ?? 0, stats.totalPoints) : stats.totalPoints;
 
   const headerClubName = user?.favoriteClub?.trim() || '';
   const headerClubKey =
@@ -505,10 +519,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               <div className="min-w-0">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                  Total Points
+                  Total XP
                 </div>
                 <div className="mt-1 font-mono text-sm sm:text-base font-bold text-[#A3E635] tabular-nums">
-                  {stats.totalPoints.toLocaleString('en-US')} pts
+                  {effectiveTotalXp.toLocaleString('en-US')} XP
                 </div>
               </div>
 
@@ -722,8 +736,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Sign in to customize your Profile
                 </h2>
                 <p className="mx-auto max-w-md text-sm text-[#94A3B8]">
-                  Guest sessions reset when you leave. Create a free local account to save your
-                  username, favorite club, favorite footballer, bio, and match history.
+                  Guest sessions reset when you leave. Create a free account to sync your username,
+                  favorite club, favorite footballer, bio, and XP across devices.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
@@ -772,7 +786,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     </div>
                     <div className="py-2.5 flex items-center justify-between gap-3">
                       <dt className="text-[#94A3B8]">Storage</dt>
-                      <dd className="text-[#CBD5E1]">Local browser profile</dd>
+                      <dd className="text-[#CBD5E1]">Cloud synced profile</dd>
                     </div>
                   </dl>
 
@@ -859,13 +873,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
                   <button
                     type="submit"
-                    disabled={!cooldown.canChange}
+                    disabled={!cooldown.canChange || savingUsername}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/50 bg-[#0B0F17] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635] hover:text-[#0B0F17] disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-[#0B0F17] disabled:hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
                   >
                     <span>
-                      {cooldown.canChange
-                        ? 'Update Username'
-                        : `Locked (${cooldown.daysRemaining}d left)`}
+                      {!cooldown.canChange
+                        ? `Locked (${cooldown.daysRemaining}d left)`
+                        : savingUsername
+                          ? 'Updating Username...'
+                          : 'Update Username'}
                     </span>
                   </button>
                 </form>
@@ -1129,10 +1145,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <button
                     type="submit"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-2.5 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer"
+                    disabled={savingDetails}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-2.5 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <Check className="h-4 w-4" />
-                    <span>Save Changes</span>
+                    <span>{savingDetails ? 'Saving Changes...' : 'Save Changes'}</span>
                   </button>
 
                   {detailsToast && (

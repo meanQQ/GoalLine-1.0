@@ -119,7 +119,7 @@ export async function sendToTelegram(
   } catch {
     return {
       ok: false,
-      error: 'Network error while sending to Telegram. Check your connection and try again.',
+      error: 'Network error while sending feedback. Check your connection and try again.',
     };
   }
 }

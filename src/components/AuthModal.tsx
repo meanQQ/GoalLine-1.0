@@ -6,30 +6,30 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Info,
-  KeyRound,
   Lock,
   LogIn,
+  MailCheck,
   UserPlus,
   X,
 } from 'lucide-react';
 import {
   type AuthSession,
+  completePasswordRecovery,
   enterGuestSession,
-  findLocalAccount,
   logInWithCredentials,
-  resetLocalAccountPassword,
+  requestPasswordReset,
   signUpWithProfile,
 } from '../utils/auth';
 import { GoalLineBrand } from './GoalLineLogo';
-import { FounderVerifiedBadge } from './shared/FounderVerifiedBadge';
 
 interface AuthModalProps {
   isOpen: boolean;
   initialTab?: 'signup' | 'login';
   lockNotice?: string | null;
   allowClose: boolean;
+  recoveryUpdateMode?: boolean;
   onAuthenticated: (session: AuthSession) => void;
+  onRecoveryComplete?: () => void;
   onClose: () => void;
 }
 
@@ -38,7 +38,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialTab = 'signup',
   lockNotice = null,
   allowClose,
+  recoveryUpdateMode = false,
   onAuthenticated,
+  onRecoveryComplete,
   onClose,
 }) => {
   const [tab, setTab] = useState<'signup' | 'login'>(initialTab);
@@ -47,34 +49,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
-  const [identifier, setIdentifier] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Forgot password / local recovery state
-  const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
-  const [recoveryLookupState, setRecoveryLookupState] = useState<
-    'idle' | 'found' | 'not_found'
-  >('idle');
-  const [matchedUsername, setMatchedUsername] = useState<string | null>(null);
+  // Forgot password email request + recovery password update state
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoverySentTo, setRecoverySentTo] = useState<string | null>(null);
+
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
-  const [recoveryError, setRecoveryError] = useState<string | null>(null);
-  const [recoverySuccess, setRecoverySuccess] = useState<string | null>(null);
-
-  const resetRecoveryState = (prefill = '') => {
-    setRecoveryIdentifier(prefill);
-    setRecoveryLookupState('idle');
-    setMatchedUsername(null);
-    setNewPassword('');
-    setConfirmNewPassword('');
-    setShowNewPassword(false);
-    setRecoveryError(null);
-    setRecoverySuccess(null);
-  };
+  const [recoveryUpdateSuccess, setRecoveryUpdateSuccess] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -82,8 +72,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setShowGuestWarning(false);
     setShowRecoveryView(false);
     setErrorMsg(null);
+    setPendingConfirmationEmail(null);
     setPassword('');
-    resetRecoveryState('');
+    setRecoveryEmail('');
+    setRecoveryError(null);
+    setRecoverySentTo(null);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setShowNewPassword(false);
+    setRecoveryUpdateSuccess(false);
   }, [isOpen, initialTab]);
 
   useEffect(() => {
@@ -104,11 +101,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     if (submitting) return;
     setErrorMsg(null);
+    setPendingConfirmationEmail(null);
     setSubmitting(true);
     try {
       const res = await signUpWithProfile({ username, email, password });
       if (!res.ok) {
         setErrorMsg(res.error);
+        return;
+      }
+      if (res.needsEmailConfirmation) {
+        setPendingConfirmationEmail(res.email ?? email.trim().toLowerCase());
+        setPassword('');
         return;
       }
       onAuthenticated(res.session);
@@ -124,7 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const res = await logInWithCredentials({ identifier, password });
+      const res = await logInWithCredentials({ email: loginEmail, password });
       if (!res.ok) {
         setErrorMsg(res.error);
         return;
@@ -139,47 +142,46 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleOpenRecovery = () => {
     setErrorMsg(null);
     setPassword('');
-    resetRecoveryState(identifier.trim());
+    setRecoveryEmail(loginEmail.trim());
+    setRecoveryError(null);
+    setRecoverySentTo(null);
     setShowRecoveryView(true);
   };
 
   const handleBackToLogin = () => {
-    if (recoveryIdentifier.trim()) {
-      setIdentifier(recoveryIdentifier.trim());
+    if (recoveryEmail.trim()) {
+      setLoginEmail(recoveryEmail.trim());
     }
     setShowRecoveryView(false);
+    setPendingConfirmationEmail(null);
     setTab('login');
     setErrorMsg(null);
     setPassword('');
-    resetRecoveryState('');
-  };
-
-  const handleFindLocalAccount = (e: React.FormEvent) => {
-    e.preventDefault();
     setRecoveryError(null);
-    setRecoverySuccess(null);
-
-    const trimmed = recoveryIdentifier.trim();
-    if (!trimmed) {
-      setRecoveryError('Enter your email address or username.');
-      return;
-    }
-
-    const result = findLocalAccount(trimmed);
-    if (result.found) {
-      setMatchedUsername(result.username);
-      setRecoveryLookupState('found');
-    } else {
-      setMatchedUsername(null);
-      setRecoveryLookupState('not_found');
-    }
+    setRecoverySentTo(null);
   };
 
-  const handleResetLocalPasswordSubmit = async (e: React.FormEvent) => {
+  const handleSendResetEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setRecoveryError(null);
-    setRecoverySuccess(null);
+    setSubmitting(true);
+    try {
+      const res = await requestPasswordReset(recoveryEmail);
+      if (!res.ok) {
+        setRecoveryError(res.error);
+        return;
+      }
+      setRecoverySentTo(recoveryEmail.trim().toLowerCase());
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdateRecoveredPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setRecoveryError(null);
 
     if (newPassword.length < 6) {
       setRecoveryError('New password must be at least 6 characters.');
@@ -192,17 +194,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setSubmitting(true);
     try {
-      const res = await resetLocalAccountPassword({
-        identifier: recoveryIdentifier,
-        newPassword,
-      });
+      const res = await completePasswordRecovery(newPassword);
       if (!res.ok) {
         setRecoveryError(res.error);
         return;
       }
-      setRecoverySuccess(
-        `Local password updated for ${res.username}. Return to Log In to sign in.`,
-      );
+      setRecoveryUpdateSuccess(true);
       setNewPassword('');
       setConfirmNewPassword('');
     } finally {
@@ -237,17 +234,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               id="goalline-auth-title"
               className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC] pt-1"
             >
-              {showGuestWarning
-                ? 'Continue in Guest Mode?'
-                : showRecoveryView
-                  ? 'Reset Password'
-                  : tab === 'signup'
-                    ? 'Create Your Free Account'
-                    : 'Welcome Back'}
+              {recoveryUpdateMode
+                ? 'Set New Password'
+                : showGuestWarning
+                  ? 'Continue in Guest Mode?'
+                  : showRecoveryView
+                    ? 'Reset Password'
+                    : pendingConfirmationEmail
+                      ? 'Confirm Your Email'
+                      : tab === 'signup'
+                        ? 'Create Your Free Account'
+                        : 'Welcome Back'}
             </h2>
           </div>
 
-          {allowClose && (
+          {allowClose && !recoveryUpdateMode && (
             <button
               type="button"
               onClick={onClose}
@@ -259,14 +260,114 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
         </div>
 
-        {lockNotice && !showGuestWarning && !showRecoveryView && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#A3E635]/35 bg-[#A3E635]/10 px-3.5 py-2.5 text-xs leading-relaxed text-[#E2E8F0]">
-            <Lock className="h-4 w-4 text-[#A3E635] shrink-0 mt-0.5" />
-            <span>{lockNotice}</span>
-          </div>
-        )}
+        {lockNotice &&
+          !showGuestWarning &&
+          !showRecoveryView &&
+          !pendingConfirmationEmail &&
+          !recoveryUpdateMode && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-[#A3E635]/35 bg-[#A3E635]/10 px-3.5 py-2.5 text-xs leading-relaxed text-[#E2E8F0]">
+              <Lock className="h-4 w-4 text-[#A3E635] shrink-0 mt-0.5" />
+              <span>{lockNotice}</span>
+            </div>
+          )}
 
-        {showGuestWarning ? (
+        {recoveryUpdateMode ? (
+          <div className="space-y-4">
+            {recoveryUpdateSuccess ? (
+              <div className="space-y-4">
+                <div
+                  role="status"
+                  className="flex items-start gap-2.5 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-3 text-xs sm:text-sm leading-relaxed text-emerald-100"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0 mt-0.5" />
+                  <span>Password updated successfully. You are signed in and ready to play.</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRecoveryComplete?.();
+                    onClose();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px]"
+                >
+                  <span>Continue to GoalLine</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleUpdateRecoveredPassword} className="space-y-3.5">
+                {recoveryError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+                  >
+                    {recoveryError}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-update-new-password"
+                    className="block text-xs font-medium text-[#CBD5E1]"
+                  >
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="auth-update-new-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="At least 6 characters"
+                      className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] py-2.5 pl-3.5 pr-11 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-[#64748B] hover:text-[#F8FAFC] cursor-pointer"
+                    >
+                      {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-update-confirm-password"
+                    className="block text-xs font-medium text-[#CBD5E1]"
+                  >
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="auth-update-confirm-password"
+                    type={showNewPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-60 transition-colors cursor-pointer min-h-[44px]"
+                >
+                  <span>{submitting ? 'Saving Password...' : 'Update Password'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            )}
+          </div>
+        ) : showGuestWarning ? (
           <div className="space-y-5">
             <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-4 space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-amber-200">
@@ -316,15 +417,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
             </div>
           </div>
+        ) : pendingConfirmationEmail ? (
+          <div className="space-y-4">
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-4 text-xs sm:text-sm leading-relaxed text-emerald-100"
+            >
+              <MailCheck className="h-5 w-5 text-emerald-300 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-[#F8FAFC]">Check your inbox to verify</p>
+                <p>
+                  We sent a confirmation link to{' '}
+                  <span className="font-mono text-emerald-200">{pendingConfirmationEmail}</span>.
+                  Once confirmed, come back and log in.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLoginEmail(pendingConfirmationEmail);
+                setPendingConfirmationEmail(null);
+                setTab('login');
+                setErrorMsg(null);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px]"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>Go to Log In</span>
+            </button>
+          </div>
         ) : showRecoveryView ? (
           <div className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3.5 py-3 text-xs leading-relaxed text-[#E2E8F0]">
-              <Info className="h-4 w-4 text-sky-300 shrink-0 mt-0.5" />
-              <span>
-                Email password recovery will be enabled with online accounts. For local accounts
-                stored in this browser, you can reset your password here or create a new profile.
-              </span>
-            </div>
+            <p className="text-xs sm:text-sm leading-relaxed text-[#94A3B8]">
+              Enter the email address for your GoalLine account and we&apos;ll send you a password
+              reset link.
+            </p>
 
             {recoveryError && (
               <div
@@ -335,14 +464,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
-            {recoverySuccess ? (
+            {recoverySentTo ? (
               <div className="space-y-4">
                 <div
                   role="status"
                   className="flex items-start gap-2.5 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-3 text-xs sm:text-sm leading-relaxed text-emerald-100"
                 >
                   <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0 mt-0.5" />
-                  <span>{recoverySuccess}</span>
+                  <span>
+                    If an account exists for{' '}
+                    <span className="font-mono text-emerald-200">{recoverySentTo}</span>, a password
+                    reset email is on its way.
+                  </span>
                 </div>
 
                 <button
@@ -355,144 +488,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </div>
             ) : (
-              <>
-                <form onSubmit={handleFindLocalAccount} className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="auth-recovery-identifier"
-                      className="block text-xs font-medium text-[#CBD5E1]"
-                    >
-                      Email or Username
-                    </label>
-                    <input
-                      id="auth-recovery-identifier"
-                      type="text"
-                      required
-                      autoComplete="username"
-                      value={recoveryIdentifier}
-                      onChange={(e) => {
-                        setRecoveryIdentifier(e.target.value);
-                        if (recoveryLookupState !== 'idle') {
-                          setRecoveryLookupState('idle');
-                          setMatchedUsername(null);
-                          setRecoveryError(null);
-                        }
-                      }}
-                      placeholder="you@example.com or username"
-                      className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
-                    />
-                  </div>
-
-                  {recoveryLookupState !== 'found' && (
-                    <button
-                      type="submit"
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px]"
-                    >
-                      <KeyRound className="h-4 w-4" />
-                      <span>Check Browser Account</span>
-                    </button>
-                  )}
-                </form>
-
-                {recoveryLookupState === 'found' && matchedUsername && (
-                  <form
-                    onSubmit={handleResetLocalPasswordSubmit}
-                    className="space-y-3 rounded-xl border border-[#A3E635]/30 bg-[#0B0F17]/75 p-4"
+              <form onSubmit={handleSendResetEmail} className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-recovery-email"
+                    className="block text-xs font-medium text-[#CBD5E1]"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#CBD5E1]">
-                      <span>Local profile found:</span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#F8FAFC]">
-                        <span>{matchedUsername}</span>
-                        <FounderVerifiedBadge username={matchedUsername} size="sm" />
-                      </span>
-                    </div>
+                    Email
+                  </label>
+                  <input
+                    id="auth-recovery-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={recoveryEmail}
+                    onChange={(e) => {
+                      setRecoveryEmail(e.target.value);
+                      if (recoveryError) setRecoveryError(null);
+                    }}
+                    placeholder="you@example.com"
+                    className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+                  />
+                </div>
 
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="auth-recovery-new-password"
-                        className="block text-xs font-medium text-[#CBD5E1]"
-                      >
-                        New Password
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="auth-recovery-new-password"
-                          type={showNewPassword ? 'text' : 'password'}
-                          required
-                          minLength={6}
-                          autoComplete="new-password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="At least 6 characters"
-                          className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] py-2.5 pl-3.5 pr-11 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPassword((prev) => !prev)}
-                          aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-[#64748B] hover:text-[#F8FAFC] cursor-pointer"
-                        >
-                          {showNewPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="auth-recovery-confirm-password"
-                        className="block text-xs font-medium text-[#CBD5E1]"
-                      >
-                        Confirm New Password
-                      </label>
-                      <input
-                        id="auth-recovery-confirm-password"
-                        type={showNewPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        autoComplete="new-password"
-                        value={confirmNewPassword}
-                        onChange={(e) => setConfirmNewPassword(e.target.value)}
-                        placeholder="Repeat new password"
-                        className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-60 transition-colors cursor-pointer min-h-[44px]"
-                    >
-                      <span>{submitting ? 'Updating Password...' : 'Reset Local Password'}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </form>
-                )}
-
-                {recoveryLookupState === 'not_found' && (
-                  <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs text-amber-100 leading-relaxed">
-                    <p>
-                      No local account matching that email or username is stored in this browser.
-                      You can check your spelling or create a new profile.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowRecoveryView(false);
-                        setTab('signup');
-                        setErrorMsg(null);
-                        resetRecoveryState('');
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-amber-300/40 bg-[#0B0F17] px-3.5 py-2.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
-                    >
-                      <UserPlus className="h-3.5 w-3.5 text-[#A3E635]" />
-                      <span>Create New Profile</span>
-                    </button>
-                  </div>
-                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-4 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-60 transition-colors cursor-pointer min-h-[44px]"
+                >
+                  <span>{submitting ? 'Sending Reset Link...' : 'Send Reset Email'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
 
                 <button
                   type="button"
@@ -502,7 +528,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <ArrowLeft className="h-4 w-4" />
                   <span>Back to Log In</span>
                 </button>
-              </>
+              </form>
             )}
           </div>
         ) : (
@@ -632,17 +658,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ) : (
               <form onSubmit={handleLogInSubmit} className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <label htmlFor="auth-login-identifier" className="block text-xs font-medium text-[#CBD5E1]">
-                    Email or Username
+                  <label htmlFor="auth-login-email" className="block text-xs font-medium text-[#CBD5E1]">
+                    Email
                   </label>
                   <input
-                    id="auth-login-identifier"
-                    type="text"
+                    id="auth-login-email"
+                    type="email"
                     required
-                    autoComplete="username"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="you@example.com or username"
+                    autoComplete="email"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="you@example.com"
                     className="w-full rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
                   />
                 </div>
@@ -710,7 +736,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
 
             <p className="text-center text-[11px] leading-relaxed text-[#94A3B8]">
-              Free accounts save career stats, match history, and unlock all daily challenges.
+              Free accounts sync your profile, XP, match history, and unlock all daily challenges across devices.
             </p>
           </div>
         )}

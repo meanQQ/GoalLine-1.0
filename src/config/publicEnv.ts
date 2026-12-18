@@ -15,9 +15,31 @@ function sanitizeHttpUrl(value: string): string {
 }
 
 export const PUBLIC_ENV = {
-  adsenseClient: readPublicEnv(import.meta.env.VITE_ADSENSE_CLIENT),
-  adsenseSlotHub: readPublicEnv(import.meta.env.VITE_ADSENSE_SLOT_HUB),
-  adsenseSlotModes: readPublicEnv(import.meta.env.VITE_ADSENSE_SLOT_MODES),
-  adsenseSlotSummary: readPublicEnv(import.meta.env.VITE_ADSENSE_SLOT_SUMMARY),
-  supportUrl: sanitizeHttpUrl(readPublicEnv(import.meta.env.VITE_SUPPORT_URL)),
+  adsenseClient: readPublicEnv(
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_ADSENSE_CLIENT
+      : '',
+  ),
+  adsenseSlotHub: readPublicEnv(
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_ADSENSE_SLOT_HUB
+      : '',
+  ),
+  adsenseSlotModes: readPublicEnv(
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_ADSENSE_SLOT_MODES
+      : '',
+  ),
+  adsenseSlotSummary: readPublicEnv(
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? import.meta.env.VITE_ADSENSE_SLOT_SUMMARY
+      : '',
+  ),
+  supportUrl: sanitizeHttpUrl(
+    readPublicEnv(
+      typeof import.meta !== 'undefined' && import.meta.env
+        ? import.meta.env.VITE_SUPPORT_URL
+        : '',
+    ),
+  ),
 } as const;
