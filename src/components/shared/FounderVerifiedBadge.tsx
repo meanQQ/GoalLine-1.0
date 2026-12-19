@@ -1,11 +1,12 @@
 import React from 'react';
 
-export type VerifiedRoleLabel = 'Official Founder' | 'Official Admin';
+export type VerifiedRoleLabel = 'Official Founder' | 'Official Admin' | 'Verified player';
 
 export function getVerifiedRoleLabel(username?: string | null): VerifiedRoleLabel | null {
-  const normalized = username?.trim().toUpperCase();
+  const normalized = username?.trim().replace(/\s+/g, ' ').toUpperCase();
   if (normalized === 'FOUNDER') return 'Official Founder';
   if (normalized === 'ADMIN') return 'Official Admin';
+  if (normalized === 'THE KING') return 'Verified player';
   return null;
 }
 
@@ -62,3 +63,5 @@ export const FounderVerifiedBadge: React.FC<FounderVerifiedBadgeProps> = ({
     </span>
   );
 };
+
+export const VerifiedBadge = FounderVerifiedBadge;
