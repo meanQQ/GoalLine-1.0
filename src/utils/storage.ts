@@ -20,9 +20,16 @@ import {
   mapRoundRecordToShareEmoji,
 } from './share';
 
+import {
+  type AudioMixerSettings,
+  DEFAULT_AUDIO_MIXER_SETTINGS,
+  sanitizeAudioMixerSettings,
+} from './sound';
+
 const STATS_SUFFIX = 'player_stats_v1';
 const RECENT_PROMPTS_SUFFIX = 'recent_prompts_v1';
 const SOUND_KEY = 'goalline_sound_enabled_v1';
+const AUDIO_MIXER_KEY = 'goalline_audio_mixer_v1';
 const HISTORY_SUFFIX = 'match_history_v1';
 const RECENT_MODES_SUFFIX = 'recent_modes_v1';
 const GUEST_STATS_MEM_KEY = 'guest_stats';
@@ -301,6 +308,33 @@ export function loadSoundEnabled(): boolean {
 export function saveSoundEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(SOUND_KEY, String(enabled));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAudioMixerSettings(): AudioMixerSettings {
+  try {
+    const rawMixer = localStorage.getItem(AUDIO_MIXER_KEY);
+    if (rawMixer) {
+      const parsed = JSON.parse(rawMixer) as Partial<AudioMixerSettings>;
+      return sanitizeAudioMixerSettings(parsed);
+    }
+    const legacyEnabled = loadSoundEnabled();
+    return {
+      ...DEFAULT_AUDIO_MIXER_SETTINGS,
+      masterMuted: !legacyEnabled,
+    };
+  } catch {
+    return { ...DEFAULT_AUDIO_MIXER_SETTINGS };
+  }
+}
+
+export function saveAudioMixerSettings(settings: AudioMixerSettings): void {
+  const clean = sanitizeAudioMixerSettings(settings);
+  try {
+    localStorage.setItem(AUDIO_MIXER_KEY, JSON.stringify(clean));
+    localStorage.setItem(SOUND_KEY, String(!clean.masterMuted && clean.masterVolume > 0));
   } catch {
     // ignore
   }

@@ -91,9 +91,13 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
   const [reportOpen, setReportOpen] = useState(false);
   const activeQuestion = questions[currentIndex];
   const isLastRound = currentIndex === questions.length - 1;
+  const resolvedActiveModeLabel =
+    activeQuestion && activeQuestion.type in MODE_LABELS
+      ? MODE_LABELS[activeQuestion.type as GameMode]
+      : MODE_LABELS[mode];
   const activeReportModeName: ReportableModeName = isDailyMatch
     ? 'Daily Quiz'
-    : (MODE_LABELS[mode] as ReportableModeName);
+    : (resolvedActiveModeLabel as ReportableModeName);
 
   // Enter advances to Next Round / Full-Time Summary once graded (for non-RareCall modes)
   useEffect(() => {
@@ -150,7 +154,7 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
             grade={currentGrade}
             roundNumber={currentIndex + 1}
             totalRounds={questions.length}
-            modeLabel={MODE_LABELS[mode]}
+            modeLabel={isDailyMatch ? 'Bonus · Rare Call' : MODE_LABELS.rare_call}
             isDailyMatch={isDailyMatch}
             records={records}
             runningScore={runningScore}
@@ -166,7 +170,7 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
   }
 
   return (
-    <main className="mx-auto max-w-[860px] px-4 pb-16 pt-4 sm:px-8 sm:pb-20 sm:pt-10 space-y-5 sm:space-y-6">
+    <main className="mx-auto max-w-[860px] px-3 pb-14 pt-3 sm:px-6 lg:px-8 sm:pb-20 sm:pt-10 space-y-4 sm:space-y-6">
       {/* Matchday Prime / Broadcast Match HUD */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
@@ -184,7 +188,7 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
                 <span className="text-[#CBD5E1]">{DAILY_STAGE_LABELS[activeQuestion.type]}</span>
               </>
             ) : (
-              <span>{MODE_LABELS[mode]}</span>
+              <span>{resolvedActiveModeLabel}</span>
             )}
           </div>
 
@@ -206,9 +210,10 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
           </div>
         </div>
 
-        {/* Multi-segment broadcast progress bar (5 or 10 rounds) */}
+        {/* Multi-segment broadcast progress bar */}
         <div
-          className={`grid gap-1.5 sm:gap-2 ${questions.length === 10 ? 'grid-cols-10' : 'grid-cols-5'}`}
+          className="grid gap-1.5 sm:gap-2"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, questions.length)}, minmax(0, 1fr))` }}
           aria-label="Match progress"
         >
           {questions.map((q, idx) => {

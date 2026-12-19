@@ -93,23 +93,23 @@ import {
 } from './utils/dailyQuiz';
 import { simulateMatchdayCrowd } from './utils/crowdSimulation';
 import { gradeRoundInstant } from './utils/instantGrader';
-import { soundFX } from './utils/sound';
+import { type AudioMixerSettings, soundFX } from './utils/sound';
 import {
   MODE_LABELS,
   appendRecentPrompts,
   computeRankTitle,
+  loadAudioMixerSettings,
   loadMatchHistory,
   loadPlayerStats,
   loadRecentPlayedModes,
   loadRecentPrompts,
-  loadSoundEnabled,
   markQuestionIdsSeen,
   mergeRecentPlayedModes,
   normalizePlayableModeSlug,
+  saveAudioMixerSettings,
   saveMatchToHistory,
   savePlayerStats,
   saveRecentPlayedModes,
-  saveSoundEnabled,
 } from './utils/storage';
 
 type AppScreen =
@@ -246,10 +246,10 @@ export default function App() {
     return initial;
   });
   const [higherLowerVariant, setHigherLowerVariant] = useState<HigherLowerVariant>('stats');
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-    const enabled = loadSoundEnabled();
-    soundFX.setEnabled(enabled);
-    return enabled;
+  const [audioMixer, setAudioMixer] = useState<AudioMixerSettings>(() => {
+    const loaded = loadAudioMixerSettings();
+    soundFX.setSettings(loaded);
+    return loaded;
   });
 
   // CET Daily Quiz availability & countdown state
@@ -357,9 +357,9 @@ export default function App() {
   }, [clearBroadcastTimers]);
 
   useEffect(() => {
-    soundFX.setEnabled(soundEnabled);
-    saveSoundEnabled(soundEnabled);
-  }, [soundEnabled]);
+    soundFX.setSettings(audioMixer);
+    saveAudioMixerSettings(audioMixer);
+  }, [audioMixer]);
 
   // Live 1s ticker for CET midnight rollover + countdown
   useEffect(() => {
@@ -422,8 +422,8 @@ export default function App() {
       });
   }, []);
 
-  const handleToggleSound = () => {
-    setSoundEnabled((prev) => !prev);
+  const handleChangeAudioMixer = (next: AudioMixerSettings) => {
+    setAudioMixer(next);
   };
 
   const triggerKickOffSequence = (
@@ -1147,12 +1147,12 @@ export default function App() {
           <TopBar
             activeTab={activeTab}
             isPlaying={screen === 'PLAYING'}
-            soundEnabled={soundEnabled}
+            audioMixer={audioMixer}
             dailyCompleted={Boolean(dailyResult)}
             authSession={authSession}
             onOpenAuthModal={(tab) => openAuthModal(tab ?? 'login', null)}
             onOpenProfile={() => handleNavigateTab('PROFILE', 'career')}
-            onToggleSound={handleToggleSound}
+            onChangeAudioMixer={handleChangeAudioMixer}
             onLeaveMatch={handleRequestReturnToHub}
             onSelectSearchItem={handleQuickSearchSelect}
             onNavigateTab={handleNavigateTab}

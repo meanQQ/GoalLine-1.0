@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Search, User, Volume2, VolumeX } from 'lucide-react';
+import { Search, User } from 'lucide-react';
 import type { SiteSearchItem } from '../data/siteSearchRegistry';
 import type { AuthSession } from '../utils/auth';
+import type { AudioMixerSettings } from '../utils/sound';
+import { AudioMixerPopover } from './AudioMixerPopover';
 import { GoalLineBrand } from './GoalLineLogo';
 import { QuickSearchModal } from './QuickSearchModal';
 import { FounderVerifiedBadge, getVerifiedRoleLabel } from './shared/FounderVerifiedBadge';
@@ -15,12 +17,12 @@ export type NavDestination =
 interface TopBarProps {
   activeTab: NavDestination | null;
   isPlaying: boolean;
-  soundEnabled: boolean;
+  audioMixer: AudioMixerSettings;
   dailyCompleted: boolean;
   authSession: AuthSession;
   onOpenAuthModal: (tab?: 'signup' | 'login') => void;
   onOpenProfile: () => void;
-  onToggleSound: () => void;
+  onChangeAudioMixer: (next: AudioMixerSettings) => void;
   onLeaveMatch: () => void;
   onSelectSearchItem: (item: SiteSearchItem) => void;
   onNavigateTab: (tab: NavDestination) => void;
@@ -37,12 +39,12 @@ function isEditableElement(target: EventTarget | null): boolean {
 export const TopBar: React.FC<TopBarProps> = ({
   activeTab,
   isPlaying,
-  soundEnabled,
+  audioMixer,
   dailyCompleted,
   authSession,
   onOpenAuthModal,
   onOpenProfile,
-  onToggleSound,
+  onChangeAudioMixer,
   onLeaveMatch,
   onSelectSearchItem,
   onNavigateTab,
@@ -204,26 +206,10 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              aria-pressed={soundEnabled}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-2 text-xs font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] min-w-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
-                soundEnabled
-                  ? 'border-[rgba(163,230,53,0.35)] bg-[#131A26] text-[#F8FAFC] hover:border-[#A3E635]/65 hover:bg-[#192232]'
-                  : 'border-[rgba(148,163,184,0.2)] bg-[#131A26] text-[#94A3B8] hover:border-[rgba(148,163,184,0.38)] hover:text-[#E2E8F0]'
-              }`}
-            >
-              {soundEnabled ? (
-                <Volume2 className="h-4 w-4 text-[#A3E635] shrink-0" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-[#64748B] shrink-0" />
-              )}
-              <span className="hidden lg:inline">
-                {soundEnabled ? 'Sound On' : 'Sound Off'}
-              </span>
-            </button>
+            <AudioMixerPopover
+              settings={audioMixer}
+              onChange={onChangeAudioMixer}
+            />
           </div>
         </div>
 

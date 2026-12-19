@@ -222,6 +222,7 @@ export const RARE_CALL_ENTRIES_PART_2: CompactRarePromptInput[] = [
       ['Alexis Sanchez', 22, 'Barca 2011–14, Arsenal 2014–18', ['alexis', 'sanchez']],
       ['Pierre-Emerick Aubameyang', 28, 'Arsenal 2018–22, Barca 2022', ['aubameyang']],
       ['Wojciech Szczesny', 34, 'Arsenal 2009–17, Barca 2024–', ['szczesny']],
+      ['Gabriel Jesus', 36, 'Arsenal 2022–26, Barca 2026–', ['jesus']],
       ['Hector Bellerin', 42, 'Arsenal 2011–22, Barca 2022–23', ['bellerin']],
       ['Marc Overmars', 50, 'Arsenal 1997–00, Barca 2000–04', ['overmars']],
       ['Emmanuel Petit', 56, 'Arsenal 1997–00, Barca 2000–01', ['petit']],

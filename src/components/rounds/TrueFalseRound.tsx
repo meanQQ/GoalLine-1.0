@@ -167,7 +167,7 @@ export const TrueFalseRound: React.FC<TrueFalseRoundProps> = ({
                 : 'Verdict · Myth Exposed'
               : 'Fact Check'}
           </div>
-          <h2 className="font-display text-xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl leading-snug text-balance">
+          <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl leading-snug text-balance">
             “{question.statement}”
           </h2>
         </div>

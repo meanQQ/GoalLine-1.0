@@ -54,7 +54,7 @@ export const FootballIqRound: React.FC<FootballIqRoundProps> = ({
           <span className="font-mono tabular-nums text-[#CBD5E1]">200 pts</span>
         </div>
 
-        <h2 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl text-balance leading-snug">
+        <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl text-balance leading-snug">
           {question.prompt}
         </h2>
       </div>
@@ -90,7 +90,7 @@ export const FootballIqRound: React.FC<FootballIqRoundProps> = ({
               type="button"
               disabled={Boolean(grade) || isSubmitting}
               onClick={() => handleSelect(idx)}
-              className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3.5 sm:px-4 sm:py-4 text-left transition-all duration-150 cursor-pointer disabled:cursor-default min-h-[60px] focus-visible:outline-2 focus-visible:outline-[#A3E635] ${cardClass}`}
+              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border px-3.5 py-3.5 sm:px-4 sm:py-4 text-left transition-all duration-150 cursor-pointer disabled:cursor-default min-h-[60px] focus-visible:outline-2 focus-visible:outline-[#A3E635] ${cardClass}`}
             >
               <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                 <span

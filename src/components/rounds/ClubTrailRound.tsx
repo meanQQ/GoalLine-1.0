@@ -179,7 +179,7 @@ export const ClubTrailRound: React.FC<ClubTrailRoundProps> = ({
           </span>
         </div>
 
-        <h2 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl text-balance">
+        <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl leading-snug text-balance">
           Name this mystery club from the clues.
         </h2>
       </div>
@@ -358,7 +358,7 @@ export const ClubTrailRound: React.FC<ClubTrailRoundProps> = ({
           }
         />
       ) : (
-        <div className="rounded-xl border border-[rgba(148,163,184,0.18)] bg-[#0B0F17]/80 p-5 space-y-2.5">
+        <div className="rounded-xl border border-[rgba(148,163,184,0.18)] bg-[#0B0F17]/80 p-4 sm:p-5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-semibold">
               {grade.isCorrect ? (

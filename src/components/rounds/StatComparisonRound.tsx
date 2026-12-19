@@ -155,7 +155,7 @@ export const StatComparisonRound: React.FC<StatComparisonRoundProps> = ({
           <span className="font-mono tabular-nums text-[#CBD5E1]">200 pts</span>
         </div>
 
-        <h2 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl text-balance leading-snug">
+        <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl text-balance leading-snug">
           {question.prompt}
         </h2>
       </div>

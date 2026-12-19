@@ -71,7 +71,7 @@ export const ChronologyRound: React.FC<ChronologyRoundProps> = ({
           <span>Chronology · {question.topic}</span>
           <span className="font-mono tabular-nums text-[#CBD5E1]">Up to 200 pts</span>
         </div>
-        <h2 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl text-balance">
+        <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl leading-snug text-balance">
           {question.prompt}
         </h2>
         {!grade && (
@@ -152,7 +152,9 @@ export const ChronologyRound: React.FC<ChronologyRoundProps> = ({
             return (
               <div key={item.id} className="relative z-10 flex flex-col items-center gap-1">
                 <div
-                  className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border font-mono text-xs font-bold tabular-nums transition-all duration-200 ${nodeClass}`}
+                  className={`flex h-7 sm:h-8 items-center justify-center rounded-full border font-mono text-xs font-bold tabular-nums transition-all duration-200 ${
+                    grade ? 'min-w-[2.5rem] px-1.5 sm:min-w-[2.85rem] sm:px-2' : 'w-7 sm:w-8'
+                  } ${nodeClass}`}
                 >
                   {grade ? (
                     <span className="text-[10px] sm:text-[11px]">{item.year}</span>
@@ -188,7 +190,7 @@ export const ChronologyRound: React.FC<ChronologyRoundProps> = ({
               key={item.id}
               layout="position"
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className={`flex items-center justify-between gap-2.5 sm:gap-3 rounded-xl border p-3 sm:p-4 transition-colors ${borderClass}`}
+              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border p-3 sm:p-4 transition-colors ${borderClass}`}
             >
               <button
                 type="button"

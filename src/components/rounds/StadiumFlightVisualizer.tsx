@@ -434,61 +434,127 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
   );
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden bg-[#060A11] select-none"
-    >
-      {/* Full-viewport Stadium Sky + Floodlight Atmosphere */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 75% 45% at 50% 0%, rgba(30, 41, 59, 0.45) 0%, rgba(11, 15, 23, 0.92) 55%, #060A11 100%)',
-        }}
-      />
-      <div
-        className="absolute -top-24 left-[8%] h-[420px] w-[420px] rounded-full blur-[120px] animate-floodlight"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(163,230,53,0.11) 0%, rgba(16,185,129,0.05) 48%, transparent 72%)',
-        }}
-      />
-      <div
-        className="absolute -top-24 right-[8%] h-[420px] w-[420px] rounded-full blur-[120px] animate-ambient-drift"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(226,232,240,0.09) 0%, rgba(20,184,166,0.06) 45%, transparent 72%)',
-        }}
-      />
+    <div className="flex flex-col gap-3 sm:gap-4 w-full select-none">
+      {/* Distance & Rarity Tier Callout — sits cleanly above the pitch, never overlapping the question card */}
+      {targetMeters !== null && (() => {
+        const activeMeta =
+          tier && tier !== 'Timeout' ? TIER_CALLOUT_META[tier] : TIER_CALLOUT_META['Tap-In'];
+        const pointsEarnedLive = displayMeters >= 99 ? 200 : displayMeters * 2;
 
-      {/* Seamless Lower Turf Ground Extension */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-[36%]"
-        style={{
-          background: 'linear-gradient(180deg, #091711 0%, #07130D 55%, #050D09 100%)',
-        }}
-      />
+        if (!hasLanded) {
+          return (
+            <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border border-[rgba(148,163,184,0.3)] bg-[#0B0F17]/92 px-3.5 py-2 sm:px-4 sm:py-2.5 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)]">
+              <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
+                {flightProgress > 0 ? 'In Flight' : 'Approach'}
+              </span>
+              <span className="h-3.5 w-px bg-white/15" aria-hidden="true" />
+              <span className="font-mono text-2xl sm:text-3xl font-extrabold text-[#A3E635] tabular-nums leading-none">
+                {displayMeters}m
+              </span>
+              <span className="font-mono text-xs sm:text-sm font-semibold text-[#E2E8F0] tabular-nums">
+                +{pointsEarnedLive} pts
+              </span>
+            </div>
+          );
+        }
 
-      {/* Full-Width Responsive Stadium & Ball-Flight Arena Stage */}
-      <div className="absolute inset-0 flex items-center justify-center pt-52 pb-22 sm:pt-60 sm:pb-24 overflow-hidden">
-        <div className="relative w-full h-full max-h-[560px]">
-          {/* Camera-Driven Zoom/Shake Layer */}
-          <div
-            className="w-full h-full will-change-transform"
-            style={{
-              transformOrigin: '7.5% 75%',
-              transform: `translate(${camShakeX.toFixed(2)}px, ${camShakeY.toFixed(
-                2,
-              )}px) scale(${camScale.toFixed(4)})`,
-            }}
-          >
-            <svg
-              viewBox="0 0 1200 430"
-              preserveAspectRatio="xMidYMid meet"
-              className="w-full h-full"
-              role="img"
-              aria-label="Full-screen stadium ball-flight distance arena from 0m to 100m"
+        return (
+          <div className="mx-auto w-fit max-w-full">
+            <div
+              key={`landed-${activeMeters}-${tier ?? 'none'}`}
+              className="animate-callout-pop flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:gap-5 rounded-2xl border bg-[#0B0F17]/95 px-3.5 py-2.5 sm:px-6 sm:py-3.5 backdrop-blur-md"
+              style={{
+                borderColor: activeMeta.borderColor,
+                boxShadow: activeMeta.glowShadow,
+              }}
             >
+              {/* Large High-Contrast Distance Readout */}
+              <div className="flex items-baseline gap-0.5 sm:gap-1 pr-3 sm:pr-5 border-r border-white/12">
+                <span
+                  className="font-mono text-2xl sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none text-[#FFFFFF]"
+                  style={{ textShadow: `0 0 22px ${activeMeta.borderColor}` }}
+                >
+                  {displayMeters}
+                </span>
+                <span
+                  className="font-mono text-base sm:text-xl font-bold leading-none"
+                  style={{ color: activeMeta.accentHex }}
+                >
+                  m
+                </span>
+              </div>
+
+              {/* Prominent Rarity Tier Badge + Points */}
+              <div className="flex flex-col items-start gap-0.5 sm:gap-1">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span
+                    className="inline-flex items-center rounded-md border px-2 py-0.5 font-display text-[11px] sm:text-sm font-extrabold uppercase tracking-wider"
+                    style={{
+                      backgroundColor: activeMeta.badgeBg,
+                      borderColor: activeMeta.borderColor,
+                      color: activeMeta.badgeText,
+                    }}
+                  >
+                    {activeMeta.title}
+                  </span>
+                  <span className="font-mono text-xs sm:text-base font-bold text-[#F8FAFC] tabular-nums">
+                    +{pointsEarnedLive} pts
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
+                  {activeMeta.subtitle}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Responsive Stadium & Ball-Flight Pitch Stage */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative w-full overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.18)] bg-[#060A11] shadow-[0_18px_48px_-20px_rgba(0,0,0,0.9)] aspect-[1200/430] min-h-[180px] sm:min-h-[240px]"
+      >
+        {/* Seamless Stadium Sky + Turf Backdrop */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, #060A11 0%, #0D1524 52%, #091711 66%, #07130D 100%)',
+          }}
+        />
+        <div
+          className="absolute -top-16 left-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[90px] animate-floodlight"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(163,230,53,0.13) 0%, rgba(16,185,129,0.05) 50%, transparent 74%)',
+          }}
+        />
+        <div
+          className="absolute -top-16 right-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[90px] animate-ambient-drift"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(226,232,240,0.1) 0%, rgba(20,184,166,0.06) 46%, transparent 74%)',
+          }}
+        />
+
+        {/* Camera-Driven Zoom/Shake Layer */}
+        <div
+          className="relative z-10 w-full h-full flex items-center justify-center will-change-transform"
+          style={{
+            transformOrigin: '7.5% 75%',
+            transform: `translate(${camShakeX.toFixed(2)}px, ${camShakeY.toFixed(
+              2,
+            )}px) scale(${camScale.toFixed(4)})`,
+          }}
+        >
+          <svg
+            viewBox="0 0 1200 430"
+            preserveAspectRatio="xMidYMid meet"
+            className="w-full h-full"
+            role="img"
+            aria-label="Stadium ball-flight distance arena from 0m to 100m"
+          >
               <defs>
                 <linearGradient id="arenaSkyGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#070C14" stopOpacity="0" />
@@ -648,11 +714,11 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                     )}
                     <text
                       x={x}
-                      y="376"
+                      y="378"
                       textAnchor="middle"
                       fill={highlight ? '#A3E635' : '#94A3B8'}
-                      fontSize="13"
-                      fontWeight={highlight ? '700' : '500'}
+                      fontSize="16"
+                      fontWeight={highlight ? '700' : '600'}
                       fontFamily="JetBrains Mono, monospace"
                     >
                       {m}m
@@ -671,7 +737,7 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                 const metersPast = passed ? currentMetersExact - tierCfg.meters : 0;
                 const pulse = passed && !hasLanded ? clamp01(1 - metersPast / 14) : 0;
 
-                const pillWidth = tierCfg.label.length * 6.8 + 14;
+                const pillWidth = tierCfg.label.length * 7.8 + 16;
                 const pillX = tierCfg.align === 'left' ? tx - pillWidth - 7 : tx + 7;
 
                 return (
@@ -737,21 +803,21 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                         x="0"
                         y="0"
                         width={pillWidth}
-                        height="18"
+                        height="20"
                         rx="4"
                         fill={passed ? tierCfg.accent : '#0B0F17'}
-                        fillOpacity={passed ? 0.96 : 0.78}
-                        stroke={passed ? tierCfg.accent : 'rgba(148,163,184,0.28)'}
+                        fillOpacity={passed ? 0.96 : 0.82}
+                        stroke={passed ? tierCfg.accent : 'rgba(148,163,184,0.32)'}
                         strokeWidth="1"
                       />
                       <text
                         x={pillWidth / 2}
-                        y="12.5"
+                        y="14"
                         textAnchor="middle"
-                        fill={passed ? '#0B0F17' : '#94A3B8'}
-                        fontSize="9.5"
+                        fill={passed ? '#0B0F17' : '#CBD5E1'}
+                        fontSize="11"
                         fontWeight="700"
-                        letterSpacing="0.8"
+                        letterSpacing="0.7"
                         fontFamily="JetBrains Mono, monospace"
                       >
                         {tierCfg.label}
@@ -1096,82 +1162,6 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                 </g>
               )}
             </svg>
-          </div>
-
-          {/* Centered Non-Zoomed Distance & Rarity Tier Callout */}
-          {targetMeters !== null && (() => {
-            const activeMeta =
-              tier && tier !== 'Timeout' ? TIER_CALLOUT_META[tier] : TIER_CALLOUT_META['Tap-In'];
-            const pointsEarnedLive = displayMeters >= 99 ? 200 : displayMeters * 2;
-
-            if (!hasLanded) {
-              return (
-                <div className="pointer-events-none absolute top-1 sm:top-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3.5 rounded-xl border border-[rgba(148,163,184,0.3)] bg-[#0B0F17]/88 px-4 py-2 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)]">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
-                    {flightProgress > 0 ? 'In Flight' : 'Approach'}
-                  </span>
-                  <span className="h-3.5 w-px bg-white/15" aria-hidden="true" />
-                  <span className="font-mono text-2xl sm:text-3xl font-extrabold text-[#A3E635] tabular-nums leading-none">
-                    {displayMeters}m
-                  </span>
-                  <span className="font-mono text-xs sm:text-sm font-semibold text-[#E2E8F0] tabular-nums">
-                    +{pointsEarnedLive} pts
-                  </span>
-                </div>
-              );
-            }
-
-            return (
-              <div className="pointer-events-none absolute top-1 sm:top-2 left-1/2 -translate-x-1/2 z-10 w-max max-w-[92vw]">
-                <div
-                  key={`landed-${activeMeters}-${tier ?? 'none'}`}
-                  className="animate-callout-pop flex items-center gap-3.5 sm:gap-5 rounded-2xl border bg-[#0B0F17]/94 px-4 py-3 sm:px-6 sm:py-3.5 backdrop-blur-md"
-                  style={{
-                    borderColor: activeMeta.borderColor,
-                    boxShadow: activeMeta.glowShadow,
-                  }}
-                >
-                  {/* Large High-Contrast Distance Readout */}
-                  <div className="flex items-baseline gap-1 pr-3.5 sm:pr-5 border-r border-white/12">
-                    <span
-                      className="font-mono text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums leading-none text-[#FFFFFF]"
-                      style={{ textShadow: `0 0 22px ${activeMeta.borderColor}` }}
-                    >
-                      {displayMeters}
-                    </span>
-                    <span
-                      className="font-mono text-lg sm:text-2xl font-bold leading-none"
-                      style={{ color: activeMeta.accentHex }}
-                    >
-                      m
-                    </span>
-                  </div>
-
-                  {/* Prominent Rarity Tier Badge + Points */}
-                  <div className="flex flex-col items-start gap-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="inline-flex items-center rounded-md border px-2.5 py-0.5 font-display text-xs sm:text-sm font-extrabold uppercase tracking-wider"
-                        style={{
-                          backgroundColor: activeMeta.badgeBg,
-                          borderColor: activeMeta.borderColor,
-                          color: activeMeta.badgeText,
-                        }}
-                      >
-                        {activeMeta.title}
-                      </span>
-                      <span className="font-mono text-sm sm:text-base font-bold text-[#F8FAFC] tabular-nums">
-                        +{pointsEarnedLive} pts
-                      </span>
-                    </div>
-                    <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-                      {activeMeta.subtitle}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
         </div>
       </div>
     </div>

@@ -287,42 +287,42 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
   return (
     <div
       onPointerDown={ensureAmbienceActive}
-      className="relative flex flex-col justify-between w-full min-h-[calc(100dvh-64px)] overflow-hidden"
+      className="relative w-full min-h-[calc(100dvh-64px)] bg-[#060A11]"
     >
-      {/* Full-Screen Stadium Arena & Ball-Flight Canvas */}
-      <StadiumFlightVisualizer
-        targetMeters={targetMeters}
-        tier={activeTier}
-        isFlying={isFlying}
-        answerName={activeOption?.name ?? null}
-        onFlightComplete={handleFlightComplete}
+      {/* Subtle Passive Arena Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(30, 41, 59, 0.42) 0%, rgba(163, 230, 53, 0.05) 45%, transparent 78%)',
+        }}
       />
 
-      {/* Top Scoreboard Question Plaque + Compact Match HUD */}
-      <div className="relative z-20 mx-auto w-full max-w-4xl px-3.5 pt-3.5 sm:px-6 sm:pt-5 space-y-3">
-        {/* Compact Match Progress Strip */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-[#94A3B8]">
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono text-sm font-bold text-[#F8FAFC] tabular-nums">
-                0{roundNumber} / 0{totalRounds}
+      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3 pb-6 sm:pt-5 sm:pb-8">
+        {/* 1. Progress Bar & Stats Header */}
+        <div className="space-y-2 w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+              <span className="font-mono text-xs sm:text-sm font-bold text-[#F8FAFC] tabular-nums shrink-0">
+                {String(roundNumber).padStart(2, '0')} / {String(totalRounds).padStart(2, '0')}
               </span>
               <span aria-hidden="true">·</span>
-              <span>{modeLabel}</span>
+              <span className="truncate">{modeLabel}</span>
               {notice && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#CBD5E1]">{notice}</span>
+                  <span className="text-[#CBD5E1] truncate">{notice}</span>
                 </>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5 font-mono text-sm text-[#CBD5E1] tabular-nums">
-                <Flame className="h-4 w-4 text-[#A3E635]" />
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              <div className="flex items-center gap-1 font-mono text-xs sm:text-sm text-[#CBD5E1] tabular-nums">
+                <Flame className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#A3E635]" />
                 <span>{matchStreak}</span>
               </div>
-              <div className="font-mono text-sm font-bold text-[#A3E635] tabular-nums">
+              <div className="font-mono text-xs sm:text-sm font-bold text-[#A3E635] tabular-nums">
                 {runningScore} pts
               </div>
               <ReportIssueTriggerButton
@@ -333,7 +333,11 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5" aria-label="Match progress">
+          <div
+            className="grid gap-1.5"
+            style={{ gridTemplateColumns: `repeat(${Math.max(1, totalRounds)}, minmax(0, 1fr))` }}
+            aria-label="Match progress"
+          >
             {Array.from({ length: totalRounds }).map((_, idx) => {
               const pastRecord = records[idx];
               const isCurrent = idx === roundNumber - 1;
@@ -356,30 +360,36 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
           </div>
         </div>
 
-        {/* Top Broadcast Scoreboard Banner */}
-        <div className="overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.24)] bg-[#0B0F17]/82 backdrop-blur-md shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)]">
-          <div className="px-4 py-3.5 sm:px-7 sm:py-5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#94A3B8]">
-                <span className="font-semibold text-[#A3E635]">Rare Call</span>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#CBD5E1]">{question.topic}</span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums text-[#94A3B8]">
-                  Up to 1,000 pts per match
-                </span>
-              </div>
+        {/* 2. Question Card */}
+        <div className="w-full rounded-2xl border border-[rgba(148,163,184,0.22)] bg-[#0B0F17]/90 backdrop-blur-md shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)]">
+          <div className="px-3.5 py-3 sm:px-6 sm:py-4 space-y-1.5 sm:space-y-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-[#94A3B8]">
+              <span className="font-semibold text-[#A3E635]">Rare Call</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#CBD5E1]">{question.topic}</span>
+              <span aria-hidden="true" className="hidden min-[400px]:inline">·</span>
+              <span className="font-mono tabular-nums text-[#94A3B8] hidden min-[400px]:inline">
+                Up to 1,000 pts per match
+              </span>
             </div>
 
-            <h2 className="font-display text-xl font-bold tracking-tight text-[#F8FAFC] sm:text-3xl leading-snug text-balance">
+            <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl leading-snug text-balance">
               {question.prompt}
             </h2>
           </div>
         </div>
-      </div>
 
-      {/* Bottom-Docked Foreground Overlay (Strike Input / In-Flight / Post-Landing Result) */}
-      <div className="relative z-20 mx-auto w-full max-w-3xl px-3.5 pb-5 sm:px-6 sm:pb-8">
+        {/* 3 & 4. Distance Readout Badge (when active) + Stadium / Pitch Trajectory Scene */}
+        <StadiumFlightVisualizer
+          targetMeters={targetMeters}
+          tier={activeTier}
+          isFlying={isFlying}
+          answerName={activeOption?.name ?? null}
+          onFlightComplete={handleFlightComplete}
+        />
+
+        {/* 5. Answer Input / In-Flight Status / Post-Landing Result Card (always below pitch) */}
+        <div className="w-full max-w-3xl mx-auto">
         {!grade && !lockedOption && (
           <SmartAnswerInput
             variant="inline"
@@ -446,8 +456,8 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
 
         {/* Mid-Flight Broadcast Status Strip */}
         {lockedOption && !grade && (
-          <div className="mx-auto max-w-2xl rounded-2xl border border-[#A3E635]/40 bg-[#0B0F17]/84 px-5 py-4 backdrop-blur-md shadow-2xl flex items-center justify-between gap-4">
-            <div className="text-sm font-medium text-[#F8FAFC]">
+          <div className="mx-auto w-full rounded-2xl border border-[#A3E635]/40 bg-[#0B0F17]/92 px-4 py-3 sm:px-5 sm:py-3.5 backdrop-blur-md shadow-xl flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm font-medium text-[#F8FAFC] min-w-0">
               {rescuedMeta?.autoCorrectedFrom ? (
                 <>
                   Timeout auto-correct:{' '}
@@ -465,18 +475,18 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                 </>
               )}
             </div>
-            <span className="font-mono text-xs font-semibold text-[#A3E635] tabular-nums shrink-0">
+            <span className="font-mono text-[11px] font-semibold text-[#A3E635] tabular-nums shrink-0">
               IN FLIGHT
             </span>
           </div>
         )}
 
-        {/* Minimalist Post-Landing Result Insert */}
+        {/* Post-Landing Result Card */}
         {grade && (
-          <div className="rounded-2xl border border-[rgba(148,163,184,0.24)] bg-[#0B0F17]/88 px-4 py-3.5 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_24px_60px_-15px_rgba(0,0,0,0.92)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="rounded-2xl border border-[rgba(148,163,184,0.24)] bg-[#0B0F17]/92 px-3.5 py-3 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_20px_50px_-18px_rgba(0,0,0,0.92)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
               {grade.isCorrect ? (
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
                   {grade.rarityTier === 'GOAT' || grade.rarityTier === 'Worldie' ? (
                     <Trophy className="h-4 w-4 text-[#A3E635]" />
                   ) : (
@@ -484,13 +494,13 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                   )}
                 </span>
               ) : (
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
+                <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
                   <X className="h-4 w-4" />
                 </span>
               )}
 
-              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                <span className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] truncate">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                <span className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] break-words">
                   {grade.isCorrect ? grade.canonicalAnswer : 'Time Expired'}
                 </span>
 
@@ -500,7 +510,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
 
                 {grade.isCorrect && grade.rarityTier && grade.rarityTier !== 'Timeout' && (
                   <span
-                    className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wider ${RARITY_TIER_STYLES[grade.rarityTier].badgeClass}`}
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${RARITY_TIER_STYLES[grade.rarityTier].badgeClass}`}
                   >
                     {grade.rarityTier}
                   </span>
@@ -520,7 +530,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2 border-t border-[rgba(148,163,184,0.12)] sm:pt-0 sm:border-t-0">
               <div className="font-mono text-lg sm:text-xl font-bold text-[#A3E635] tabular-nums">
                 +{grade.pointsEarned} pts
               </div>
@@ -528,7 +538,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
               <button
                 type="button"
                 onClick={onNextRound}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] hover:shadow-[0_0_24px_-4px_rgba(163,230,53,0.5)] transition-all duration-200 cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#A3E635] px-5 py-2.5 sm:py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] hover:shadow-[0_0_24px_-4px_rgba(163,230,53,0.5)] transition-all duration-200 cursor-pointer min-h-[44px] whitespace-nowrap"
               >
                 <span>{isLastRound ? 'View Full-Time Summary' : 'Next Round'}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -536,7 +546,8 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
             </div>
           </div>
         )}
-        <DataDisclaimerNote className="text-center text-[#94A3B8]/80 drop-shadow-sm" />
+        <DataDisclaimerNote className="mt-3 text-center text-[#94A3B8]/80 drop-shadow-sm" />
+        </div>
       </div>
       <ReportIssueModal
         isOpen={reportOpen}
