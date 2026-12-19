@@ -1486,28 +1486,6 @@ export const FRANCE_AND_WORLD_PLAYERS: SharedPlayerRaw[] = [
     "ballonDorTop30": 3
   },
   {
-    "id": "antonio-silva",
-    "name": "Antonio Silva",
-    "aliases": [
-      "Silva",
-      "António Silva"
-    ],
-    "birthDate": "2003-10-30",
-    "team": "Benfica",
-    "teamCountry": "Portugal",
-    "teamContinent": "Europe",
-    "country": "Portugal",
-    "countryContinent": "Europe",
-    "shirtNumber": 4,
-    "marketValueMillions": 42,
-    "careerGoals": 9,
-    "careerAssists": 3,
-    "position": "CB",
-    "positionGroup": "DEF",
-    "trophies": 3,
-    "ballonDorTop30": 0
-  },
-  {
     "id": "morten-hjulmand",
     "name": "Morten Hjulmand",
     "aliases": [

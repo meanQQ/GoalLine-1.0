@@ -2864,7 +2864,7 @@ var FRANCE_AND_WORLD_PLAYERS = [
     "country": "Portugal",
     "countryContinent": "Europe",
     "shirtNumber": 17,
-    "marketValueMillions": 95,
+    "marketValueMillions": 140,
     "careerGoals": 40,
     "careerAssists": 38,
     "position": "CM",
@@ -4060,28 +4060,6 @@ var FRANCE_AND_WORLD_PLAYERS = [
     "ballonDorTop30": 3
   },
   {
-    "id": "antonio-silva",
-    "name": "Antonio Silva",
-    "aliases": [
-      "Silva",
-      "Ant\xF3nio Silva"
-    ],
-    "birthDate": "2003-10-30",
-    "team": "Benfica",
-    "teamCountry": "Portugal",
-    "teamContinent": "Europe",
-    "country": "Portugal",
-    "countryContinent": "Europe",
-    "shirtNumber": 4,
-    "marketValueMillions": 42,
-    "careerGoals": 9,
-    "careerAssists": 3,
-    "position": "CB",
-    "positionGroup": "DEF",
-    "trophies": 3,
-    "ballonDorTop30": 0
-  },
-  {
     "id": "morten-hjulmand",
     "name": "Morten Hjulmand",
     "aliases": [
@@ -4424,7 +4402,7 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "country": "Spain",
     "countryContinent": "Europe",
     "shirtNumber": 2,
-    "marketValueMillions": 45,
+    "marketValueMillions": 10,
     "careerGoals": 2,
     "careerAssists": 3,
     "position": "CB",
@@ -4867,6 +4845,49 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "position": "LW",
     "positionGroup": "FWD",
     "trophies": 1,
+    "ballonDorTop30": 0
+  },
+  {
+    "id": "thiago-pitarch",
+    "name": "Thiago Pitarch",
+    "aliases": [
+      "Pitarch"
+    ],
+    "birthDate": "2007-08-03",
+    "team": "Real Madrid",
+    "teamCountry": "Spain",
+    "teamContinent": "Europe",
+    "country": "Spain",
+    "countryContinent": "Europe",
+    "shirtNumber": 27,
+    "marketValueMillions": 18,
+    "careerGoals": 2,
+    "careerAssists": 3,
+    "position": "CM",
+    "positionGroup": "MID",
+    "trophies": 0,
+    "ballonDorTop30": 0
+  },
+  {
+    "id": "ferland-mendy",
+    "name": "Ferland Mendy",
+    "aliases": [
+      "Mendy",
+      "F. Mendy"
+    ],
+    "birthDate": "1995-06-08",
+    "team": "Real Madrid",
+    "teamCountry": "Spain",
+    "teamContinent": "Europe",
+    "country": "France",
+    "countryContinent": "Europe",
+    "shirtNumber": 23,
+    "marketValueMillions": 3.5,
+    "careerGoals": 11,
+    "careerAssists": 18,
+    "position": "LB",
+    "positionGroup": "DEF",
+    "trophies": 13,
     "ballonDorTop30": 0
   },
   {
@@ -7067,6 +7088,29 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "position": "RW",
     "positionGroup": "FWD",
     "trophies": 10,
+    "ballonDorTop30": 0
+  },
+  {
+    "id": "nico-paz",
+    "name": "Nico Paz",
+    "aliases": [
+      "Paz",
+      "Nicol\xE1s Paz",
+      "Nicolas Paz"
+    ],
+    "birthDate": "2004-09-08",
+    "team": "Como",
+    "teamCountry": "Italy",
+    "teamContinent": "Europe",
+    "country": "Argentina",
+    "countryContinent": "South America",
+    "shirtNumber": 10,
+    "marketValueMillions": 80,
+    "careerGoals": 24,
+    "careerAssists": 18,
+    "position": "CAM",
+    "positionGroup": "MID",
+    "trophies": 2,
     "ballonDorTop30": 0
   }
 ];
@@ -9787,13 +9831,13 @@ var PREMIER_LEAGUE_PLAYERS = [
       "Vicario"
     ],
     "birthDate": "1996-10-07",
-    "team": "Tottenham Hotspur",
-    "teamCountry": "England",
+    "team": "Juventus",
+    "teamCountry": "Italy",
     "teamContinent": "Europe",
     "country": "Italy",
     "countryContinent": "Europe",
     "shirtNumber": 1,
-    "marketValueMillions": 35,
+    "marketValueMillions": 12,
     "careerGoals": 0,
     "careerAssists": 0,
     "position": "GK",
@@ -11629,6 +11673,118 @@ var CHRONOLOGY_ENTRIES_PART_2 = [
       ["Leverkusen win first Bundesliga", 2024, "Unbeaten domestic campaign"],
       ["Crystal Palace win FA Cup", 2025, "Beat Man City 1\u20130 for first major trophy"],
       ["Spain win 48-team World Cup", 2026, "Beat Argentina 1\u20130 AET at MetLife"]
+    ]
+  },
+  {
+    id: "cur-chron-109",
+    topic: "First Ballon d'Or Wins",
+    prompt: "Order these players' first Ballon d'Or victories from earliest to latest.",
+    difficulty: 2,
+    note: "Ronaldo Naz\xE1rio (1997), Zinedine Zidane (1998), Ronaldinho (2005), Lionel Messi (2009).",
+    explanation: "Ronaldo Naz\xE1rio won his first Ballon d\u2019Or in 1997, followed by Zinedine Zidane in 1998, Ronaldinho in 2005, and Lionel Messi\u2019s first in 2009.",
+    events: [
+      ["Ronaldo Naz\xE1rio", 1997, "Youngest-ever Ballon d\u2019Or winner (aged 21)"],
+      ["Zinedine Zidane", 1998, "Led France to World Cup glory in Paris"],
+      ["Ronaldinho", 2005, "Iconic campaign with FC Barcelona"],
+      ["Lionel Messi", 2009, "First of his record eight Ballons d\u2019Or"]
+    ]
+  },
+  {
+    id: "cur-chron-110",
+    topic: "UEFA Champions League Finals",
+    prompt: "Order these UEFA Champions League finals from earliest to latest.",
+    difficulty: 2,
+    note: "AC Milan 4\u20130 Barcelona (1994), Real Madrid 3\u20130 Valencia (2000), Inter Milan 2\u20130 Bayern Munich (2010), Real Madrid 3\u20131 Liverpool (2018).",
+    explanation: "AC Milan routed Barcelona in Athens in 1994, Real Madrid beat Valencia in 2000, Inter Milan completed their treble in 2010, and Real Madrid beat Liverpool in Kyiv in 2018.",
+    events: [
+      ["AC Milan 4\u20130 Barcelona, Athens", 1994, "Massaro brace and Savi\u0107evi\u0107 lob stun Bar\xE7a"],
+      ["Real Madrid 3\u20130 Valencia", 2e3, "First single-nation final, staged in Paris"],
+      ["Inter Milan 2\u20130 Bayern Munich", 2010, "Diego Milito brace seals Italian treble"],
+      ["Real Madrid 3\u20131 Liverpool, Kyiv", 2018, "Gareth Bale overhead kick seals three-peat"]
+    ]
+  },
+  {
+    id: "cur-chron-111",
+    topic: "FIFA World Cup Hosts",
+    prompt: "Order these men\u2019s FIFA World Cup host nations from earliest to latest.",
+    difficulty: 1,
+    note: "France (1998), South Korea & Japan (2002), South Africa (2010), Qatar (2022).",
+    explanation: "France hosted in 1998, South Korea & Japan co-hosted in 2002, South Africa hosted Africa\u2019s first in 2010, and Qatar hosted in 2022.",
+    events: [
+      ["France", 1998, "Les Bleus lift the trophy on home soil"],
+      ["South Korea & Japan", 2002, "First co-hosted and Asian World Cup"],
+      ["South Africa", 2010, "First World Cup hosted in Africa"],
+      ["Qatar", 2022, "First World Cup in the Middle East"]
+    ]
+  },
+  {
+    id: "cur-chron-112",
+    topic: "Zlatan Ibrahimovi\u0107 Club Career",
+    prompt: "Order these clubs Zlatan Ibrahimovi\u0107 signed for from earliest to latest.",
+    difficulty: 2,
+    note: "Ajax (2001), Inter Milan (2006), Barcelona (2009), Paris Saint-Germain (2012).",
+    explanation: "Zlatan joined Ajax in 2001, signed for Inter Milan in 2006, transferred to Barcelona in 2009, and moved to Paris Saint-Germain in 2012.",
+    events: [
+      ["Ajax", 2001, "Joined from Malm\xF6 FF for Eredivisie breakthrough"],
+      ["Inter Milan", 2006, "Signed from Juventus; won three Serie A titles"],
+      ["Barcelona", 2009, "Arrived in high-profile swap from Inter"],
+      ["Paris Saint-Germain", 2012, "Became PSG\u2019s talisman in Ligue 1"]
+    ]
+  },
+  {
+    id: "cur-chron-113",
+    topic: "Football Rules & Tech Milestones",
+    prompt: "Order these football rules and officiating technology milestones from earliest to latest.",
+    difficulty: 2,
+    note: "Golden goal (1996), goal-line technology (2014), World Cup VAR (2018), UCL league phase (2024/25).",
+    explanation: "The golden goal debuted at major tournaments in 1996, goal-line tech hit the World Cup in 2014, VAR rolled out widely at Russia 2018, and the Champions League switched to the league-phase format in 2024/25.",
+    events: [
+      ["Golden goal introduced at major tournaments", 1996, "Oliver Bierhoff wins Euro 96 final in extra time"],
+      ["Goal-line technology at the World Cup", 2014, "First confirmed World Cup goal tech in Brazil"],
+      ["Widespread VAR at the World Cup", 2018, "Video assistant referee debuts across Russia 2018"],
+      ["Champions League league-phase format", 2024, "36-team Swiss-style phase replaces groups (2024/25)"]
+    ]
+  },
+  {
+    id: "cur-chron-114",
+    topic: "Maiden Champions League Titles",
+    prompt: "Order these clubs\u2019 maiden UEFA Champions League titles from earliest to latest.",
+    difficulty: 2,
+    note: "Borussia Dortmund (1997), FC Porto (2004), Chelsea (2012), Manchester City (2023).",
+    explanation: "Borussia Dortmund lifted their first European title in 1997, FC Porto won under Jos\xE9 Mourinho in 2004, Chelsea triumphed in 2012, and Manchester City won their maiden crown in 2023.",
+    events: [
+      ["Borussia Dortmund", 1997, "Beat Juventus 3\u20131 in Munich"],
+      ["FC Porto", 2004, "Mourinho\u2019s side defeated Monaco 3\u20130"],
+      ["Chelsea", 2012, "Defeated Bayern Munich on penalties in Munich"],
+      ["Manchester City", 2023, "Rodri winner beat Inter 1\u20130 in Istanbul"]
+    ]
+  },
+  {
+    id: "cur-chron-115",
+    topic: "FIFA & National Team Milestones",
+    prompt: "Order these FIFA World Cup and national team milestones from earliest to latest.",
+    difficulty: 2,
+    note: "First WC in Asia (2002), Iceland Euro debut (2016), first Nov\u2013Dec WC in Qatar (2022), 48-team WC (2026).",
+    explanation: "Japan & South Korea hosted Asia\u2019s first World Cup in 2002, Iceland made their major tournament debut at Euro 2016, Qatar staged the first November\u2013December World Cup in 2022, and the tournament expanded to 48 teams in 2026.",
+    events: [
+      ["First World Cup in Asia \u2014 Japan & South Korea", 2002, "Co-hosted across East Asia"],
+      ["Iceland\u2019s major tournament debut \u2014 Euro", 2016, "Reached quarter-finals after beating England"],
+      ["First November\u2013December World Cup \u2014 Qatar", 2022, "Moved to winter schedule in the Middle East"],
+      ["Expansion to 48 World Cup teams", 2026, "Expanded format across USA, Canada & Mexico"]
+    ]
+  },
+  {
+    id: "cur-chron-116",
+    topic: "El Cl\xE1sico Iconic Moments",
+    prompt: "Order these iconic El Cl\xE1sico moments from earliest to latest.",
+    difficulty: 2,
+    note: "Figo joins Real Madrid (2000), Bar\xE7a 5\u20130 Real Madrid (2010), Bar\xE7a 1\u20132 Real Madrid (2012), Bale Copa del Rey winner (2014).",
+    explanation: "Lu\xEDs Figo moved from Barcelona to Real Madrid in July 2000, Guardiola\u2019s Bar\xE7a beat Mourinho\u2019s Madrid 5\u20130 in November 2010, Real Madrid won 2\u20131 at Camp Nou in April 2012, and Gareth Bale won the 2014 Copa del Rey final.",
+    events: [
+      ["Lu\xEDs Figo joins Real Madrid", 2e3, "July 2000 \u2014 Direct transfer from Barcelona to Real Madrid, triggering the infamous pig\u2019s head reception at Camp Nou."],
+      ["Barcelona 5\u20130 Real Madrid", 2010, "29 Nov 2010, Camp Nou, La Liga \u2014 Guardiola\u2019s Bar\xE7a dominates Mourinho\u2019s first Cl\xE1sico."],
+      ["Barcelona 1\u20132 Real Madrid", 2012, "21 Apr 2012, Camp Nou, La Liga \u2014 Khedira and Ronaldo clinch a decisive title-race win."],
+      ["Gareth Bale Copa del Rey final winner vs Barcelona", 2014, "Iconic sideline sprint seals Real Madrid\u2019s 2\u20131 final victory in Valencia."]
     ]
   }
 ];
@@ -17023,7 +17179,7 @@ var RARE_CALL_ENTRIES_PART_3 = [
       ["Claudio Caniggia", 52, "Verona, Atalanta, Roma", ["caniggia"]],
       ["Daniel Passarella", 54, "Fiorentina, Inter", ["passarella"]],
       ["Roberto Ayala", 56, "Napoli, AC Milan", ["ayala"]],
-      ["Nicol\xE1s Gonz\xE1lez", 56, "Fiorentina, Juventus", ["nicolas gomez", "nico gonzalez"]],
+      ["Nicol\xE1s Gonz\xE1lez", 56, "Fiorentina, Juventus", ["nicolas gonzalez", "nico gonzalez"]],
       ["Giovanni Simeone", 58, "Genoa, Fiorentina, Cagliari, Verona, Napoli", ["cholito"]],
       ["Joaqu\xEDn Correa", 58, "Sampdoria, Lazio, Inter", ["tucu correa", "joaquin correa"]],
       ["Rodrigo Palacio", 60, "Genoa, Inter, Bologna", ["palacio"]],

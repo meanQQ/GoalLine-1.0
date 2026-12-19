@@ -504,6 +504,49 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "ballonDorTop30": 0
   },
   {
+    "id": "thiago-pitarch",
+    "name": "Thiago Pitarch",
+    "aliases": [
+      "Pitarch"
+    ],
+    "birthDate": "2007-08-03",
+    "team": "Real Madrid",
+    "teamCountry": "Spain",
+    "teamContinent": "Europe",
+    "country": "Spain",
+    "countryContinent": "Europe",
+    "shirtNumber": 27,
+    "marketValueMillions": 18,
+    "careerGoals": 2,
+    "careerAssists": 3,
+    "position": "CM",
+    "positionGroup": "MID",
+    "trophies": 0,
+    "ballonDorTop30": 0
+  },
+  {
+    "id": "ferland-mendy",
+    "name": "Ferland Mendy",
+    "aliases": [
+      "Mendy",
+      "F. Mendy"
+    ],
+    "birthDate": "1995-06-08",
+    "team": "Real Madrid",
+    "teamCountry": "Spain",
+    "teamContinent": "Europe",
+    "country": "France",
+    "countryContinent": "Europe",
+    "shirtNumber": 23,
+    "marketValueMillions": 3.5,
+    "careerGoals": 11,
+    "careerAssists": 18,
+    "position": "LB",
+    "positionGroup": "DEF",
+    "trophies": 13,
+    "ballonDorTop30": 0
+  },
+  {
     "id": "joan-garcia",
     "name": "Joan Garcia",
     "aliases": [
@@ -2701,6 +2744,29 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "position": "RW",
     "positionGroup": "FWD",
     "trophies": 10,
+    "ballonDorTop30": 0
+  },
+  {
+    "id": "nico-paz",
+    "name": "Nico Paz",
+    "aliases": [
+      "Paz",
+      "Nicolás Paz",
+      "Nicolas Paz"
+    ],
+    "birthDate": "2004-09-08",
+    "team": "Como",
+    "teamCountry": "Italy",
+    "teamContinent": "Europe",
+    "country": "Argentina",
+    "countryContinent": "South America",
+    "shirtNumber": 10,
+    "marketValueMillions": 80,
+    "careerGoals": 24,
+    "careerAssists": 18,
+    "position": "CAM",
+    "positionGroup": "MID",
+    "trophies": 2,
     "ballonDorTop30": 0
   }
 ];
