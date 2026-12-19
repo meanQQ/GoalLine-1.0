@@ -1,5 +1,8 @@
-import { SHARED_PLAYERS_POOL, getPlayerCareerGA } from '../data/players';
-import { resolveMysteryPlayerRecord } from '../services/llmPlayerLookup';
+import { getPlayerCareerGA } from '../data/players';
+import {
+  getActivePlayersPool,
+  resolvePlayerWithLiveAge,
+} from '../services/playersData';
 import type { HigherLowerVariant } from '../types/game';
 import type { SharedPlayer } from '../types/mysteryPlayer';
 import { fisherYatesShuffle, pickUnseenWithCycle } from './storage';
@@ -202,8 +205,8 @@ export function generateHigherLowerMatch(
   now: Date = new Date(),
   totalRounds: number = TOTAL_HIGHER_LOWER_ROUNDS,
 ): HigherLowerRound[] {
-  const pool: SharedPlayer[] = SHARED_PLAYERS_POOL.map((raw) =>
-    resolveMysteryPlayerRecord(raw, now),
+  const pool: SharedPlayer[] = getActivePlayersPool().map((raw) =>
+    resolvePlayerWithLiveAge(raw, now),
   );
   const igPool = pool.filter(
     (p) => typeof p.instagramFollowersMillions === 'number' && p.instagramFollowersMillions > 0,

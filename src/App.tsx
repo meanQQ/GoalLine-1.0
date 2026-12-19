@@ -18,6 +18,7 @@ import { ChooseUsernameModal } from './components/ChooseUsernameModal';
 import { DailyArchiveModal } from './components/DailyArchiveModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { isSupabaseConfigured } from './lib/supabase';
+import { hydratePlayersFromSupabase } from './services/playersData';
 import {
   type AuthSession,
   type PublicPlayerProfile,
@@ -317,6 +318,10 @@ export default function App() {
   useEffect(() => {
     return () => clearBroadcastTimers();
   }, [clearBroadcastTimers]);
+
+  useEffect(() => {
+    void hydratePlayersFromSupabase();
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {

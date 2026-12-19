@@ -12,6 +12,11 @@ import {
   normalizeName,
 } from '../../utils/instantGrader';
 import { soundFX } from '../../utils/sound';
+import {
+  DataReportModal,
+  DataReportToast,
+  ReportWrongDataButton,
+} from '../DataReportModal';
 import { SmartAnswerInput } from '../shared/SmartAnswerInput';
 
 interface ClubTrailRoundProps {
@@ -35,6 +40,8 @@ export const ClubTrailRound: React.FC<ClubTrailRoundProps> = ({
   const [cluesRevealed, setCluesRevealed] = useState(1);
   const [wrongGuesses, setWrongGuesses] = useState<string[]>([]);
   const [wrongFeedback, setWrongFeedback] = useState<string | null>(null);
+  const [dataReportOpen, setDataReportOpen] = useState(false);
+  const [reportToast, setReportToast] = useState<string | null>(null);
 
   const clubDictionary = useMemo(
     () => getClubEntityDictionary(question),
@@ -374,9 +381,28 @@ export const ClubTrailRound: React.FC<ClubTrailRoundProps> = ({
               +{grade.pointsEarned} pts
             </span>
           </div>
-          <p className="text-sm leading-relaxed text-[#CBD5E1]">{grade.feedback}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-sm leading-relaxed text-[#CBD5E1] flex-1 min-w-[200px]">
+              {grade.feedback}
+            </p>
+            <ReportWrongDataButton onClick={() => setDataReportOpen(true)} />
+          </div>
         </div>
       )}
+
+      <DataReportModal
+        isOpen={dataReportOpen}
+        playerId={question.id}
+        playerName={question.answer}
+        mode="club_trail"
+        onSuccess={(msg) => setReportToast(msg)}
+        onClose={() => setDataReportOpen(false)}
+      />
+
+      <DataReportToast
+        message={reportToast}
+        onDismiss={() => setReportToast(null)}
+      />
     </div>
   );
 };

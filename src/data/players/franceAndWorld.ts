@@ -290,7 +290,7 @@ export const FRANCE_AND_WORLD_PLAYERS: SharedPlayerRaw[] = [
     "country": "Portugal",
     "countryContinent": "Europe",
     "shirtNumber": 17,
-    "marketValueMillions": 95,
+    "marketValueMillions": 140,
     "careerGoals": 40,
     "careerAssists": 38,
     "position": "CM",

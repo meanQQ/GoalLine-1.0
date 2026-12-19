@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  Copy,
   Flame,
   Home,
   RotateCcw,
@@ -26,7 +27,20 @@ import {
 } from '../utils/higherLowerEngine';
 import { soundFX } from '../utils/sound';
 import { computeRankTitle, saveMatchToHistory } from '../utils/storage';
+import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
+import {
+  type ShareCopyDebugMeta,
+  buildCanonicalModeUrl,
+  copyShareTextWithDiagnostics,
+  formatHigherLowerShareText,
+} from '../utils/share';
 import { AdSlot } from './AdSlot';
+import { CopyFallbackModal } from './CopyFallbackModal';
+import {
+  DataReportModal,
+  DataReportToast,
+  ReportWrongDataButton,
+} from './DataReportModal';
 import { ReportIssueModal, ReportIssueTriggerButton } from './ReportIssueModal';
 import { DataDisclaimerNote } from './shared/DataDisclaimerNote';
 
@@ -54,6 +68,18 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
   const [bestStreak, setBestStreak] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [dataReportTarget, setDataReportTarget] = useState<{
+    playerId: string | null;
+    playerName: string;
+  } | null>(null);
+  const [reportToast, setReportToast] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyFallbackPayload, setCopyFallbackPayload] = useState<{
+    open: boolean;
+    text: string;
+    errorReason: string | null;
+    debugMeta?: ShareCopyDebugMeta;
+  }>({ open: false, text: '', errorReason: null });
 
   const poolCount = useMemo(() => SHARED_PLAYERS_POOL.length, []);
   const verifiedIgCount = useMemo(
@@ -220,6 +246,45 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
     const accuracy = rounds.length > 0 ? Math.round((scoreCount / rounds.length) * 100) : 0;
     const rank = computeRankTitle(scoreCount, rounds.length);
 
+    const handleCopyResult = async () => {
+      const shareUrl = buildCanonicalModeUrl('higher_lower');
+      const authState = getActiveUserId()
+        ? 'user'
+        : isGuestOrUnauthenticated()
+          ? 'guest'
+          : 'none';
+      const debugMeta: ShareCopyDebugMeta = {
+        modeSlug: 'higher_lower',
+        score: scoreCount,
+        maxScore: rounds.length,
+        result: `${rank} (${scoreCount}/${rounds.length})`,
+        timestamp: new Date().toISOString(),
+        authState,
+        historySource: 'live_match',
+        shareUrl,
+      };
+      const text = formatHigherLowerShareText({
+        variantTitle: variantMeta.title,
+        results,
+        scoreCount,
+        totalRounds: rounds.length,
+        rank,
+      });
+      const res = await copyShareTextWithDiagnostics(text, debugMeta);
+      if (res.ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2400);
+      } else {
+        setCopied(false);
+        setCopyFallbackPayload({
+          open: true,
+          text: res.payload || text,
+          errorReason: res.errorReason ?? 'Unable to write to clipboard automatically.',
+          debugMeta,
+        });
+      }
+    };
+
     return (
       <main className="mx-auto max-w-[920px] px-4 pb-16 pt-5 sm:px-8 sm:pb-20 sm:pt-10 space-y-6">
         {/* Concise End-of-Match Summary Card (No Chart) */}
@@ -289,6 +354,24 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Play Again</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyResult}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-4 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/50 transition-colors cursor-pointer min-h-[44px]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#A3E635]" />
+                    <span className="text-[#A3E635]">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    <span>Copy Result</span>
+                  </>
+                )}
               </button>
 
               <button
@@ -378,6 +461,15 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
                         <span>Miss</span>
                       </span>
                     )}
+                    <ReportWrongDataButton
+                      iconOnly
+                      onClick={() =>
+                        setDataReportTarget({
+                          playerId: item.playerB.id,
+                          playerName: `${item.playerA.name} vs ${item.playerB.name}`,
+                        })
+                      }
+                    />
                   </div>
                 </div>
               );
@@ -395,6 +487,28 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
           modeName={reportModeName}
           contextNote={contextNote}
           onClose={() => setReportOpen(false)}
+        />
+
+        <CopyFallbackModal
+          isOpen={copyFallbackPayload.open}
+          text={copyFallbackPayload.text}
+          errorReason={copyFallbackPayload.errorReason}
+          debugMeta={copyFallbackPayload.debugMeta}
+          onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
+        />
+
+        <DataReportModal
+          isOpen={Boolean(dataReportTarget)}
+          playerId={dataReportTarget?.playerId}
+          playerName={dataReportTarget?.playerName ?? ''}
+          mode="higher_lower"
+          onSuccess={(msg) => setReportToast(msg)}
+          onClose={() => setDataReportTarget(null)}
+        />
+
+        <DataReportToast
+          message={reportToast}
+          onDismiss={() => setReportToast(null)}
         />
       </main>
     );
@@ -680,7 +794,17 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
         {/* Post-Pick Feedback & Next Action */}
         {activeResult && (
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[rgba(148,163,184,0.14)] pt-5">
-            <div className="text-sm font-medium text-[#E2E8F0]">{activeResult.feedback}</div>
+            <div className="flex flex-wrap items-center gap-3 min-w-0">
+              <div className="text-sm font-medium text-[#E2E8F0]">{activeResult.feedback}</div>
+              <ReportWrongDataButton
+                onClick={() =>
+                  setDataReportTarget({
+                    playerId: activeResult.playerB.id,
+                    playerName: `${activeResult.playerA.name} vs ${activeResult.playerB.name}`,
+                  })
+                }
+              />
+            </div>
 
             <button
               type="button"
@@ -701,6 +825,20 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
         reportOnly
         modeName={reportModeName}
         onClose={() => setReportOpen(false)}
+      />
+
+      <DataReportModal
+        isOpen={Boolean(dataReportTarget)}
+        playerId={dataReportTarget?.playerId}
+        playerName={dataReportTarget?.playerName ?? ''}
+        mode="higher_lower"
+        onSuccess={(msg) => setReportToast(msg)}
+        onClose={() => setDataReportTarget(null)}
+      />
+
+      <DataReportToast
+        message={reportToast}
+        onDismiss={() => setReportToast(null)}
       />
     </main>
   );

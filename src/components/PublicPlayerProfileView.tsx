@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Award,
-  History,
   MapPin,
   Settings,
   Shield,
@@ -11,13 +10,11 @@ import {
   UserX,
   Zap,
 } from 'lucide-react';
-import { PLAYABLE_MODE_META, formatPlayedTimeAgo } from '../data/modesCatalog';
 import type { RecentPlayedMode } from '../types/game';
 import {
   type PublicPlayerProfile,
   fetchPublicPlayerProfile,
 } from '../utils/auth';
-import { mergeRecentPlayedModes } from '../utils/storage';
 import { ClubCrest } from './shared/ClubCrest';
 import { FounderVerifiedBadge } from './shared/FounderVerifiedBadge';
 
@@ -62,7 +59,6 @@ export const PublicPlayerProfileView: React.FC<PublicPlayerProfileViewProps> = (
   lookup,
   initialPlayer,
   currentUserId,
-  ownRecentModes,
   onEditProfile,
   onBack,
 }) => {
@@ -116,11 +112,6 @@ export const PublicPlayerProfileView: React.FC<PublicPlayerProfileViewProps> = (
   const requestedHandle = lookup.username?.trim() || lookup.id?.trim() || 'this player';
   const showAvatarImage = Boolean(player?.avatarUrl && !avatarFailed);
   const xpRank = player ? getXpRankLabel(player.totalXp) : 'Sunday League';
-  const displayedRecentModes = (
-    isOwnProfile
-      ? mergeRecentPlayedModes(ownRecentModes ?? [], player?.recentModes ?? [])
-      : (player?.recentModes ?? [])
-  ).slice(0, 5);
 
   return (
     <main className="mx-auto w-full max-w-[1060px] 2xl:max-w-[1220px] overflow-x-clip px-4 pb-16 pt-4 sm:px-8 sm:pt-8 space-y-6">
@@ -374,63 +365,6 @@ export const PublicPlayerProfileView: React.FC<PublicPlayerProfileViewProps> = (
               </div>
             )}
           </div>
-
-          {displayedRecentModes.length > 0 && (
-            <div className="relative z-10 border-t border-[rgba(148,163,184,0.14)] pt-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#94A3B8]">
-                  <History className="h-3.5 w-3.5 text-[#A3E635]" />
-                  <span>Recent Modes</span>
-                </div>
-                <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                  {displayedRecentModes.length}{' '}
-                  {displayedRecentModes.length === 1 ? 'mode' : 'modes'}
-                </span>
-              </div>
-
-              <div
-                className={`grid grid-cols-1 gap-3 ${
-                  displayedRecentModes.length === 1
-                    ? 'sm:max-w-xs'
-                    : displayedRecentModes.length === 2
-                      ? 'sm:grid-cols-2'
-                      : displayedRecentModes.length === 3
-                        ? 'sm:grid-cols-3'
-                        : 'sm:grid-cols-2 lg:grid-cols-5'
-                }`}
-              >
-                {displayedRecentModes.map((recent) => {
-                  const meta = PLAYABLE_MODE_META[recent.modeId];
-                  const Icon = meta.icon;
-                  return (
-                    <div
-                      key={recent.modeId}
-                      className="rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 p-3.5 space-y-1.5 min-w-0"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#A3E635]/30 bg-[#131A26] text-[#A3E635] shrink-0">
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
-                        <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
-                          {formatPlayedTimeAgo(recent.lastPlayedAt)}
-                        </span>
-                      </div>
-                      <div className="truncate text-sm font-semibold text-[#F8FAFC]">
-                        {meta.title}
-                      </div>
-                      <div className="font-mono text-[11px] text-[#94A3B8] tabular-nums">
-                        {typeof recent.lastScore === 'number' &&
-                        typeof recent.maxScore === 'number' &&
-                        recent.maxScore > 0
-                          ? `${recent.lastScore.toLocaleString('en-US')}/${recent.maxScore.toLocaleString('en-US')} pts`
-                          : meta.badge}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </section>
       )}
     </main>

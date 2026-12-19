@@ -39,6 +39,11 @@ import {
 import { AdSlot } from './AdSlot';
 import { CopyFallbackModal } from './CopyFallbackModal';
 import { DailyArchiveModal } from './DailyArchiveModal';
+import {
+  DataReportModal,
+  DataReportToast,
+  ReportWrongDataButton,
+} from './DataReportModal';
 import { ReportIssueModal, ReportIssueTriggerButton } from './ReportIssueModal';
 import { DataDisclaimerNote } from './shared/DataDisclaimerNote';
 import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
@@ -118,6 +123,8 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [dataReportOpen, setDataReportOpen] = useState(false);
+  const [reportToast, setReportToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFallbackPayload, setCopyFallbackPayload] = useState<{
     open: boolean;
@@ -659,6 +666,11 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
                 >
                   <span>Modes</span>
                 </button>
+
+                <ReportWrongDataButton
+                  onClick={() => setDataReportOpen(true)}
+                  className="min-h-[44px] px-3"
+                />
               </div>
             </div>
           </div>
@@ -980,6 +992,20 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
         errorReason={copyFallbackPayload.errorReason}
         debugMeta={copyFallbackPayload.debugMeta}
         onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
+      />
+
+      <DataReportModal
+        isOpen={dataReportOpen}
+        playerId={targetPlayer.id}
+        playerName={targetPlayer.name}
+        mode="mystery_player"
+        onSuccess={(msg) => setReportToast(msg)}
+        onClose={() => setDataReportOpen(false)}
+      />
+
+      <DataReportToast
+        message={reportToast}
+        onDismiss={() => setReportToast(null)}
       />
     </main>
   );

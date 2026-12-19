@@ -1,7 +1,7 @@
-import { SHARED_PLAYERS_POOL as MYSTERY_PLAYER_BASE_POOL } from '../data/players';
 import {
-  resolveMysteryPlayerRecord,
-} from '../services/llmPlayerLookup';
+  getActivePlayersPool,
+  resolvePlayerWithLiveAge,
+} from '../services/playersData';
 import type {
   ColumnMatchState,
   DirectionArrow,
@@ -16,37 +16,34 @@ import {
 import { getUserStoragePrefix, isGuestOrUnauthenticated } from './auth';
 import { getCurrentCetDateKey } from './dailyQuiz';
 import { damerauLevenshtein, normalizeName } from './instantGrader';
-import { buildCanonicalModeUrl } from './share';
+import { MODE_SHARE_EMOJIS, formatCompactShareCard } from './share';
 
 export const MAX_MYSTERY_PLAYER_ATTEMPTS = 8;
 
-const SORTED_MYSTERY_PLAYER_POOL = [...MYSTERY_PLAYER_BASE_POOL].sort((a, b) =>
-  a.id.localeCompare(b.id),
-);
-
 export function getMysteryPlayerPool(now: Date = new Date()): MysteryPlayer[] {
-  return MYSTERY_PLAYER_BASE_POOL.map((raw) => resolveMysteryPlayerRecord(raw, now));
+  return getActivePlayersPool().map((raw) => resolvePlayerWithLiveAge(raw, now));
 }
 
 export function getMysteryPlayerById(
   playerId: string,
   now: Date = new Date(),
 ): MysteryPlayer | null {
-  const raw = MYSTERY_PLAYER_BASE_POOL.find((p) => p.id === playerId);
-  return raw ? resolveMysteryPlayerRecord(raw, now) : null;
+  const raw = getActivePlayersPool().find((p) => p.id === playerId);
+  return raw ? resolvePlayerWithLiveAge(raw, now) : null;
 }
 
 export function getDailyMysteryPlayer(
   dateKey: string = getCurrentCetDateKey(),
   now: Date = new Date(),
 ): MysteryPlayer {
+  const sortedPool = [...getActivePlayersPool()].sort((a, b) => a.id.localeCompare(b.id));
   const raw = pickSingleFromCycle(
-    SORTED_MYSTERY_PLAYER_POOL,
+    sortedPool,
     'mystery-player',
     dateKey,
     (player) => player.id,
   );
-  return resolveMysteryPlayerRecord(raw, now);
+  return resolvePlayerWithLiveAge(raw, now);
 }
 
 /**
@@ -351,27 +348,51 @@ export function buildMysteryPlayerShareText(
   evaluations: MysteryPlayerGuessEvaluation[],
   won: boolean,
 ): string {
-  const iconFor = (state: ColumnMatchState) =>
-    state === 'exact' ? '🟩' : state === 'close' ? '🟨' : state === 'continent' ? '🟦' : '⬛';
+  const emojiRow = evaluations
+    .map((ev, idx) => {
+      if (ev.isWinningGuess) {
+        return idx < 3 ? '⚽' : '🟩';
+      }
+      const states: ColumnMatchState[] = [
+        ev.team.state,
+        ev.country.state,
+        ev.age.state,
+        ev.shirtNumber.state,
+        ev.marketValueMillions.state,
+        ev.position.state,
+        ev.careerGoals.state,
+        ev.trophies.state,
+        ev.ballonDorTop30.state,
+      ];
+      const exactCount = states.filter((s) => s === 'exact').length;
+      const warmCount = states.filter((s) => s === 'exact' || s === 'close' || s === 'continent').length;
+      if (exactCount >= 2 || warmCount >= 4) {
+        return '🟨';
+      }
+      return '🟥';
+    })
+    .join('');
 
-  const header = `GoalLine Mystery Player · ${dateKey} CET · ${
-    won ? `${evaluations.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS}` : `X/${MAX_MYSTERY_PLAYER_ATTEMPTS}`
-  }`;
+  const scoreLabel = won
+    ? `${evaluations.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS} guesses`
+    : `X/${MAX_MYSTERY_PLAYER_ATTEMPTS} guesses`;
 
-  const rows = evaluations.map((ev) =>
-    [
-      iconFor(ev.team.state),
-      iconFor(ev.country.state),
-      iconFor(ev.age.state),
-      iconFor(ev.shirtNumber.state),
-      iconFor(ev.marketValueMillions.state),
-      iconFor(ev.position.state),
-      iconFor(ev.careerGoals.state),
-      iconFor(ev.trophies.state),
-      iconFor(ev.ballonDorTop30.state),
-    ].join(''),
-  );
+  const rankLabel = won
+    ? evaluations.length <= 2
+      ? 'Touchline Legend'
+      : evaluations.length <= 4
+        ? 'First-Team Pundit'
+        : evaluations.length <= 6
+          ? 'Tactical Analyst'
+          : 'Academy Prospect'
+    : 'Missed';
 
-  const playUrl = buildCanonicalModeUrl('mystery_player');
-  return [header, ...rows, `Play Mystery Player: ${playUrl}`].join('\n');
+  return formatCompactShareCard({
+    modeName: 'Mystery Player',
+    modeEmoji: MODE_SHARE_EMOJIS.mystery_player,
+    dailyDateKey: dateKey,
+    scoreLabel,
+    rankOrPercentile: rankLabel,
+    emojiRow: emojiRow || '🟥',
+  });
 }

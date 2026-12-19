@@ -14,7 +14,11 @@ import {
   isGuestOrUnauthenticated,
   setGuestMemoryValue,
 } from './auth';
-import { sanitizeCanonicalShareUrl } from './share';
+import {
+  MODE_SHARE_EMOJIS,
+  formatCompactShareCard,
+  mapRoundRecordToShareEmoji,
+} from './share';
 
 const STATS_SUFFIX = 'player_stats_v1';
 const RECENT_PROMPTS_SUFFIX = 'recent_prompts_v1';
@@ -321,6 +325,7 @@ export const MODE_LABELS: Record<GameMode, string> = {
 
 export interface ShareResultOptions {
   isDailyMatch?: boolean;
+  dateKey?: string;
   percentile?: number;
   shareUrl?: string;
 }
@@ -333,36 +338,35 @@ export function formatShareableResult(
   rank: RankTitle,
   options?: ShareResultOptions,
 ): string {
-  const correctCount = records.filter((r) => r.grade.isCorrect).length;
   const isDaily = Boolean(options?.isDailyMatch);
+  const effectiveMode: GameMode | 'daily_quiz' = isDaily ? 'daily_quiz' : mode;
+  const isDailyChallengeMode =
+    isDaily || mode === 'club_trail' || mode === 'career_trail';
   const modeTitle = isDaily ? 'Daily Quiz' : MODE_LABELS[mode];
-  const grid = records
-    .map((r) => {
-      if (r.grade.isCorrect) return '🟩';
-      if (r.grade.isPartial) return '🟨';
-      return '🟥';
-    })
+  const modeEmoji = MODE_SHARE_EMOJIS[effectiveMode] ?? '⚽';
+
+  const emojiRow = records
+    .map((r) => mapRoundRecordToShareEmoji(effectiveMode, r))
     .join('');
 
   const formattedScore = totalScore.toLocaleString('en-US');
   const formattedMax = maxScore.toLocaleString('en-US');
 
-  const summaryLine =
-    (mode === 'rare_call' || isDaily) && typeof options?.percentile === 'number'
-      ? `I scored ${formattedScore}/${formattedMax} pts (Ahead of ${options.percentile}% of players!)`
-      : `I scored ${formattedScore}/${formattedMax} pts (${correctCount}/${records.length})`;
+  const rankOrPercentile =
+    (mode === 'rare_call' || isDaily) &&
+    typeof options?.percentile === 'number' &&
+    options.percentile > 0
+      ? `${rank} (Top ${Math.max(1, 100 - Math.round(options.percentile))}%)`
+      : rank;
 
-  const resolvedUrl = sanitizeCanonicalShareUrl(options?.shareUrl, mode, {
-    isDailyMatch: isDaily,
+  return formatCompactShareCard({
+    modeName: modeTitle,
+    modeEmoji,
+    dailyDateKey: isDailyChallengeMode ? options?.dateKey : null,
+    scoreLabel: `${formattedScore}/${formattedMax} pts`,
+    rankOrPercentile,
+    emojiRow,
   });
-  const ctaLine = `Can you beat my score? Play now: ${resolvedUrl}`;
-
-  return [
-    `GoalLine — ${modeTitle}`,
-    summaryLine,
-    `${grid} · ${rank}`,
-    ctaLine,
-  ].join('\n');
 }
 
 const SUGGESTIONS_KEY = 'goalline_question_suggestions_v1';

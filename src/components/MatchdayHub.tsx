@@ -15,7 +15,6 @@ import {
 import { motion } from 'motion/react';
 import duelTeaserImg from '../assets/images/duel_1v1_stadium_teaser_1797535541352.jpg';
 import {
-  FEATURED_MODES,
   MODES_CATALOG,
   PLAYABLE_MODE_META,
   RANK_LADDER,
@@ -67,6 +66,14 @@ const HISTORY_MODE_TITLES: Record<MatchHistoryEntry['mode'], string> = {
   transfer_chain: 'Transfer Chain',
 };
 
+const CORE_GAME_MODE_IDS = new Set<PlayableModeSlug>([
+  'chronology',
+  'rare_call',
+  'true_false',
+  'club_trail',
+  'career_trail',
+]);
+
 export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   selectedMode,
   isGuest,
@@ -116,7 +123,71 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   const accuracy =
     stats.totalRounds > 0 ? Math.round((stats.correctRounds / stats.totalRounds) * 100) : 0;
 
-  const activeModeObj = MODES_CATALOG.find((m) => m.id === selectedMode) ?? MODES_CATALOG[0];
+  const latestMatch = history[0] ?? null;
+  const recentFive = history.slice(0, 5);
+  const shelfState = useMemo(
+    () => computeRecentModesFromSources({ recentModes, history, maxItems: 5 }),
+    [recentModes, history],
+  );
+  const recentModesToShow = shelfState.modes;
+  const showModesDebug = import.meta.env.VITE_DEBUG_MODES === 'true';
+
+  const shelfCards = useMemo(() => {
+    if (recentModesToShow.length === 0) {
+      return RECOMMENDED_STARTER_MODE_IDS.map((modeId) => ({
+        modeId,
+        recent: null as RecentPlayedMode | null,
+      }));
+    }
+    return recentModesToShow.slice(0, 5).map((recent) => ({
+      modeId: recent.modeId,
+      recent,
+    }));
+  }, [recentModesToShow]);
+
+  const pickDefaultShelfMode = (
+    cards: ReadonlyArray<{ modeId: PlayableModeSlug }>,
+  ): PlayableModeSlug => {
+    const firstUnlocked = cards.find(
+      (c) => !(isGuest && PLAYABLE_MODE_META[c.modeId].requiresAccount),
+    );
+    return firstUnlocked?.modeId ?? cards[0]?.modeId ?? 'chronology';
+  };
+
+  const [activeShelfMode, setActiveShelfMode] = useState<PlayableModeSlug>(() =>
+    pickDefaultShelfMode(shelfCards),
+  );
+  const prevTopShelfModeRef = useRef<PlayableModeSlug | null>(shelfCards[0]?.modeId ?? null);
+  const prevShelfBranchRef = useRef<string>(shelfState.branch);
+
+  useEffect(() => {
+    const nextTopMode = shelfCards[0]?.modeId ?? null;
+    const branchChanged = prevShelfBranchRef.current !== shelfState.branch;
+    const topChanged = prevTopShelfModeRef.current !== nextTopMode;
+    prevShelfBranchRef.current = shelfState.branch;
+    prevTopShelfModeRef.current = nextTopMode;
+
+    const currentVisible = shelfCards.some((c) => c.modeId === activeShelfMode);
+    const currentLocked =
+      isGuest && Boolean(PLAYABLE_MODE_META[activeShelfMode]?.requiresAccount);
+
+    if (branchChanged || topChanged || !currentVisible || currentLocked) {
+      setActiveShelfMode(pickDefaultShelfMode(shelfCards));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shelfCards, shelfState.branch, isGuest]);
+
+  const activeShelfMeta = PLAYABLE_MODE_META[activeShelfMode] ?? PLAYABLE_MODE_META.chronology;
+  const activeShelfLocked = isGuest && activeShelfMeta.requiresAccount;
+  const activeShelfArchiveDaily =
+    !isGuest &&
+    (activeShelfMode === 'club_trail' ||
+      activeShelfMode === 'career_trail' ||
+      activeShelfMode === 'mystery_player' ||
+      activeShelfMode === 'transfer_chain');
+  const activeShelfDone = activeShelfArchiveDaily
+    ? Boolean(loadDailyArchiveEntry(activeShelfMode as DailyModeId, cetDateKey))
+    : activeShelfMode === 'daily_quiz' && Boolean(dailyResult);
 
   useEffect(() => {
     if (isLoading) return;
@@ -140,28 +211,13 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
       }
 
       e.preventDefault();
-      onStartMatch(selectedMode);
+      launchPlayableMode(activeShelfMode);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoading, onStartMatch, selectedMode]);
-
-  const selectedDailyLocked =
-    isGuest && (selectedMode === 'club_trail' || selectedMode === 'career_trail');
-  const selectedDailyDone =
-    !isGuest &&
-    (selectedMode === 'club_trail' || selectedMode === 'career_trail') &&
-    Boolean(loadDailyArchiveEntry(selectedMode, cetDateKey));
-
-  const latestMatch = history[0] ?? null;
-  const recentFive = history.slice(0, 5);
-  const shelfState = useMemo(
-    () => computeRecentModesFromSources({ recentModes, history, maxItems: 5 }),
-    [recentModes, history],
-  );
-  const recentModesToShow = shelfState.modes;
-  const showModesDebug = import.meta.env.VITE_DEBUG_MODES === 'true';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, activeShelfMode, isGuest, dailyResult]);
 
   useEffect(() => {
     console.debug('[GoalLine:ModesShelf]', {
@@ -487,19 +543,19 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
               <button
                 type="button"
                 disabled={isLoading}
-                onClick={() => onStartMatch(selectedMode)}
+                onClick={() => launchPlayableMode(activeShelfMode)}
                 className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#A3E635]/45 bg-[#192232] lg:border-transparent lg:bg-[#A3E635] px-5 sm:px-6 py-3.5 text-sm font-bold text-[#F8FAFC] lg:text-[#0B0F17] hover:border-[#A3E635] lg:hover:bg-[#84CC16] lg:hover:shadow-[0_0_24px_-4px_rgba(163,230,53,0.45)] disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[48px] whitespace-nowrap"
               >
                 <span>
                   {isLoading
                     ? 'Preparing Matchday...'
-                    : selectedDailyLocked
-                      ? `Unlock ${activeModeObj.title}`
-                      : selectedDailyDone
-                        ? `View ${activeModeObj.title} Result`
-                        : `Start ${activeModeObj.title}`}
+                    : activeShelfLocked
+                      ? `Unlock ${activeShelfMeta.title}`
+                      : activeShelfDone
+                        ? `View ${activeShelfMeta.title} Result`
+                        : `Start ${activeShelfMeta.title}`}
                 </span>
-                {selectedDailyLocked ? (
+                {activeShelfLocked ? (
                   <Lock className="h-4 w-4" />
                 ) : (
                   <ArrowRight className="h-4 w-4" />
@@ -592,56 +648,125 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
         </button>
       </section>
 
-      {/* Compact Featured Modes Row */}
-      <section aria-labelledby="featured-modes-heading" className="space-y-4">
+      {/* Primary Dynamic Modes Shelf: Recommended Modes (0 played) OR Recent Modes (1–5 unique played) */}
+      <section aria-labelledby="primary-modes-shelf-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2
-              id="featured-modes-heading"
-              className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]"
-            >
-              Featured Modes
-            </h2>
+            <div className="flex items-center gap-2">
+              {recentModesToShow.length === 0 ? (
+                <Sparkles className="h-4 w-4 text-[#A3E635]" />
+              ) : (
+                <History className="h-4 w-4 text-[#A3E635]" />
+              )}
+              <h2
+                id="primary-modes-shelf-heading"
+                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]"
+              >
+                {recentModesToShow.length === 0 ? 'Recommended Modes' : 'Recent Modes'}
+              </h2>
+            </div>
             <p className="mt-0.5 text-sm text-[#94A3B8]">
-              Pick a spotlight challenge or open the full directory.
+              {recentModesToShow.length === 0
+                ? 'Pick a starter challenge to kick off your GoalLine matchday.'
+                : 'Your most recently played modes, ready for another kick off.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenModesDirectory}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#131A26] px-4 py-2 text-xs sm:text-sm font-semibold text-[#E2E8F0] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
-          >
-            <span>Browse All Modes ({MODES_CATALOG.length + 5})</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {showModesDebug && (
+              <span className="rounded border border-[rgba(148,163,184,0.2)] bg-[#0B0F17]/80 px-2 py-0.5 font-mono text-[10px] text-[#94A3B8] tabular-nums">
+                raw:{shelfState.rawCount} · unique:{shelfState.normalizedCount} · branch:
+                {shelfState.branch}
+              </span>
+            )}
+            {recentModesToShow.length > 0 && (
+              <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
+                {recentModesToShow.length}{' '}
+                {recentModesToShow.length === 1 ? 'mode played' : 'modes played'}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onOpenModesDirectory}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#131A26] px-4 py-2 text-xs sm:text-sm font-semibold text-[#E2E8F0] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
+            >
+              <span>Browse All Modes ({MODES_CATALOG.length + 5})</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURED_MODES.map((mode, idx) => {
-            const Icon = mode.icon;
-            const isSelected = selectedMode === mode.id;
-            const isDaily = mode.schedule === 'daily';
-            const isLockedForGuest = isGuest && isDaily;
-            const dailyEntry =
-              !isGuest && isDaily && (mode.id === 'club_trail' || mode.id === 'career_trail')
-                ? loadDailyArchiveEntry(mode.id as DailyModeId, cetDateKey)
-                : null;
+        <div
+          className={`grid gap-4 ${
+            shelfCards.length === 1
+              ? 'grid-cols-1 max-w-md'
+              : shelfCards.length === 2
+                ? 'sm:grid-cols-2'
+                : shelfCards.length === 3
+                  ? 'sm:grid-cols-3'
+                  : shelfCards.length === 4
+                    ? 'sm:grid-cols-2 lg:grid-cols-4'
+                    : 'sm:grid-cols-2 lg:grid-cols-5'
+          }`}
+        >
+          {shelfCards.map(({ modeId, recent }, idx) => {
+            const meta = PLAYABLE_MODE_META[modeId];
+            const Icon = meta.icon;
+            const isDaily = meta.schedule === 'daily';
+            const isLockedForGuest = isGuest && meta.requiresAccount;
+            const isSelected = activeShelfMode === modeId && !isLockedForGuest;
+
+            const isArchiveDaily =
+              !isGuest &&
+              (modeId === 'club_trail' ||
+                modeId === 'career_trail' ||
+                modeId === 'mystery_player' ||
+                modeId === 'transfer_chain');
+            const dailyEntry = isArchiveDaily
+              ? loadDailyArchiveEntry(modeId as DailyModeId, cetDateKey)
+              : null;
+            const isDailyQuizDone = modeId === 'daily_quiz' && Boolean(dailyResult);
+            const isDoneToday = Boolean(dailyEntry) || isDailyQuizDone;
+
             const handleSelectCard = () => {
               if (isLockedForGuest) {
                 onRequireAuth(
-                  `Sign up or log in to unlock ${mode.title} and all daily challenges.`,
+                  `Sign up or log in to unlock ${meta.title} and all daily challenges.`,
                 );
                 return;
               }
-              onSelectMode(mode.id);
+              setActiveShelfMode(modeId);
+              if (CORE_GAME_MODE_IDS.has(modeId)) {
+                onSelectMode(modeId as GameMode);
+              }
             };
+
+            const statusLine = isLockedForGuest
+              ? 'Locked for guests · Free account unlocks'
+              : recent
+                ? typeof recent.lastScore === 'number' &&
+                  typeof recent.maxScore === 'number' &&
+                  recent.maxScore > 0
+                  ? `Last: ${recent.lastScore.toLocaleString('en-US')}/${recent.maxScore.toLocaleString('en-US')} pts`
+                  : dailyEntry
+                    ? `Done today · ${dailyEntry.compactSummary}`
+                    : isDailyQuizDone && dailyResult
+                      ? `Done today · ${dailyResult.score}/${dailyResult.maxScore} pts`
+                      : `${meta.badge} · ${formatPlayedTimeAgo(recent.lastPlayedAt)}`
+                : dailyEntry
+                  ? `Done today · ${dailyEntry.compactSummary}`
+                  : isDailyQuizDone && dailyResult
+                    ? `Done today · ${dailyResult.score}/${dailyResult.maxScore} pts`
+                    : isDaily
+                      ? `Daily · Next in ${countdownStr} CET`
+                      : 'Starter · Unlimited play';
+
             return (
               <motion.div
-                key={mode.id}
+                key={modeId}
                 role="button"
                 tabIndex={0}
-                aria-pressed={isSelected && !isLockedForGuest}
+                aria-pressed={isSelected}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: idx * 0.04 }}
@@ -663,28 +788,28 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
-                          isSelected && !isLockedForGuest
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                          isSelected
                             ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
                             : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
                       </div>
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
-                        {isDaily ? 'Daily' : 'Unlimited'}
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] truncate">
+                        {recent ? formatPlayedTimeAgo(recent.lastPlayedAt) : meta.badge}
                       </span>
                     </div>
                     {isLockedForGuest ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 shrink-0">
                         <Lock className="h-3 w-3" />
                         <span>Account</span>
                       </span>
                     ) : (
                       isSelected && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#A3E635]">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#A3E635] shrink-0">
                           <Check className="h-3 w-3" />
                           <span>Selected</span>
                         </span>
@@ -694,36 +819,30 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
 
                   <div>
                     <h3 className="font-display text-base font-semibold text-[#F8FAFC]">
-                      {mode.title}
+                      {meta.title}
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-                      {mode.subtitle}
+                      {meta.subtitle}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] space-y-2.5">
                   <div className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
-                    {isLockedForGuest
-                      ? 'Locked for guests · Free account unlocks'
-                      : dailyEntry
-                        ? `Done today · ${dailyEntry.compactSummary}`
-                        : isDaily
-                          ? `Daily · Next in ${countdownStr} CET`
-                          : `Unlimited · ${mode.mechanicTag}`}
+                    {statusLine}
                   </div>
 
-                  {isSelected && !isLockedForGuest && (
+                  {isSelected && (
                     <button
                       type="button"
                       disabled={isLoading}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onStartMatch(mode.id);
+                        launchPlayableMode(modeId);
                       }}
                       className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[38px] disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      <span>{dailyEntry ? 'View Result' : 'Kick Off'}</span>
+                      <span>{isDoneToday ? 'View Result' : 'Kick Off'}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   )}
@@ -732,179 +851,6 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
             );
           })}
         </div>
-      </section>
-
-      {/* Smart Modes Shelf: Recommended Modes (0 played) OR Recent Modes (1–5 unique played) */}
-      <section aria-labelledby="smart-modes-shelf-heading" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              {recentModesToShow.length === 0 ? (
-                <Sparkles className="h-4 w-4 text-[#A3E635]" />
-              ) : (
-                <History className="h-4 w-4 text-[#A3E635]" />
-              )}
-              <h2
-                id="smart-modes-shelf-heading"
-                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]"
-              >
-                {recentModesToShow.length === 0 ? 'Recommended Modes' : 'Recent Modes'}
-              </h2>
-            </div>
-            <p className="mt-0.5 text-sm text-[#94A3B8]">
-              {recentModesToShow.length === 0
-                ? 'Curated starter challenges to kick off your GoalLine matchday.'
-                : 'Your most recently played modes, ready for another kick off.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {showModesDebug && (
-              <span className="rounded border border-[rgba(148,163,184,0.2)] bg-[#0B0F17]/80 px-2 py-0.5 font-mono text-[10px] text-[#94A3B8] tabular-nums">
-                raw:{shelfState.rawCount} · unique:{shelfState.normalizedCount} · branch:
-                {shelfState.branch}
-              </span>
-            )}
-            {recentModesToShow.length > 0 && (
-              <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
-                {recentModesToShow.length}{' '}
-                {recentModesToShow.length === 1 ? 'mode played' : 'modes played'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {recentModesToShow.length === 0 ? (
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            {RECOMMENDED_STARTER_MODE_IDS.map((modeId) => {
-              const meta = PLAYABLE_MODE_META[modeId];
-              const Icon = meta.icon;
-              const isLockedForGuest = isGuest && meta.requiresAccount;
-
-              return (
-                <button
-                  key={modeId}
-                  type="button"
-                  onClick={() => launchPlayableMode(modeId)}
-                  className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[144px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
-                    isLockedForGuest
-                      ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
-                      : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/55 hover:bg-[#192232]/85'
-                  }`}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#A3E635]">
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
-                          {meta.badge}
-                        </span>
-                      </div>
-                      {isLockedForGuest ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
-                          <Lock className="h-3 w-3" />
-                          <span>Account</span>
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-semibold text-[#A3E635]">Starter</span>
-                      )}
-                    </div>
-
-                    <div>
-                      <h3 className="font-display text-base font-semibold text-[#F8FAFC]">
-                        {meta.title}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-                        {meta.subtitle}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] flex items-center justify-between gap-2 text-xs font-semibold">
-                    <span className={isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'}>
-                      {isLockedForGuest ? 'Unlock Mode' : 'Kick Off'}
-                    </span>
-                    <ArrowRight
-                      className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${
-                        isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'
-                      }`}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div
-            className={`grid gap-3.5 ${
-              recentModesToShow.length === 1
-                ? 'grid-cols-1 max-w-md'
-                : recentModesToShow.length === 2
-                  ? 'sm:grid-cols-2'
-                  : recentModesToShow.length === 3
-                    ? 'sm:grid-cols-3'
-                    : recentModesToShow.length === 4
-                      ? 'sm:grid-cols-2 lg:grid-cols-4'
-                      : 'sm:grid-cols-2 lg:grid-cols-5'
-            }`}
-          >
-            {recentModesToShow.map((recent) => {
-              const meta = PLAYABLE_MODE_META[recent.modeId];
-              const Icon = meta.icon;
-              const isLockedForGuest = isGuest && meta.requiresAccount;
-
-              return (
-                <button
-                  key={recent.modeId}
-                  type="button"
-                  onClick={() => launchPlayableMode(recent.modeId)}
-                  className={`group flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[138px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635] ${
-                    isLockedForGuest
-                      ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
-                      : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] hover:border-[#A3E635]/60 hover:bg-[#192232]/85'
-                  }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#A3E635]/30 bg-[#0B0F17] text-[#A3E635]">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <span className="font-mono text-[10px] text-[#94A3B8] tabular-nums">
-                        {formatPlayedTimeAgo(recent.lastPlayedAt)}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="font-display text-base font-semibold text-[#F8FAFC] truncate">
-                        {meta.title}
-                      </h3>
-                      <div className="mt-1 font-mono text-[11px] text-[#94A3B8] tabular-nums">
-                        {typeof recent.lastScore === 'number' &&
-                        typeof recent.maxScore === 'number' &&
-                        recent.maxScore > 0
-                          ? `Last: ${recent.lastScore.toLocaleString('en-US')}/${recent.maxScore.toLocaleString('en-US')} pts`
-                          : meta.badge}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-[rgba(148,163,184,0.1)] flex items-center justify-between gap-2 text-xs font-semibold">
-                    <span className={isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'}>
-                      {isLockedForGuest ? 'Unlock Mode' : 'Kick Off'}
-                    </span>
-                    <ArrowRight
-                      className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${
-                        isLockedForGuest ? 'text-amber-300' : 'text-[#A3E635]'
-                      }`}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </section>
 
       {/* Recent Form / Last Result + Scoring & Ranks Quick Reference */}

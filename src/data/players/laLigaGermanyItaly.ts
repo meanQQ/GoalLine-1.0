@@ -58,7 +58,7 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "country": "Spain",
     "countryContinent": "Europe",
     "shirtNumber": 2,
-    "marketValueMillions": 45,
+    "marketValueMillions": 10,
     "careerGoals": 2,
     "careerAssists": 3,
     "position": "CB",

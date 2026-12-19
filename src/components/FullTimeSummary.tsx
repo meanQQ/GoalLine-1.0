@@ -783,6 +783,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
     const text = formatShareableResult(mode, records, totalScore, maxPossibleScore, rank, {
       isDailyMatch,
+      dateKey: displayDateKey,
       percentile: matchPercentile,
       shareUrl,
     });

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Calendar,
   Check,
+  Copy,
   Eye,
   GitCommitHorizontal,
   Home,
@@ -37,7 +38,15 @@ import {
   getTransferChainEligiblePool,
   searchTransferChainPlayers,
 } from '../utils/transferChainEngine';
+import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
+import {
+  type ShareCopyDebugMeta,
+  buildCanonicalModeUrl,
+  copyShareTextWithDiagnostics,
+  formatTransferChainShareText,
+} from '../utils/share';
 import { AdSlot } from './AdSlot';
+import { CopyFallbackModal } from './CopyFallbackModal';
 import { DailyArchiveModal } from './DailyArchiveModal';
 import { ReportIssueModal, ReportIssueTriggerButton } from './ReportIssueModal';
 import { ClubCrest } from './shared/ClubCrest';
@@ -281,6 +290,13 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
   const [isCompleted, setIsCompleted] = useState(initialState.isCompleted);
   const [reportOpen, setReportOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [copyFallbackPayload, setCopyFallbackPayload] = useState<{
+    open: boolean;
+    text: string;
+    errorReason: string | null;
+    debugMeta?: ShareCopyDebugMeta;
+  }>({ open: false, text: '', errorReason: null });
 
   // Mystery Player-style search dropdown state
   const [query, setQuery] = useState('');
@@ -502,6 +518,45 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
       rounds.length > 0 ? Math.round((correctCount / rounds.length) * 100) : 0;
     const rank = computeRankTitle(runningScore, TRANSFER_CHAIN_MAX_MATCH_SCORE);
 
+    const handleCopyResult = async () => {
+      const shareUrl = buildCanonicalModeUrl('transfer_chain');
+      const authState = getActiveUserId()
+        ? 'user'
+        : isGuestOrUnauthenticated()
+          ? 'guest'
+          : 'none';
+      const debugMeta: ShareCopyDebugMeta = {
+        modeSlug: 'transfer_chain',
+        score: runningScore,
+        maxScore: TRANSFER_CHAIN_MAX_MATCH_SCORE,
+        result: `${rank} (${correctCount}/${rounds.length})`,
+        timestamp: new Date().toISOString(),
+        authState,
+        historySource: 'live_match',
+        shareUrl,
+      };
+      const text = formatTransferChainShareText({
+        dateKey: activeDateKey,
+        results,
+        totalScore: runningScore,
+        maxScore: TRANSFER_CHAIN_MAX_MATCH_SCORE,
+        rank,
+      });
+      const res = await copyShareTextWithDiagnostics(text, debugMeta);
+      if (res.ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2400);
+      } else {
+        setCopied(false);
+        setCopyFallbackPayload({
+          open: true,
+          text: res.payload || text,
+          errorReason: res.errorReason ?? 'Unable to write to clipboard automatically.',
+          debugMeta,
+        });
+      }
+    };
+
     return (
       <main className="mx-auto max-w-[960px] px-4 pb-16 pt-5 sm:px-8 sm:pb-20 sm:pt-10 space-y-6">
         <section className="rounded-xl border border-[rgba(148,163,184,0.18)] bg-[#131A26] p-5 sm:p-8 space-y-6">
@@ -588,6 +643,24 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
               >
                 <Archive className="h-4 w-4" />
                 <span>Archive</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyResult}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-4 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/50 transition-colors cursor-pointer min-h-[44px]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#A3E635]" />
+                    <span className="text-[#A3E635]">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    <span>Copy Result</span>
+                  </>
+                )}
               </button>
 
               {activeDateKey !== cetDateKey && (
@@ -718,6 +791,14 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
           modeName="Transfer Chain"
           contextNote={`Full Time · ${activeDateKey} · ${runningScore}/${TRANSFER_CHAIN_MAX_MATCH_SCORE} pts`}
           onClose={() => setReportOpen(false)}
+        />
+
+        <CopyFallbackModal
+          isOpen={copyFallbackPayload.open}
+          text={copyFallbackPayload.text}
+          errorReason={copyFallbackPayload.errorReason}
+          debugMeta={copyFallbackPayload.debugMeta}
+          onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
         />
       </main>
     );
