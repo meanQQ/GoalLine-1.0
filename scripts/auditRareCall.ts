@@ -1,6 +1,8 @@
 import { RARE_CALL_ENTRIES_PART_1 } from '../src/data/rareCallBankPart1';
 import { RARE_CALL_ENTRIES_PART_2 } from '../src/data/rareCallBankPart2';
 import { RARE_CALL_ENTRIES_PART_3 } from '../src/data/rareCallBankPart3';
+import { RARE_CALL_RULE_ENTRIES } from '../src/data/rareCallRuleBank';
+import { RARE_CALL_TEAMMATE_ENTRIES } from '../src/data/rareCallTeammateBank';
 import type { CompactRarePromptInput } from '../src/data/rareCallTypes';
 import { SHARED_PLAYERS_POOL } from '../src/data/players';
 
@@ -8,6 +10,8 @@ const ALL_RARE_PROMPTS: CompactRarePromptInput[] = [
   ...RARE_CALL_ENTRIES_PART_1,
   ...RARE_CALL_ENTRIES_PART_2,
   ...RARE_CALL_ENTRIES_PART_3,
+  ...RARE_CALL_RULE_ENTRIES,
+  ...RARE_CALL_TEAMMATE_ENTRIES,
 ];
 
 function normalize(value: string): string {
@@ -53,7 +57,12 @@ for (const prompt of ALL_RARE_PROMPTS) {
   let has2025InAnswers = false;
   let has2026InAnswers = false;
 
-  for (const entry of prompt.acceptedAnswers) {
+  const allEntries = [
+    ...prompt.acceptedAnswers,
+    ...(prompt.groups?.flatMap((g) => g.answers) ?? []),
+  ];
+
+  for (const entry of allEntries) {
     const [name, distance, note, aliases] = entry;
     const normName = normalize(name);
 
@@ -125,7 +134,7 @@ for (const prompt of ALL_RARE_PROMPTS) {
     range2025_2026Pools.push({
       id: prompt.id,
       topic: prompt.topic,
-      count: prompt.acceptedAnswers.length,
+      count: allEntries.length,
       range: rangeMatch[0],
       has2025InAnswers,
       has2026InAnswers,

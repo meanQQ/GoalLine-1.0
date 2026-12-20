@@ -90,7 +90,7 @@ export const SiteInfoView: React.FC<SiteInfoViewProps> = ({
             {page === 'about'
               ? 'Independent football trivia, tactical recall, and daily matchday challenges.'
               : page === 'privacy'
-                ? 'How GoalLine handles local browser data, feedback submissions, and advertising cookies.'
+                ? 'How GoalLine handles guest play, accounts, local browser data, analytics, ads, and security.'
                 : 'Get in touch with the GoalLine editorial and support desk.'}
           </p>
         </div>
@@ -188,50 +188,90 @@ export const SiteInfoView: React.FC<SiteInfoViewProps> = ({
         <section className="rounded-xl border border-[rgba(148,163,184,0.18)] bg-[#131A26] p-4 sm:p-8 space-y-6 text-sm leading-relaxed text-[#CBD5E1]">
           <div className="space-y-2 border-b border-[rgba(148,163,184,0.12)] pb-4">
             <div className="font-mono text-xs text-[#A3E635]">
-              Last updated: {SHARED_PLAYERS_DATASET_META.lastVerifiedDate}
+              Last updated: 2026-12-20
             </div>
             <p className="text-sm text-[#94A3B8]">
-              GoalLine respects your privacy. No account registration is required to play any trivia
-              mode on this site.
+              GoalLine respects your privacy. This policy explains how guest play, optional
+              accounts, local browser storage, analytics, advertising, and security controls work
+              across the platform.
             </p>
           </div>
 
           <div className="space-y-2">
             <h2 className="font-display text-base font-bold text-[#F8FAFC]">
-              1. Local Browser Storage
+              1. Overview &amp; Guest Play
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">
-              GoalLine stores your recent match history, personal best scores, daily challenge
-              completion status, and sound preferences locally inside your browser&apos;s{' '}
-              <code className="font-mono text-[#CBD5E1]">localStorage</code>. This data stays on
-              your device and can be cleared anytime from your browser settings.
+              All trivia modes (including Rare Call, True or False, Daily Quiz, and archives) can
+              be played in guest mode without creating an account. Optional account
+              registration and login are supported for cloud profiles, leaderboards, and
+              cross-device progress.
             </p>
           </div>
 
           <div className="space-y-2">
             <h2 className="font-display text-base font-bold text-[#F8FAFC]">
-              2. Feedback &amp; Error Reports
+              2. Accounts, Profiles &amp; Data Separation (Supabase)
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">
-              When you voluntarily submit a bug report, feature suggestion, or trivia question
-              submission, only the message text and active game mode label you enter are sent to our
-              support desk so we can review and fix issues. Please avoid sharing sensitive personal
-              details in feedback forms.
+              When registered, account data is split into private profile data (such as your email
+              address, accessible only to the account owner via{' '}
+              <code className="font-mono text-[#CBD5E1]">auth.uid()</code> with Row Level
+              Security) and public profile data (username, verified badges such as &ldquo;The
+              KING&rdquo;, stats, and leaderboard fields served from{' '}
+              <code className="font-mono text-[#CBD5E1]">public_profiles</code>). Sensitive
+              verification flags (such as{' '}
+              <code className="font-mono text-[#CBD5E1]">is_verified</code>) are protected
+              server-side and cannot be self-assigned by clients.
             </p>
           </div>
 
           <div className="space-y-2">
             <h2 className="font-display text-base font-bold text-[#F8FAFC]">
-              3. Advertising &amp; Third-Party Cookies
+              3. Local Browser Storage
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">
-              GoalLine is structured to support third-party display advertising networks such as
-              Google AdSense in non-gameplay page areas. When enabled, third-party vendors,
-              including Google, may use cookies or similar technologies to serve ads based on a
-              user&apos;s prior visits to this website or other websites.
+              GoalLine stores recent match history, personal best scores, daily challenge status,
+              audio mixer channel settings (master, SFX, ambience), and active UI state locally in{' '}
+              <code className="font-mono text-[#CBD5E1]">localStorage</code>. You can clear this
+              data anytime in your browser settings.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+              4. Analytics &amp; Performance (GA4)
+            </h2>
+            <p className="text-xs sm:text-sm text-[#94A3B8]">
+              GoalLine uses Google Analytics 4 (
+              <code className="font-mono text-[#CBD5E1]">G-WXV44PGBFG</code>) and hosting/edge
+              telemetry (Vercel) to measure page views, mode usage, and reliability.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+              5. Feedback, Bug Reports &amp; Question Submissions
+            </h2>
+            <p className="text-xs sm:text-sm text-[#94A3B8]">
+              When you voluntarily submit a bug report, feature suggestion, or trivia question, the
+              submitted text, active mode, and optional account or contact information are
+              processed to review and maintain the game. Please avoid sharing sensitive personal
+              data in feedback submissions.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+              6. Advertising &amp; Third-Party Cookies
+            </h2>
+            <p className="text-xs sm:text-sm text-[#94A3B8]">
+              GoalLine may display non-gameplay ads (such as Google AdSense) where enabled.
+              Third-party vendors may use cookies or similar technologies for ad delivery and
+              measurement.
             </p>
             <p className="text-xs sm:text-sm text-[#94A3B8]">
-              You can manage or opt out of personalized advertising anytime through Google&apos;s{' '}
+              You can manage ad preferences anytime through Google&apos;s{' '}
               <a
                 href="https://adssettings.google.com"
                 target="_blank"
@@ -255,10 +295,42 @@ export const SiteInfoView: React.FC<SiteInfoViewProps> = ({
 
           <div className="space-y-2">
             <h2 className="font-display text-base font-bold text-[#F8FAFC]">
-              4. Contact Regarding Privacy
+              7. Future Payments &amp; Card Security (Stripe)
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">
-              For questions about this Privacy Policy or data handling on GoalLine, contact us at{' '}
+              GoalLine does not store, process, or log raw credit/debit card numbers or CVV codes
+              on its servers or databases. Any future paid features or donations will use hosted
+              PCI-compliant checkout (such as Stripe) with server-side webhook signature
+              verification and idempotency.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+              8. Security Controls &amp; Retention
+            </h2>
+            <p className="text-xs sm:text-sm text-[#94A3B8]">
+              GoalLine enforces transport encryption (HTTPS/HSTS), hardened security headers (
+              <code className="font-mono text-[#CBD5E1]">X-Content-Type-Options</code>,{' '}
+              <code className="font-mono text-[#CBD5E1]">X-Frame-Options</code>,{' '}
+              <code className="font-mono text-[#CBD5E1]">Referrer-Policy</code>), strict Row Level
+              Security policies, and server-only secret keys (
+              <code className="font-mono text-[#CBD5E1]">STRIPE_SECRET_KEY</code>,{' '}
+              <code className="font-mono text-[#CBD5E1]">STRIPE_WEBHOOK_SECRET</code>,{' '}
+              <code className="font-mono text-[#CBD5E1]">SUPABASE_SERVICE_ROLE_KEY</code> are
+              never exposed in <code className="font-mono text-[#CBD5E1]">VITE_*</code> client
+              bundles). Data is retained only as long as needed for gameplay, account operation,
+              abuse prevention, or legal obligations.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+              9. Your Rights &amp; Contact
+            </h2>
+            <p className="text-xs sm:text-sm text-[#94A3B8]">
+              You can request access, correction, export, or deletion of your account data at any
+              time. Contact:{' '}
               <button
                 type="button"
                 onClick={() => onChangePage('contact')}

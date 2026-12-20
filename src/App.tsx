@@ -193,6 +193,19 @@ function getQuestionKey(q: MatchQuestion): string {
   return q.prompt;
 }
 
+function resolveMatchModeFromRecords(
+  roundRecords: RoundRecord[],
+  fallbackMode: GameMode,
+  isDaily: boolean,
+): GameMode {
+  if (isDaily || roundRecords.length === 0) return fallbackMode;
+  const distinctTypes = Array.from(new Set(roundRecords.map((r) => r.question.type)));
+  if (distinctTypes.length === 1 && distinctTypes[0] in MODE_LABELS) {
+    return distinctTypes[0] as GameMode;
+  }
+  return fallbackMode;
+}
+
 export default function App() {
   const initialRoute = getCurrentAppRoute();
   const [authSession, setAuthSession] = useState<AuthSession>(() => getInitialAuthSession());
@@ -303,6 +316,10 @@ export default function App() {
   const kickoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fullTimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnScreenRef = useRef<AppScreen>('HOME');
+  const screenRef = useRef<AppScreen>(screen);
+  useEffect(() => {
+    screenRef.current = screen;
+  }, [screen]);
 
   const clearBroadcastTimers = useCallback(() => {
     if (kickoffTimerRef.current) {
@@ -383,6 +400,7 @@ export default function App() {
 
   const prefetchAiMatch = useCallback((mode: GameMode) => {
     if (
+      mode === 'rare_call' ||
       mode === 'club_trail' ||
       mode === 'career_trail' ||
       Date.now() < aiRateLimitedUntilRef.current ||
@@ -451,12 +469,24 @@ export default function App() {
     }, durationMs);
   };
 
-  const refreshScopedState = useCallback((guestMode: boolean) => {
+  const refreshScopedState = useCallback((guestMode: boolean, preserveMode = false) => {
     const nextStats = loadPlayerStats();
     setStats(nextStats);
     setHistory(loadMatchHistory());
     setRecentModes(loadRecentPlayedModes());
     setDailyResult(loadTodayDailyResult());
+    const inActiveMatchFlow =
+      screenRef.current === 'PLAYING' ||
+      screenRef.current === 'FULL_TIME_TRANSITION' ||
+      screenRef.current === 'FULL_TIME';
+    if (preserveMode || inActiveMatchFlow) {
+      if (guestMode) {
+        setSelectedMode((prev) =>
+          prev === 'club_trail' || prev === 'career_trail' ? 'rare_call' : prev,
+        );
+      }
+      return;
+    }
     const nextMode =
       guestMode &&
       (nextStats.lastPlayedMode === 'club_trail' || nextStats.lastPlayedMode === 'career_trail')
@@ -575,6 +605,12 @@ export default function App() {
     pushAppRouteUrl('/');
     setSelectedMode(modeToPlay);
     setIsDailyMatch(false);
+    setStats((prev) => {
+      if (prev.lastPlayedMode === modeToPlay) return prev;
+      const updated = { ...prev, lastPlayedMode: modeToPlay };
+      savePlayerStats(updated);
+      return updated;
+    });
 
     if (modeToPlay === 'club_trail' || modeToPlay === 'career_trail') {
       const targetDateKey = dateKeyOverride ?? cetDateKey;
@@ -618,7 +654,8 @@ export default function App() {
     }
 
     const expectedLength = modeToPlay === 'true_false' ? 10 : 5;
-    const cachedAiDeck = prefetchedCacheRef.current.get(modeToPlay);
+    const cachedAiDeck =
+      modeToPlay === 'rare_call' ? undefined : prefetchedCacheRef.current.get(modeToPlay);
     let nextQuestions: MatchQuestion[];
 
     if (cachedAiDeck && cachedAiDeck.length === expectedLength) {
@@ -634,7 +671,9 @@ export default function App() {
     }
 
     appendRecentPrompts(nextQuestions.map(getQuestionKey));
-    prefetchAiMatch(modeToPlay);
+    if (modeToPlay !== 'rare_call') {
+      prefetchAiMatch(modeToPlay);
+    }
 
     setQuestions(nextQuestions);
     setCurrentIndex(0);
@@ -801,6 +840,11 @@ export default function App() {
       }
     }
 
+    const playedMode = resolveMatchModeFromRecords(finalRecords, selectedMode, isDailyMatch);
+    if (!isDailyMatch && playedMode !== selectedMode) {
+      setSelectedMode(playedMode);
+    }
+
     if (isDailyMatch) {
       const roundStates = finalRecords.map((r) =>
         r.grade.isCorrect ? 'correct' : r.grade.isPartial ? 'partial' : 'miss',
@@ -815,9 +859,9 @@ export default function App() {
         records: finalRecords,
       });
       setDailyResult(savedDaily);
-    } else if (selectedMode === 'club_trail' || selectedMode === 'career_trail') {
+    } else if (playedMode === 'club_trail' || playedMode === 'career_trail') {
       saveDailyArchiveCompletion({
-        modeId: selectedMode,
+        modeId: playedMode,
         dateKey: activeDailyDateKey,
         completedAt: new Date().toISOString(),
         status: roundCorrect > 0 ? 'won' : 'lost',
@@ -829,7 +873,7 @@ export default function App() {
       });
     }
 
-    const prevModeBest = stats.modeBests[selectedMode] ?? {
+    const prevModeBest = stats.modeBests[playedMode] ?? {
       bestScore: 0,
       bestAccuracy: 0,
       bestStreak: 0,
@@ -846,12 +890,12 @@ export default function App() {
       totalPoints: stats.totalPoints + finalScore,
       totalRounds: stats.totalRounds + finalRecords.length,
       correctRounds: stats.correctRounds + roundCorrect,
-      lastPlayedMode: isDailyMatch ? stats.lastPlayedMode : selectedMode,
+      lastPlayedMode: isDailyMatch ? stats.lastPlayedMode : playedMode,
       modeBests: isDailyMatch
         ? stats.modeBests
         : {
             ...stats.modeBests,
-            [selectedMode]: {
+            [playedMode]: {
               bestScore: Math.max(prevModeBest.bestScore, finalScore),
               bestAccuracy: Math.max(prevModeBest.bestAccuracy, matchAccuracy),
               bestStreak: Math.max(prevModeBest.bestStreak, bestMatchRoundStreak),
@@ -881,10 +925,10 @@ export default function App() {
     }
 
     const matchPercentile =
-      selectedMode === 'rare_call' || isDailyMatch
+      playedMode === 'rare_call' || isDailyMatch
         ? simulateMatchdayCrowd(
             finalRecords.map((r) => r.question),
-            selectedMode,
+            playedMode,
             cetDateKey,
             isDailyMatch,
             finalScore,
@@ -896,10 +940,10 @@ export default function App() {
       id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       completedAt: new Date().toISOString(),
       playerUsername: authSession.user?.username,
-      mode: selectedMode,
+      mode: playedMode,
       isDailyMatch,
       cetDateKey:
-        !isDailyMatch && (selectedMode === 'club_trail' || selectedMode === 'career_trail')
+        !isDailyMatch && (playedMode === 'club_trail' || playedMode === 'career_trail')
           ? activeDailyDateKey
           : cetDateKey,
       totalScore: finalScore,
@@ -1122,6 +1166,7 @@ export default function App() {
 
   const maxPossibleScore = records.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
   const fullTimeRank = computeRankTitle(runningScore, maxPossibleScore);
+  const resolvedFullTimeMode = resolveMatchModeFromRecords(records, selectedMode, isDailyMatch);
   const activeTab: NavDestination | null =
     screen === 'MYSTERY_PLAYER' ||
     screen === 'TRANSFER_CHAIN' ||
@@ -1368,7 +1413,7 @@ export default function App() {
 
       {screen === 'FULL_TIME_TRANSITION' && (
         <FullTimeTransitionCard
-          modeLabel={isDailyMatch ? 'Daily Quiz' : MODE_LABELS[selectedMode]}
+          modeLabel={isDailyMatch ? 'Daily Quiz' : MODE_LABELS[resolvedFullTimeMode]}
           isDailyMatch={isDailyMatch}
           totalScore={runningScore}
           maxPossibleScore={maxPossibleScore}
@@ -1378,8 +1423,8 @@ export default function App() {
       {screen === 'FULL_TIME' && (
         <Suspense fallback={<ScreenFallback />}>
           <FullTimeSummary
-            key={`${selectedMode}-${isDailyMatch ? 'daily' : activeDailyDateKey}`}
-            mode={selectedMode}
+            key={`${resolvedFullTimeMode}-${isDailyMatch ? 'daily' : activeDailyDateKey}`}
+            mode={resolvedFullTimeMode}
             records={records}
             totalScore={runningScore}
             maxPossibleScore={maxPossibleScore}
@@ -1390,15 +1435,17 @@ export default function App() {
             activeDateKey={isDailyMatch ? cetDateKey : activeDailyDateKey}
             countdownStr={countdownStr}
             stats={stats}
-            onPlayAgain={() => handleStartMatch(selectedMode)}
+            onPlayAgain={(replayMode) => handleStartMatch(replayMode ?? resolvedFullTimeMode)}
             onOpenArchive={
-              !isDailyMatch && (selectedMode === 'club_trail' || selectedMode === 'career_trail')
-                ? () => setArchiveModalMode(selectedMode)
+              !isDailyMatch &&
+              (resolvedFullTimeMode === 'club_trail' || resolvedFullTimeMode === 'career_trail')
+                ? () => setArchiveModalMode(resolvedFullTimeMode)
                 : undefined
             }
             onSelectTodayChallenge={
-              !isDailyMatch && (selectedMode === 'club_trail' || selectedMode === 'career_trail')
-                ? () => handleStartMatch(selectedMode, cetDateKey)
+              !isDailyMatch &&
+              (resolvedFullTimeMode === 'club_trail' || resolvedFullTimeMode === 'career_trail')
+                ? () => handleStartMatch(resolvedFullTimeMode, cetDateKey)
                 : undefined
             }
             onBackToHub={handleBackToHub}

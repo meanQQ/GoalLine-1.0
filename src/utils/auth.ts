@@ -106,6 +106,32 @@ function deriveClubKey(clubName: string): string {
 
 const inFlightProfileLoads = new Map<string, Promise<AuthUser>>();
 
+async function isUsernameTakenByOther(
+  candidateUsername: string,
+  excludeUserId?: string,
+): Promise<boolean> {
+  if (!supabase) return false;
+  const escaped = candidateUsername.replace(/[%_\\]/g, '\\$&');
+
+  // 1. Prefer SECURITY DEFINER RPC (returns only boolean, zero PII or row IDs).
+  const rpcRes = await supabase.rpc('is_username_available', {
+    candidate: candidateUsername,
+    exclude_user_id: excludeUserId ?? null,
+  });
+  if (!rpcRes.error && typeof rpcRes.data === 'boolean') {
+    return !rpcRes.data;
+  }
+
+  // 2. Fallback strictly to the separated public_profiles view (no private owner columns exposed).
+  const viewQuery = supabase.from('public_profiles').select('id').ilike('username', escaped).limit(1);
+  const viewRes = excludeUserId ? await viewQuery.neq('id', excludeUserId) : await viewQuery;
+  if (!viewRes.error) {
+    return Array.isArray(viewRes.data) && viewRes.data.length > 0;
+  }
+
+  return false;
+}
+
 function sanitizeCandidateUsername(raw: string): string {
   return raw
     .normalize('NFKD')
@@ -351,15 +377,8 @@ async function ensureAndFetchProfileInternal(
       explicitSignupUsername.toLowerCase() !== existingName.toLowerCase();
 
     if (shouldRepairTriggeredPrefix) {
-      const escapedExplicit = explicitSignupUsername.replace(/[%_\\]/g, '\\$&');
-      const { data: taken } = await supabase
-        .from('profiles')
-        .select('id')
-        .ilike('username', escapedExplicit)
-        .neq('id', supabaseUser.id)
-        .limit(1);
-
-      if (!taken || taken.length === 0) {
+      const taken = await isUsernameTakenByOther(explicitSignupUsername, supabaseUser.id);
+      if (!taken) {
         const { data: repaired } = await supabase
           .from('profiles')
           .update({ username: explicitSignupUsername })
@@ -393,15 +412,8 @@ async function ensureAndFetchProfileInternal(
   ];
 
   for (const candidateUsername of attemptUsernames) {
-    const escaped = candidateUsername.replace(/[%_\\]/g, '\\$&');
-    const { data: taken } = await supabase
-      .from('profiles')
-      .select('id')
-      .ilike('username', escaped)
-      .neq('id', supabaseUser.id)
-      .limit(1);
-
-    if (taken && taken.length > 0) {
+    const taken = await isUsernameTakenByOther(candidateUsername, supabaseUser.id);
+    if (taken) {
       continue;
     }
 
@@ -613,14 +625,7 @@ export async function signUpWithProfile(params: {
     return { ok: false, error: 'Password must be at least 6 characters.' };
   }
 
-  const escapedUsername = cleanUsername.replace(/[%_\\]/g, '\\$&');
-  const { data: existingUsername } = await supabase
-    .from('profiles')
-    .select('id')
-    .ilike('username', escapedUsername)
-    .limit(1);
-
-  if (existingUsername && existingUsername.length > 0) {
+  if (await isUsernameTakenByOther(cleanUsername)) {
     return { ok: false, error: 'That username is already taken. Please pick another.' };
   }
 
@@ -927,15 +932,7 @@ export async function updateUserUsername(params: {
     return { ok: false, error: 'Enter a different username to save changes.' };
   }
 
-  const escapedUsername = cleanUsername.replace(/[%_\\]/g, '\\$&');
-  const { data: taken } = await supabase
-    .from('profiles')
-    .select('id')
-    .ilike('username', escapedUsername)
-    .neq('id', params.userId)
-    .limit(1);
-
-  if (taken && taken.length > 0) {
+  if (await isUsernameTakenByOther(cleanUsername, params.userId)) {
     return { ok: false, error: 'That username is already taken. Please pick another.' };
   }
 
@@ -1002,15 +999,7 @@ export async function completeInitialUsernameSetup(params: {
     return { ok: false, error: 'Please sign in again to save your username.' };
   }
 
-  const escapedUsername = cleanUsername.replace(/[%_\\]/g, '\\$&');
-  const { data: taken } = await supabase
-    .from('profiles')
-    .select('id')
-    .ilike('username', escapedUsername)
-    .neq('id', params.userId)
-    .limit(1);
-
-  if (taken && taken.length > 0) {
+  if (await isUsernameTakenByOther(cleanUsername, params.userId)) {
     return { ok: false, error: 'That username is already taken. Please pick another.' };
   }
 
@@ -1162,7 +1151,7 @@ function formatSupabaseError(
   if (err?.hint?.trim()) parts.push(`Hint: ${err.hint.trim()}`);
   if (err?.code === '42501') {
     parts.push(
-      'SQL Fix (Supabase SQL Editor): GRANT USAGE ON SCHEMA public TO anon, authenticated; GRANT SELECT ON public.profiles TO anon, authenticated; GRANT INSERT, UPDATE ON public.profiles TO authenticated;',
+      'SQL Fix: Apply supabase/migrations/20261220_security_rls_hardening.sql (owner-only RLS on public.profiles + read-only public_profiles view).',
     );
   }
   if (supabaseProjectHost) parts.push(`Project: ${supabaseProjectHost}`);
@@ -1385,11 +1374,16 @@ export async function syncProfileTotalXp(
   totalXp: number,
 ): Promise<number | null> {
   if (!isSupabaseConfigured || !supabase || !userId) return null;
+  const {
+    data: { user: sbUser },
+  } = await supabase.auth.getUser();
+  if (!sbUser || sbUser.id !== userId) return null;
+
   const safeXp = Math.max(0, Math.round(totalXp));
   const { data, error } = await supabase
     .from('profiles')
     .update({ total_xp: safeXp })
-    .eq('id', userId)
+    .eq('id', sbUser.id)
     .select('total_xp')
     .maybeSingle<{ total_xp: number | null }>();
 
@@ -1453,10 +1447,15 @@ export async function syncProfileRecentModes(
 ): Promise<void> {
   if (!isSupabaseConfigured || !supabase || !userId) return;
   try {
+    const {
+      data: { user: sbUser },
+    } = await supabase.auth.getUser();
+    if (!sbUser || sbUser.id !== userId) return;
+
     await supabase
       .from('profiles')
       .update({ recent_modes: recentModes.slice(0, 9) })
-      .eq('id', userId);
+      .eq('id', sbUser.id);
   } catch {
     // Best-effort sync; ignore if recent_modes column is absent or offline
   }
@@ -1465,10 +1464,15 @@ export async function syncProfileRecentModes(
 export async function fetchProfileRecentModes(userId: string): Promise<RecentPlayedMode[]> {
   if (!isSupabaseConfigured || !supabase || !userId) return [];
   try {
+    const {
+      data: { user: sbUser },
+    } = await supabase.auth.getUser();
+    if (!sbUser || sbUser.id !== userId) return [];
+
     const { data, error } = await supabase
       .from('profiles')
       .select('recent_modes')
-      .eq('id', userId)
+      .eq('id', sbUser.id)
       .maybeSingle<{ recent_modes?: unknown }>();
     if (error || !data) return [];
     return normalizeRecentModesColumn(data.recent_modes) ?? [];
@@ -1487,13 +1491,34 @@ function isMissingColumnError(err: SupabaseErrorLike | null | undefined): boolea
   return msg.includes('does not exist') || msg.includes('schema cache');
 }
 
+function isMissingRelationError(err: SupabaseErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42P01' || err.code === 'PGRST205') return true;
+  const msg = (err.message ?? '').toLowerCase();
+  return msg.includes('does not exist') || msg.includes('could not find the table');
+}
+
 function sanitizeAvatarUrl(raw: string | null | undefined): string | undefined {
   const clean = (raw ?? '').trim();
-  if (!clean) return undefined;
-  if (clean.startsWith('https://') || clean.startsWith('http://') || clean.startsWith('/')) {
-    return clean;
+  if (!clean || clean.startsWith('//')) return undefined;
+  if (clean.startsWith('/')) {
+    return /^\/[^\\]/.test(clean) ? clean : undefined;
   }
-  return undefined;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function mapPublicProfileRow(row: SupabaseProfileRow | null | undefined): PublicPlayerProfile | null {
@@ -1521,6 +1546,12 @@ function mapPublicProfileRow(row: SupabaseProfileRow | null | undefined): Public
   };
 }
 
+/**
+ * Schema Boundary:
+ * - Private owner data / auth email: strictly read/written via `profiles` scoped to `auth.uid()` (and `auth.users`).
+ * - Public usernames, badges, leaderboard, and profiles: strictly read from `public_profiles`.
+ * - Billing / `payments`: NEVER insert, update, or mutate from frontend code (server-side webhooks only).
+ */
 export async function searchPublicProfiles(
   rawQuery: string,
 ): Promise<PublicPlayerProfile[]> {
@@ -1530,27 +1561,51 @@ export async function searchPublicProfiles(
   }
 
   const escaped = trimmed.replace(/[%_\\]/g, '\\$&');
-  const extendedRes = await supabase
-    .from('profiles')
-    .select(PUBLIC_PLAYER_EXTENDED_FIELDS)
-    .ilike('username', `%${escaped}%`)
-    .limit(5);
-
-  let rows: SupabaseProfileRow[] | null =
-    (extendedRes.data as SupabaseProfileRow[] | null) ?? null;
-  let error = extendedRes.error;
-
-  if (error && isMissingColumnError(error)) {
-    const fallbackRes = await supabase
-      .from('profiles')
-      .select(PUBLIC_PLAYER_BASE_FIELDS)
+  const queryPublicView = async (fields: string) =>
+    supabase!
+      .from('public_profiles')
+      .select(fields)
       .ilike('username', `%${escaped}%`)
       .limit(5);
-    rows = (fallbackRes.data as SupabaseProfileRow[] | null) ?? null;
-    error = fallbackRes.error;
+
+  let res = await queryPublicView(PUBLIC_PLAYER_EXTENDED_FIELDS);
+  if (res.error && isMissingColumnError(res.error) && !isMissingRelationError(res.error)) {
+    res = await queryPublicView(PUBLIC_PLAYER_BASE_FIELDS);
   }
 
-  if (error || !Array.isArray(rows)) {
+  const rows: SupabaseProfileRow[] | null =
+    (res.data as SupabaseProfileRow[] | null) ?? null;
+  if (res.error || !Array.isArray(rows)) {
+    return [];
+  }
+
+  return rows
+    .map((row) => mapPublicProfileRow(row))
+    .filter((profile): profile is PublicPlayerProfile => profile !== null);
+}
+
+export async function fetchPublicLeaderboard(
+  limit = 50,
+): Promise<PublicPlayerProfile[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return [];
+  }
+  const safeLimit = Math.max(1, Math.min(100, Math.round(limit)));
+  const queryLeaderboard = async (fields: string) =>
+    supabase!
+      .from('public_profiles')
+      .select(fields)
+      .order('total_xp', { ascending: false })
+      .limit(safeLimit);
+
+  let res = await queryLeaderboard(PUBLIC_PLAYER_EXTENDED_FIELDS);
+  if (res.error && isMissingColumnError(res.error) && !isMissingRelationError(res.error)) {
+    res = await queryLeaderboard(PUBLIC_PLAYER_BASE_FIELDS);
+  }
+
+  const rows: SupabaseProfileRow[] | null =
+    (res.data as SupabaseProfileRow[] | null) ?? null;
+  if (res.error || !Array.isArray(rows)) {
     return [];
   }
 
@@ -1569,7 +1624,7 @@ async function queryPublicProfileByColumn(
   }
 
   const runQuery = async (fields: string) => {
-    const base = client.from('profiles').select(fields);
+    const base = client.from('public_profiles').select(fields);
     if (column === 'username') {
       const escaped = value.replace(/[%_\\]/g, '\\$&');
       return base.ilike('username', escaped).limit(1).maybeSingle<SupabaseProfileRow>();
@@ -1578,7 +1633,7 @@ async function queryPublicProfileByColumn(
   };
 
   let { data, error } = await runQuery(PUBLIC_PLAYER_EXTENDED_FIELDS);
-  if (error && isMissingColumnError(error)) {
+  if (error && isMissingColumnError(error) && !isMissingRelationError(error)) {
     const fallback = await runQuery(PUBLIC_PLAYER_BASE_FIELDS);
     data = fallback.data;
     error = fallback.error;
@@ -1606,7 +1661,7 @@ export async function fetchPublicPlayerProfile(lookup: {
     if (error) {
       return {
         ok: false,
-        error: formatSupabaseError('Public player lookup failed (public.profiles)', error),
+        error: formatSupabaseError('Public player lookup failed (public.public_profiles)', error),
       };
     }
     const mapped = mapPublicProfileRow(row);
@@ -1627,7 +1682,7 @@ export async function fetchPublicPlayerProfile(lookup: {
     if (error) {
       return {
         ok: false,
-        error: formatSupabaseError('Public player lookup failed (public.profiles)', error),
+        error: formatSupabaseError('Public player lookup failed (public.public_profiles)', error),
       };
     }
     return { ok: true, player: mapPublicProfileRow(row) };

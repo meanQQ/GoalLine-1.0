@@ -53,6 +53,24 @@ export interface HigherLowerRoundResult extends HigherLowerRound {
 const STATS_METRICS: HigherLowerMetric[] = ['goals', 'assists', 'ga'];
 const OFF_PITCH_METRICS: HigherLowerMetric[] = ['age', 'instagram'];
 
+function isGoalkeeper(player: Pick<SharedPlayer, 'position' | 'positionGroup'>): boolean {
+  const pos = String(player.position ?? '').trim().toUpperCase();
+  const group = String(player.positionGroup ?? '').trim().toUpperCase();
+  return group === 'GK' || pos === 'GK' || pos === 'GOALKEEPER';
+}
+
+function isAttackingMetric(metric: HigherLowerMetric): boolean {
+  return metric === 'goals' || metric === 'assists' || metric === 'ga';
+}
+
+function isExtremeOutlierPair(valA: number, valB: number): boolean {
+  const high = Math.max(valA, valB);
+  const low = Math.min(valA, valB);
+  if (low === 0 && high >= 20) return true;
+  if (low > 0 && high / low > 5) return true;
+  return false;
+}
+
 export function getHigherLowerVariantMeta(variant: HigherLowerVariant): HigherLowerVariantMeta {
   if (variant === 'off_pitch') {
     return {
@@ -177,12 +195,25 @@ function buildPairsWithoutIntraMatchDuplicates(
     let playerA = ordered[aIdx];
     let playerB = ordered[bIdx];
 
-    // Prefer non-tied comparisons when a later unused slot swaps cleanly
-    if (getPlayerStatForMetric(playerA, metric) === getPlayerStatForMetric(playerB, metric)) {
-      const swapCandidate = ordered.findIndex(
-        (cand, idx) =>
-          idx > bIdx && getPlayerStatForMetric(cand, metric) !== getPlayerStatForMetric(playerA, metric),
-      );
+    const valA = getPlayerStatForMetric(playerA, metric);
+    const valB = getPlayerStatForMetric(playerB, metric);
+    const attacking = isAttackingMetric(metric);
+
+    // Prefer non-tied, non-extreme comparisons when a later unused slot swaps cleanly
+    if (valA === valB || (attacking && isExtremeOutlierPair(valA, valB))) {
+      let swapCandidate = -1;
+      if (attacking) {
+        swapCandidate = ordered.findIndex((cand, idx) => {
+          if (idx <= bIdx) return false;
+          const candVal = getPlayerStatForMetric(cand, metric);
+          return candVal !== valA && !isExtremeOutlierPair(valA, candVal);
+        });
+      }
+      if (swapCandidate === -1 && valA === valB) {
+        swapCandidate = ordered.findIndex(
+          (cand, idx) => idx > bIdx && getPlayerStatForMetric(cand, metric) !== valA,
+        );
+      }
       if (swapCandidate !== -1) {
         [ordered[bIdx], ordered[swapCandidate]] = [ordered[swapCandidate], ordered[bIdx]];
         playerB = ordered[bIdx];
@@ -243,8 +274,19 @@ export function generateHigherLowerMatch(
   }
 
   if (variant === 'stats') {
+    const outfieldPool = pool.filter((p) => !isGoalkeeper(p));
+    const cleanAttackingPool = outfieldPool.filter(
+      (p) => p.careerGoals > 0 && p.careerAssists > 0,
+    );
+    const statsCandidatePool =
+      cleanAttackingPool.length >= totalRounds * 2
+        ? cleanAttackingPool
+        : outfieldPool.length >= 2
+          ? outfieldPool
+          : pool;
+
     const selected = pickUnseenWithCycle({
-      items: pool,
+      items: statsCandidatePool,
       count: totalRounds * 2,
       modeKey: 'higher_lower_stats',
       getId: (p) => p.id,

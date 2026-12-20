@@ -149,7 +149,6 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
       <main className="w-full">
         <Suspense fallback={<RoundSkeleton fullScreen />}>
           <RareCallRound
-            key={activeQuestion.id}
             question={activeQuestion}
             grade={currentGrade}
             roundNumber={currentIndex + 1}

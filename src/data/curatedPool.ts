@@ -14,7 +14,7 @@ import {
   buildSharedPoolRareCallQuestions,
   syncRareCallWithSharedPlayers,
 } from './players/playerModeSync';
-import { RARE_CALL_BANK } from './rareCallBank';
+import { dedupeRareCallByIdAndPrompt, RARE_CALL_BANK } from './rareCallBank';
 import { getTierHintForWeight } from './rareCallTypes';
 import { EXTRA_TRUE_FALSE_BANK } from './trueFalseBank';
 import {
@@ -486,7 +486,7 @@ const LEGACY_CURATED_RARE_CALL: RareCallQuestion[] = [
   },
 ];
 
-export const CURATED_RARE_CALL: RareCallQuestion[] = [
+export const CURATED_RARE_CALL: RareCallQuestion[] = dedupeRareCallByIdAndPrompt([
   ...LEGACY_CURATED_RARE_CALL.map((q) => ({
     ...q,
     validAnswers: q.validAnswers.map((ans) => ({
@@ -497,7 +497,7 @@ export const CURATED_RARE_CALL: RareCallQuestion[] = [
   })),
   ...RARE_CALL_BANK,
   ...buildSharedPoolRareCallQuestions(),
-].map(syncRareCallWithSharedPlayers);
+]).map(syncRareCallWithSharedPlayers);
 
 const LEGACY_CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
   {
@@ -954,7 +954,14 @@ export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []):
     return pickFresh(CURATED_CHRONOLOGY, 5, 'chronology').map(shuffleChronologyItems);
   }
   if (mode === 'rare_call') {
-    return pickFresh(CURATED_RARE_CALL, 5, 'rare_call');
+    return pickUnseenWithCycle({
+      items: CURATED_RARE_CALL,
+      count: 5,
+      modeKey: 'rare_call',
+      getId: (q) => q.id,
+      recentWindowRatio: 0.4,
+      persistLocalForGuest: true,
+    });
   }
   if (mode === 'true_false') {
     return pickFresh(CURATED_TRUE_FALSE, 10, 'true_false');
@@ -966,7 +973,14 @@ export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []):
     return buildDailyCareerTrailMatch();
   }
 
-  return pickFresh(CURATED_RARE_CALL, 5, 'rare_call');
+  return pickUnseenWithCycle({
+    items: CURATED_RARE_CALL,
+    count: 5,
+    modeKey: 'rare_call',
+    getId: (q) => q.id,
+    recentWindowRatio: 0.4,
+    persistLocalForGuest: true,
+  });
 }
 
 /**

@@ -136,10 +136,34 @@ export function resetPlayerStats(): PlayerStats {
   return fresh;
 }
 
+/**
+ * Returns a uniformly distributed integer in [0, maxExclusive) using
+ * `crypto.getRandomValues()` with rejection sampling (zero modulo bias).
+ */
+export function getCryptoRandomInt(maxExclusive: number): number {
+  if (!Number.isFinite(maxExclusive) || maxExclusive <= 1) return 0;
+  const upper = Math.floor(maxExclusive);
+  const cryptoApi = globalThis.crypto;
+
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    const buffer = new Uint32Array(1);
+    const maxUint32PlusOne = 0x100000000;
+    const limit = Math.floor(maxUint32PlusOne / upper) * upper;
+    let value = 0;
+    do {
+      cryptoApi.getRandomValues(buffer);
+      value = buffer[0];
+    } while (value >= limit);
+    return value % upper;
+  }
+
+  return Math.floor(Math.random() * upper);
+}
+
 export function fisherYatesShuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = getCryptoRandomInt(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -152,9 +176,29 @@ function normalizeSeenModeKey(modeKey: string): string {
   return modeKey.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
 }
 
-export function loadSeenQuestionIds(modeKey: string): string[] {
+export function loadSeenQuestionIds(
+  modeKey: string,
+  options?: { persistLocalForGuest?: boolean },
+): string[] {
   const cleanKey = normalizeSeenModeKey(modeKey);
+  const persistLocalForGuest = Boolean(options?.persistLocalForGuest);
+
   if (isGuestOrUnauthenticated()) {
+    if (persistLocalForGuest) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const rawLocal = localStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
+          if (rawLocal) {
+            const parsed = JSON.parse(rawLocal);
+            if (Array.isArray(parsed)) {
+              return parsed.filter((x): x is string => typeof x === 'string');
+            }
+          }
+        }
+      } catch {
+        // fall through to sessionStorage / memory
+      }
+    }
     try {
       if (typeof sessionStorage !== 'undefined') {
         const raw = sessionStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
@@ -185,11 +229,25 @@ export function loadSeenQuestionIds(modeKey: string): string[] {
   }
 }
 
-export function saveSeenQuestionIds(modeKey: string, ids: readonly string[]): void {
+export function saveSeenQuestionIds(
+  modeKey: string,
+  ids: readonly string[],
+  options?: { persistLocalForGuest?: boolean },
+): void {
   const cleanKey = normalizeSeenModeKey(modeKey);
+  const persistLocalForGuest = Boolean(options?.persistLocalForGuest);
   const deduped = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
   if (isGuestOrUnauthenticated()) {
     setGuestMemoryValue(`guest_seen_${cleanKey}`, deduped);
+    if (persistLocalForGuest) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    }
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
@@ -225,21 +283,51 @@ export function markQuestionIdsSeen(
 }
 
 /**
- * Selects `count` distinct items from `items` without repeating previously seen IDs
- * until the unseen pool for `modeKey` is exhausted, then cleanly cycles using Fisher-Yates shuffle.
+ * Selects `count` distinct items uniformly via crypto-backed Fisher-Yates shuffle
+ * while avoiding previously seen IDs until the unseen pool (or rolling recent window)
+ * is exhausted, then cleanly resets without back-to-back repeats.
  */
 export function pickUnseenWithCycle<T>(params: {
   items: readonly T[];
   count: number;
   modeKey: string;
   getId: (item: T) => string;
+  /** Keep a rolling recent-IDs queue capped at this ratio of pool size (e.g. 0.4 = 40%). */
+  recentWindowRatio?: number;
+  /** Persist the recent-IDs queue in localStorage even for guest sessions. */
+  persistLocalForGuest?: boolean;
 }): T[] {
-  const { items, count, modeKey, getId } = params;
+  const {
+    items,
+    count,
+    modeKey,
+    getId,
+    recentWindowRatio,
+    persistLocalForGuest = false,
+  } = params;
   if (items.length === 0 || count <= 0) return [];
 
   const targetCount = Math.min(count, items.length);
-  const seenSet = new Set(loadSeenQuestionIds(modeKey));
+  const validIdSet = new Set(items.map(getId));
+  const rawSeen = loadSeenQuestionIds(modeKey, { persistLocalForGuest }).filter((id) =>
+    validIdSet.has(id),
+  );
 
+  // If a rolling recent-IDs window ratio is configured (e.g. ~30-50% of bank),
+  // keep the most recent window in FIFO order so questions never repeat back-to-back
+  // while rotating cleanly through the entire combined pool.
+  const hasRollingWindow =
+    typeof recentWindowRatio === 'number' && recentWindowRatio > 0 && recentWindowRatio < 1;
+  const maxRecentQueue = hasRollingWindow
+    ? Math.max(targetCount * 2, Math.min(items.length - targetCount, Math.round(items.length * recentWindowRatio)))
+    : Infinity;
+
+  const trimmedSeen =
+    hasRollingWindow && maxRecentQueue > 0 && rawSeen.length > maxRecentQueue
+      ? rawSeen.slice(-maxRecentQueue)
+      : rawSeen;
+
+  const seenSet = new Set(trimmedSeen);
   const unseen: T[] = [];
   const seen: T[] = [];
   for (const item of items) {
@@ -252,17 +340,25 @@ export function pickUnseenWithCycle<T>(params: {
 
   if (unseen.length >= targetCount) {
     const picked = fisherYatesShuffle(unseen).slice(0, targetCount);
-    saveSeenQuestionIds(modeKey, [...seenSet, ...picked.map(getId)]);
+    const mergedQueue = Array.from(new Set([...trimmedSeen, ...picked.map(getId)]));
+    const nextQueue =
+      hasRollingWindow && maxRecentQueue > 0 && mergedQueue.length > maxRecentQueue
+        ? mergedQueue.slice(-maxRecentQueue)
+        : mergedQueue;
+    saveSeenQuestionIds(modeKey, nextQueue, { persistLocalForGuest });
     return picked;
   }
 
   // Pool exhausted (or fewer unseen than required): consume remaining unseen,
-  // fill the rest from shuffled seen items, and start the next cycle cleanly.
+  // avoid the immediately previous match's IDs when possible, shuffle, and reset cleanly.
   const pickedUnseen = fisherYatesShuffle(unseen);
   const needed = targetCount - pickedUnseen.length;
-  const overflow = fisherYatesShuffle(seen).slice(0, needed);
+  const immediatePrevSet = new Set(rawSeen.slice(-targetCount));
+  const olderSeen = seen.filter((item) => !immediatePrevSet.has(getId(item)));
+  const fallbackPool = olderSeen.length >= needed ? olderSeen : seen;
+  const overflow = fisherYatesShuffle(fallbackPool).slice(0, needed);
   const picked = fisherYatesShuffle([...pickedUnseen, ...overflow]);
-  saveSeenQuestionIds(modeKey, picked.map(getId));
+  saveSeenQuestionIds(modeKey, picked.map(getId), { persistLocalForGuest });
   return picked;
 }
 

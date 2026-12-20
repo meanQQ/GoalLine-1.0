@@ -75,13 +75,19 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [reportOpen, setReportOpen] = useState(false);
 
-  // Flight animation lock state after valid pick
-  const [lockedOption, setLockedOption] = useState<RareCallAnswerOption | null>(null);
-  const [isFlying, setIsFlying] = useState(false);
+  // Flight animation lock state scoped to question.id so it never leaks onto the next round
+  const [lockedState, setLockedState] = useState<{
+    questionId: string;
+    option: RareCallAnswerOption;
+  } | null>(null);
+  const [flyingQuestionId, setFlyingQuestionId] = useState<string | null>(null);
   const [rescuedMeta, setRescuedMeta] = useState<{
     rescuedOnTimeout: boolean;
     autoCorrectedFrom?: string;
   } | null>(null);
+
+  const lockedOption = lockedState?.questionId === question.id ? lockedState.option : null;
+  const isFlying = flyingQuestionId === question.id;
 
   const deadlineRef = useRef<number>(Date.now() + SHOT_CLOCK_SECONDS * 1000);
   const hasEndedRef = useRef(false);
@@ -96,9 +102,10 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
 
   useEffect(() => {
     setRejectedMessage(null);
-    setLockedOption(null);
-    setIsFlying(false);
+    setLockedState(null);
+    setFlyingQuestionId(null);
     setRescuedMeta(null);
+    setReportOpen(false);
     setTimeLeftMs(SHOT_CLOCK_SECONDS * 1000);
     hasEndedRef.current = false;
   }, [question.id]);
@@ -115,15 +122,15 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
       hasEndedRef.current = true;
       setRejectedMessage(null);
       setRescuedMeta(timeoutRescue ?? null);
-      setLockedOption(option);
-      setIsFlying(true);
+      setLockedState({ questionId: question.id, option });
+      setFlyingQuestionId(question.id);
       soundFX.playKickAndFlight(
         option.distanceMeters,
         STRIKE_SEQUENCE_MS,
         STRIKE_IMPACT_DELAY_MS,
       );
     },
-    [],
+    [question.id],
   );
 
   const evaluateCandidate = useCallback(
@@ -160,7 +167,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
 
   const typoInput = useTypoSuggestion<RareCallAnswerOption>({
     roundKey: question.id,
-    disabled: Boolean(grade || lockedOption || hasEndedRef.current),
+    disabled: Boolean(grade || lockedOption),
     evaluate: evaluateCandidate,
     onConfirm: handleConfirmOption,
     onInputChange: () => {
@@ -212,11 +219,11 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     }, 80);
 
     return () => clearInterval(interval);
-  }, [question, grade, lockedOption, onSubmit, confirmRareCallOption]);
+  }, [question.id, grade, lockedOption, onSubmit, confirmRareCallOption]);
 
   const handleFlightComplete = useCallback(() => {
     if (!lockedOption || grade) return;
-    setIsFlying(false);
+    setFlyingQuestionId(null);
     const label = rescuedMeta?.autoCorrectedFrom
       ? `${lockedOption.name} (Auto-corrected on timeout)`
       : rescuedMeta?.rescuedOnTimeout
@@ -299,88 +306,92 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
         }}
       />
 
-      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3 pb-6 sm:pt-5 sm:pb-8">
-        {/* 1. Progress Bar & Stats Header */}
-        <div className="space-y-2 w-full">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#94A3B8]">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-              <span className="font-mono text-xs sm:text-sm font-bold text-[#F8FAFC] tabular-nums shrink-0">
-                {String(roundNumber).padStart(2, '0')} / {String(totalRounds).padStart(2, '0')}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="truncate">{modeLabel}</span>
-              {notice && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#CBD5E1] truncate">{notice}</span>
-                </>
-              )}
+      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 w-full pt-3 pb-6 sm:pt-4 sm:pb-8">
+        {/* 1 & 2. Progress Bar + Question Card (centered cleanly above wide camera stage) */}
+        <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 lg:px-6 flex flex-col gap-2.5 sm:gap-3">
+          {/* Progress Bar & Stats Header */}
+          <div className="space-y-2 w-full">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#94A3B8]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                <span className="font-mono text-xs sm:text-sm font-bold text-[#F8FAFC] tabular-nums shrink-0">
+                  {String(roundNumber).padStart(2, '0')} / {String(totalRounds).padStart(2, '0')}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{modeLabel}</span>
+                {notice && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#CBD5E1] truncate">{notice}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                <div className="flex items-center gap-1 font-mono text-xs sm:text-sm text-[#CBD5E1] tabular-nums">
+                  <Flame className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#A3E635]" />
+                  <span>{matchStreak}</span>
+                </div>
+                <div className="font-mono text-xs sm:text-sm font-bold text-[#A3E635] tabular-nums">
+                  {runningScore} pts
+                </div>
+                <ReportIssueTriggerButton
+                  compact
+                  reportOnly
+                  onClick={() => setReportOpen(true)}
+                />
+              </div>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-              <div className="flex items-center gap-1 font-mono text-xs sm:text-sm text-[#CBD5E1] tabular-nums">
-                <Flame className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#A3E635]" />
-                <span>{matchStreak}</span>
-              </div>
-              <div className="font-mono text-xs sm:text-sm font-bold text-[#A3E635] tabular-nums">
-                {runningScore} pts
-              </div>
-              <ReportIssueTriggerButton
-                compact
-                reportOnly
-                onClick={() => setReportOpen(true)}
-              />
-            </div>
-          </div>
-
-          <div
-            className="grid gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${Math.max(1, totalRounds)}, minmax(0, 1fr))` }}
-            aria-label="Match progress"
-          >
-            {Array.from({ length: totalRounds }).map((_, idx) => {
-              const pastRecord = records[idx];
-              const isCurrent = idx === roundNumber - 1;
-              let barClass = 'bg-white/10';
-              if (pastRecord) {
-                barClass = pastRecord.grade.isCorrect
-                  ? 'bg-emerald-500'
-                  : pastRecord.grade.isPartial
-                  ? 'bg-amber-400'
-                  : 'bg-red-500/80';
-              } else if (isCurrent) {
-                barClass = grade
-                  ? grade.isCorrect
+            <div
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${Math.max(1, totalRounds)}, minmax(0, 1fr))` }}
+              aria-label="Match progress"
+            >
+              {Array.from({ length: totalRounds }).map((_, idx) => {
+                const pastRecord = records[idx];
+                const isCurrent = idx === roundNumber - 1;
+                let barClass = 'bg-white/10';
+                if (pastRecord) {
+                  barClass = pastRecord.grade.isCorrect
                     ? 'bg-emerald-500'
-                    : 'bg-red-500/80'
-                  : 'bg-[#A3E635]';
-              }
-              return <div key={idx} className={`h-1 rounded-full transition-colors ${barClass}`} />;
-            })}
-          </div>
-        </div>
-
-        {/* 2. Question Card */}
-        <div className="w-full rounded-2xl border border-[rgba(148,163,184,0.22)] bg-[#0B0F17]/90 backdrop-blur-md shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)]">
-          <div className="px-3.5 py-3 sm:px-6 sm:py-4 space-y-1.5 sm:space-y-2">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-[#94A3B8]">
-              <span className="font-semibold text-[#A3E635]">Rare Call</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#CBD5E1]">{question.topic}</span>
-              <span aria-hidden="true" className="hidden min-[400px]:inline">·</span>
-              <span className="font-mono tabular-nums text-[#94A3B8] hidden min-[400px]:inline">
-                Up to 1,000 pts per match
-              </span>
+                    : pastRecord.grade.isPartial
+                    ? 'bg-amber-400'
+                    : 'bg-red-500/80';
+                } else if (isCurrent) {
+                  barClass = grade
+                    ? grade.isCorrect
+                      ? 'bg-emerald-500'
+                      : 'bg-red-500/80'
+                    : 'bg-[#A3E635]';
+                }
+                return <div key={idx} className={`h-1 rounded-full transition-colors ${barClass}`} />;
+              })}
             </div>
+          </div>
 
-            <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl leading-snug text-balance">
-              {question.prompt}
-            </h2>
+          {/* Question Card */}
+          <div className="w-full rounded-2xl border border-[rgba(148,163,184,0.22)] bg-[#0B0F17]/90 backdrop-blur-md shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)]">
+            <div className="px-3.5 py-3 sm:px-6 sm:py-4 space-y-1.5 sm:space-y-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-medium text-[#94A3B8]">
+                <span className="font-semibold text-[#A3E635]">Rare Call</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#CBD5E1]">{question.topic}</span>
+                <span aria-hidden="true" className="hidden min-[400px]:inline">·</span>
+                <span className="font-mono tabular-nums text-[#94A3B8] hidden min-[400px]:inline">
+                  Up to 1,000 pts per match
+                </span>
+              </div>
+
+              <h2 className="font-display text-lg font-bold tracking-tight text-[#F8FAFC] sm:text-2xl lg:text-[26px] leading-snug text-balance">
+                {question.prompt}
+              </h2>
+            </div>
           </div>
         </div>
 
-        {/* 3 & 4. Distance Readout Badge (when active) + Stadium / Pitch Trajectory Scene */}
+        {/* 3. Wide Cinematic Broadcast Camera Pitch Viewport */}
         <StadiumFlightVisualizer
+          roundKey={question.id}
           targetMeters={targetMeters}
           tier={activeTier}
           isFlying={isFlying}
@@ -388,8 +399,8 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
           onFlightComplete={handleFlightComplete}
         />
 
-        {/* 5. Answer Input / In-Flight Status / Post-Landing Result Card (always below pitch) */}
-        <div className="w-full max-w-3xl mx-auto">
+        {/* 4. Answer Input / In-Flight Status / Post-Landing Distance Badge & Result Card (always below pitch) */}
+        <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 lg:px-6">
         {!grade && !lockedOption && (
           <SmartAnswerInput
             variant="inline"
@@ -481,12 +492,12 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
           </div>
         )}
 
-        {/* Post-Landing Result Card */}
+        {/* Post-Landing Distance Badge & Result Card */}
         {grade && (
-          <div className="rounded-2xl border border-[rgba(148,163,184,0.24)] bg-[#0B0F17]/92 px-3.5 py-3 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_20px_50px_-18px_rgba(0,0,0,0.92)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="rounded-2xl border border-[rgba(148,163,184,0.26)] bg-[#0B0F17]/94 px-4 py-3.5 sm:px-5 sm:py-4 backdrop-blur-md shadow-[0_20px_50px_-18px_rgba(0,0,0,0.92)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
               {grade.isCorrect ? (
-                <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
                   {grade.rarityTier === 'GOAT' || grade.rarityTier === 'Worldie' ? (
                     <Trophy className="h-4 w-4 text-[#A3E635]" />
                   ) : (
@@ -494,23 +505,24 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                   )}
                 </span>
               ) : (
-                <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
                   <X className="h-4 w-4" />
                 </span>
               )}
 
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
                 <span className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] break-words">
                   {grade.isCorrect ? grade.canonicalAnswer : 'Time Expired'}
                 </span>
 
-                <span className="font-mono text-base sm:text-lg font-extrabold text-[#FFFFFF] tabular-nums">
-                  {grade.isCorrect ? `${grade.distanceMeters}m` : '0m'}
+                <span className="inline-flex items-baseline gap-0.5 rounded-lg border border-white/12 bg-[#131A26] px-2.5 py-0.5 font-mono text-base sm:text-lg font-extrabold text-[#FFFFFF] tabular-nums">
+                  <span>{grade.isCorrect ? grade.distanceMeters : 0}</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#A3E635]">m</span>
                 </span>
 
                 {grade.isCorrect && grade.rarityTier && grade.rarityTier !== 'Timeout' && (
                   <span
-                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${RARITY_TIER_STYLES[grade.rarityTier].badgeClass}`}
+                    className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${RARITY_TIER_STYLES[grade.rarityTier].badgeClass}`}
                   >
                     {grade.rarityTier}
                   </span>
@@ -530,7 +542,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2 border-t border-[rgba(148,163,184,0.12)] sm:pt-0 sm:border-t-0">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-2.5 border-t border-[rgba(148,163,184,0.12)] sm:pt-0 sm:border-t-0">
               <div className="font-mono text-lg sm:text-xl font-bold text-[#A3E635] tabular-nums">
                 +{grade.pointsEarned} pts
               </div>

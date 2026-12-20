@@ -28,6 +28,36 @@ type FeedbackType = (typeof VALID_FEEDBACK_TYPES)[number];
 const FEEDBACK_COOLDOWN_MS = 20_000;
 const feedbackCooldownByIp = new Map<string, number>();
 
+const AI_RATE_WINDOW_MS = 60_000;
+const MATCH_GEN_MAX_PER_WINDOW = 12;
+const PLAYER_LOOKUP_MAX_PER_WINDOW = 20;
+const rateBuckets = new Map<string, number[]>();
+
+function isRateLimited(key: string, maxRequests: number, windowMs: number): number | null {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const recent = (rateBuckets.get(key) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= maxRequests) {
+    rateBuckets.set(key, recent);
+    const oldest = recent[0] ?? now;
+    return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+
+  if (rateBuckets.size > 1000) {
+    for (const [bucketKey, timestamps] of rateBuckets.entries()) {
+      const active = timestamps.filter((ts) => ts > cutoff);
+      if (active.length === 0) {
+        rateBuckets.delete(bucketKey);
+      } else {
+        rateBuckets.set(bucketKey, active);
+      }
+    }
+  }
+  return null;
+}
+
 const FEEDBACK_TYPE_TITLES: Record<FeedbackType, string> = {
   bug: 'Bug Report',
   suggestion: 'Feature / UX Suggestion',
@@ -68,8 +98,15 @@ function sanitizeSingleLine(value: unknown, maxLen: number): string {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'goalline' });
@@ -77,10 +114,28 @@ async function startServer() {
 
   app.post('/api/match/generate', async (req, res) => {
     try {
+      const clientIp = req.ip || 'unknown';
+      const retryAfter = isRateLimited(
+        `match:${clientIp}`,
+        MATCH_GEN_MAX_PER_WINDOW,
+        AI_RATE_WINDOW_MS,
+      );
+      if (retryAfter !== null) {
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          error: `Too many match requests. Please wait ${retryAfter}s and try again.`,
+          retryAfterSeconds: retryAfter,
+        });
+      }
+
       const requestedMode = req.body?.mode as GameMode;
       const mode: GameMode = VALID_MODES.includes(requestedMode) ? requestedMode : 'rare_call';
       const recentPrompts = Array.isArray(req.body?.recentPrompts)
-        ? req.body.recentPrompts.filter((p: unknown): p is string => typeof p === 'string')
+        ? req.body.recentPrompts
+            .filter((p: unknown): p is string => typeof p === 'string')
+            .map((p: string) => sanitizeSingleLine(p, 160))
+            .filter(Boolean)
+            .slice(-15)
         : [];
 
       const result = await generateMatchQuestions(mode, recentPrompts);
@@ -92,13 +147,28 @@ async function startServer() {
         rateLimitedUntil: result.rateLimitedUntil,
       });
     } catch (error) {
-      console.error('Error generating match:', error);
+      console.error('Error generating match:', error instanceof Error ? error.message : 'Unknown error');
       res.status(500).json({ error: 'Unable to prepare matchday questions right now.' });
     }
   });
 
   app.post('/api/player/lookup', async (req, res) => {
     try {
+      const clientIp = req.ip || 'unknown';
+      const retryAfter = isRateLimited(
+        `player:${clientIp}`,
+        PLAYER_LOOKUP_MAX_PER_WINDOW,
+        AI_RATE_WINDOW_MS,
+      );
+      if (retryAfter !== null) {
+        res.setHeader('Retry-After', String(retryAfter));
+        return res.status(429).json({
+          ok: false,
+          fallback: true,
+          error: `Rate limit reached. Please wait ${retryAfter}s.`,
+        });
+      }
+
       const playerName = sanitizeSingleLine(req.body?.playerName, 80);
       const rawYear = Number(req.body?.year);
       const year = Number.isInteger(rawYear) && rawYear >= 2024 && rawYear <= 2030 ? rawYear : 2026;
@@ -170,16 +240,8 @@ async function startServer() {
         }
       }
 
-      const botToken = (
-        process.env.TELEGRAM_BOT_TOKEN ||
-        process.env.VITE_TELEGRAM_BOT_TOKEN ||
-        ''
-      ).trim();
-      const chatId = (
-        process.env.TELEGRAM_CHAT_ID ||
-        process.env.VITE_TELEGRAM_CHAT_ID ||
-        ''
-      ).trim();
+      const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+      const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
 
       if (!botToken || !chatId) {
         return res.status(503).json({

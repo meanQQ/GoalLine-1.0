@@ -341,7 +341,7 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "country": "Turkey",
     "countryContinent": "Europe",
     "shirtNumber": 15,
-    "marketValueMillions": 90,
+    "marketValueMillions": 120,
     "careerGoals": 38,
     "careerAssists": 42,
     "position": "CAM",

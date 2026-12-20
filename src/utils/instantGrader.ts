@@ -1,3 +1,7 @@
+import {
+  getResolvedRareCallAnswers,
+  isDisallowedByRulePosition,
+} from '../data/rareCallRuleEngine';
 import type {
   CareerTrailQuestion,
   ChronologyQuestion,
@@ -220,8 +224,16 @@ export function evaluateRareCallInput(
   const inputForms = expandFootballForms(normalizedInput);
   const inputCompact = normalizedInput.replace(/\s+/g, '');
 
+  // Rule/dataset-backed questions merge extended registries + live dataset predicates
+  const candidatePool = getResolvedRareCallAnswers(question);
+
+  // Strict position-group rejection guard (e.g., reject GK guesses on outfield-only #55)
+  if (isDisallowedByRulePosition(question, rawInput)) {
+    return { kind: 'none' };
+  }
+
   // Pass 1A: Exact full name match across all options
-  for (const option of question.validAnswers) {
+  for (const option of candidatePool) {
     const normName = normalizeName(option.name);
     const nameForms = expandFootballForms(normName);
     if (inputForms.some((f) => nameForms.includes(f))) {
@@ -233,7 +245,7 @@ export function evaluateRareCallInput(
   }
 
   // Pass 1B: Exact explicit alias match across all options
-  for (const option of question.validAnswers) {
+  for (const option of candidatePool) {
     if (!option.aliases?.length) continue;
     for (const alias of option.aliases) {
       const normAlias = normalizeName(alias);
@@ -251,7 +263,7 @@ export function evaluateRareCallInput(
   // (picks the single match, or lowest-distance recognizable match if multiple share a surname)
   if (normalizedInput.length >= 4) {
     const surnameMatches: RareCallAnswerOption[] = [];
-    for (const option of question.validAnswers) {
+    for (const option of candidatePool) {
       const normName = normalizeName(option.name);
       const suffixes = getSurnameAndSuffixCandidates(normName);
       const matched = suffixes.some(
@@ -283,7 +295,7 @@ export function evaluateRareCallInput(
     score: number;
   } | null = null;
 
-  for (const option of question.validAnswers) {
+  for (const option of candidatePool) {
     const normName = normalizeName(option.name);
     const targets = new Set<string>([
       ...expandFootballForms(normName),

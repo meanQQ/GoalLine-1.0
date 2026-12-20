@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { RarityTier } from '../../types/game';
 
 interface StadiumFlightVisualizerProps {
+  roundKey?: string;
   targetMeters: number | null;
   tier: RarityTier | null;
   isFlying: boolean;
@@ -9,9 +10,11 @@ interface StadiumFlightVisualizerProps {
   onFlightComplete?: () => void;
 }
 
-export const STRIKE_SEQUENCE_MS = 3300;
-export const STRIKE_IMPACT_FRACTION = 0.175;
+export const STRIKE_SEQUENCE_MS = 3500;
+export const STRIKE_IMPACT_FRACTION = 0.17;
 export const STRIKE_IMPACT_DELAY_MS = Math.round(STRIKE_SEQUENCE_MS * STRIKE_IMPACT_FRACTION);
+const AIRBORNE_END_FRACTION = 0.86;
+const PAN_BACK_DURATION_MS = 900;
 
 const PITCH_START_X = 96;
 const PITCH_END_X = 1104;
@@ -118,6 +121,66 @@ function easeOutCubic(t: number): number {
 function easeInOutCubic(t: number): number {
   const u = clamp01(t);
   return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+}
+
+interface FrameBox {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function lerpFrame(a: FrameBox, b: FrameBox, t: number): FrameBox {
+  const u = clamp01(t);
+  return {
+    minX: lerp(a.minX, b.minX, u),
+    maxX: lerp(a.maxX, b.maxX, u),
+    minY: lerp(a.minY, b.minY, u),
+    maxY: lerp(a.maxY, b.maxY, u),
+  };
+}
+
+function frameToViewBox(
+  frame: FrameBox,
+  aspect: number,
+): { x: number; y: number; w: number; h: number } {
+  const safeAspect = Math.max(1.25, Math.min(4.4, aspect));
+  const reqW = Math.max(200, frame.maxX - frame.minX);
+  const reqH = Math.max(125, frame.maxY - frame.minY);
+  const w = Math.max(reqW, reqH * safeAspect);
+  const h = w / safeAspect;
+  const cx = (frame.minX + frame.maxX) / 2;
+  const cy = (frame.minY + frame.maxY) / 2;
+  return {
+    x: cx - w / 2,
+    y: cy - h / 2,
+    w,
+    h,
+  };
+}
+
+const PRESHOT_FRAME: FrameBox = {
+  minX: 14,
+  maxX: 294,
+  minY: 248,
+  maxY: 388,
+};
+
+const WINDUP_FRAME: FrameBox = {
+  minX: 22,
+  maxX: 256,
+  minY: 252,
+  maxY: 382,
+};
+
+function getLandingFrame(meters: number): FrameBox {
+  const lx = metersToX(meters);
+  return {
+    minX: lx - 156,
+    maxX: lx + 156,
+    minY: 204,
+    maxY: 394,
+  };
 }
 
 function jointPoint(x: number, y: number, length: number, angleDeg: number) {
@@ -267,6 +330,7 @@ function computeStrikerPose(timelineT: number, activeShot: boolean, landed: bool
 }
 
 export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = ({
+  roundKey,
   targetMeters,
   tier,
   isFlying,
@@ -275,7 +339,84 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
 }) => {
   const [timelineT, setTimelineT] = useState(0);
   const [hasLanded, setHasLanded] = useState(false);
+  const [panBackFromMeters, setPanBackFromMeters] = useState<number | null>(null);
+  const [panBackT, setPanBackT] = useState(1);
+  const [viewportAspect, setViewportAspect] = useState(2.79);
 
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const prevTargetMetersRef = React.useRef<number | null>(null);
+  const prevRoundKeyRef = React.useRef<string | undefined>(roundKey);
+
+  // Track live container aspect ratio so the SVG viewBox never clips or leaves void bars
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof window === 'undefined') return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setViewportAspect(rect.width / rect.height);
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Phase 4: Smooth camera pan-and-zoom-back when advancing from a landed spot to the next round
+  useEffect(() => {
+    const prevMeters = prevTargetMetersRef.current;
+    prevTargetMetersRef.current = targetMeters;
+    prevRoundKeyRef.current = roundKey;
+
+    if (targetMeters !== null) {
+      setPanBackFromMeters(null);
+      setPanBackT(1);
+      return;
+    }
+
+    if (prevMeters === null) {
+      return;
+    }
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      setPanBackFromMeters(null);
+      setPanBackT(1);
+      return;
+    }
+
+    setPanBackFromMeters(prevMeters);
+    setPanBackT(0);
+
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const panTick = (now: number) => {
+      const raw = clamp01((now - startTime) / PAN_BACK_DURATION_MS);
+      setPanBackT(raw);
+      if (raw < 1) {
+        rafId = requestAnimationFrame(panTick);
+      } else {
+        setPanBackFromMeters(null);
+      }
+    };
+
+    rafId = requestAnimationFrame(panTick);
+    return () => cancelAnimationFrame(rafId);
+  }, [targetMeters, roundKey]);
+
+  // Phases 2 & 3: Strike wind-up, ball flight arc, landing bounce & camera settle
   useEffect(() => {
     if (!isFlying || targetMeters === null) {
       if (targetMeters === null) {
@@ -319,27 +460,40 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
     return () => cancelAnimationFrame(rafId);
   }, [isFlying, targetMeters, onFlightComplete]);
 
-  // Flight progress begins strictly at the boot impact frame (STRIKE_IMPACT_FRACTION)
-  const rawFlight =
+  // Flight progress runs from impact (STRIKE_IMPACT_FRACTION) to touchdown (AIRBORNE_END_FRACTION)
+  const airRaw =
     targetMeters === null
       ? 0
       : hasLanded
       ? 1
-      : clamp01((timelineT - STRIKE_IMPACT_FRACTION) / (1 - STRIKE_IMPACT_FRACTION));
+      : clamp01(
+          (timelineT - STRIKE_IMPACT_FRACTION) /
+            (AIRBORNE_END_FRACTION - STRIKE_IMPACT_FRACTION),
+        );
   const flightProgress =
-    rawFlight <= 0 ? 0 : 1 - Math.pow(1 - rawFlight, 2.05);
+    airRaw <= 0 ? 0 : 1 - Math.pow(1 - airRaw, 1.88);
 
+  // Post-touchdown damped settle bounce on the pitch marker (0.86 -> 1.0)
+  const settleT =
+    targetMeters !== null && !hasLanded
+      ? clamp01((timelineT - AIRBORNE_END_FRACTION) / (1 - AIRBORNE_END_FRACTION))
+      : 0;
   const activeMeters = targetMeters ?? 0;
+  const bounceHop =
+    settleT > 0 && settleT < 1
+      ? Math.abs(Math.sin(settleT * Math.PI * 2)) * (1 - settleT) * (11 + activeMeters * 0.14)
+      : 0;
+
   const startX = metersToX(0);
   const endX = metersToX(activeMeters);
   const currentX =
     targetMeters !== null ? startX + (endX - startX) * flightProgress : startX;
 
-  // Dramatic full-stadium parabola scaling with shot distance
+  // Dramatic stadium parabola scaling with shot distance
   const peakHeight = targetMeters !== null ? 58 + (activeMeters / 100) * 156 : 0;
   const arcElevation =
     targetMeters !== null ? 4 * flightProgress * (1 - flightProgress) * peakHeight : 0;
-  const ballY = GROUND_Y - 9 - arcElevation;
+  const ballY = GROUND_Y - 9 - arcElevation - bounceHop;
   const ballSpinDeg = targetMeters !== null ? flightProgress * (360 + activeMeters * 5.2) : 0;
   const currentMetersExact =
     targetMeters !== null && flightProgress > 0 ? activeMeters * flightProgress : -1;
@@ -349,28 +503,72 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
   const yardTicks = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
   const thresholdMetersSet = new Set(TIER_THRESHOLDS.map((t) => t.meters));
 
-  // Camera zoom-in on approach/impact, then smooth pull-back into wide stadium flight tracking
-  let camScale = 1;
+  // Broadcast Camera Choreography (4 phases via dynamic SVG viewBox)
+  const isPanningBack = targetMeters === null && panBackFromMeters !== null && panBackT < 1;
+  let cameraFrame: FrameBox = PRESHOT_FRAME;
   let camShakeX = 0;
   let camShakeY = 0;
-  if (isFlying && targetMeters !== null && !hasLanded) {
-    if (timelineT < 0.13) {
-      camScale = lerp(1, 1.44, easeOutCubic(timelineT / 0.13));
-    } else if (timelineT < 0.24) {
-      camScale = lerp(1.44, 1.5, easeInOutCubic((timelineT - 0.13) / 0.11));
-    } else if (timelineT < 0.56) {
-      camScale = lerp(1.5, 1, easeInOutCubic((timelineT - 0.24) / 0.32));
+
+  if (isPanningBack) {
+    // Phase 4: Smooth crane pan-and-zoom-back from previous landing spot to striker close-up
+    const eased = easeInOutCubic(panBackT);
+    const fromFrame = getLandingFrame(panBackFromMeters);
+    const blended = lerpFrame(fromFrame, PRESHOT_FRAME, eased);
+    const lift = Math.sin(panBackT * Math.PI) * 34;
+    cameraFrame = {
+      minX: blended.minX - lift * 0.65,
+      maxX: blended.maxX + lift * 0.65,
+      minY: blended.minY - lift,
+      maxY: blended.maxY + lift * 0.15,
+    };
+  } else if (targetMeters !== null && (hasLanded || timelineT >= 1)) {
+    // Phase 3 (settled): Focused close-up on the resting ball, marker, tier badge & name pin
+    cameraFrame = getLandingFrame(activeMeters);
+  } else if (isFlying && targetMeters !== null) {
+    if (timelineT < STRIKE_IMPACT_FRACTION) {
+      // Wind-up push-in toward the striker's boot meeting the ball
+      const p = easeInOutCubic(timelineT / STRIKE_IMPACT_FRACTION);
+      cameraFrame = lerpFrame(PRESHOT_FRAME, WINDUP_FRAME, p);
     } else {
-      camScale = 1;
+      // Phase 2: Dynamic ball-follow camera zooming out just enough to keep ball + turf framed
+      const distanceRatio = Math.max(0.18, activeMeters / 100);
+      const halfSpanX = 165 + distanceRatio * 185 * Math.sin(airRaw * Math.PI);
+      const lookAheadX = (1 - airRaw) * (28 + distanceRatio * 42);
+      const focusX = currentX + lookAheadX;
+      const topY = Math.min(206, ballY - 46);
+      const bottomY = GROUND_Y + 56;
+      const trackingFrame: FrameBox = {
+        minX: focusX - halfSpanX,
+        maxX: focusX + halfSpanX,
+        minY: topY,
+        maxY: bottomY,
+      };
+
+      const launchBlend = easeOutCubic(clamp01((timelineT - STRIKE_IMPACT_FRACTION) / 0.15));
+      const baseFlightFrame = lerpFrame(WINDUP_FRAME, trackingFrame, launchBlend);
+
+      // Phase 3 (approach & settle): Smoothly glide into tight landing frame around endX
+      const landingFrame = getLandingFrame(activeMeters);
+      const landBlend = easeInOutCubic(clamp01((timelineT - 0.72) / 0.2));
+      cameraFrame = lerpFrame(baseFlightFrame, landingFrame, landBlend);
     }
 
-    if (timelineT >= STRIKE_IMPACT_FRACTION && timelineT < 0.26) {
+    // Tactile impact shake on boot strike
+    if (timelineT >= STRIKE_IMPACT_FRACTION && timelineT < 0.255) {
       const impactTimeNorm = (timelineT - STRIKE_IMPACT_FRACTION) / 0.085;
       const decay = Math.max(0, 1 - impactTimeNorm);
-      camShakeX = Math.sin(impactTimeNorm * 28) * 4.5 * decay;
-      camShakeY = Math.cos(impactTimeNorm * 36) * 3 * decay;
+      camShakeX = Math.sin(impactTimeNorm * 28) * 3.8 * decay;
+      camShakeY = Math.cos(impactTimeNorm * 36) * 2.4 * decay;
+    }
+
+    // Subtle micro-settle camera dip as the ball bounces on touchdown
+    if (settleT > 0 && settleT < 1) {
+      camShakeY += Math.sin(settleT * Math.PI * 1.6) * (1 - settleT) * 4.2;
     }
   }
+
+  const vb = frameToViewBox(cameraFrame, viewportAspect);
+  const viewBoxStr = `${(vb.x + camShakeX).toFixed(2)} ${(vb.y + camShakeY).toFixed(2)} ${vb.w.toFixed(2)} ${vb.h.toFixed(2)}`;
 
   // Impact flash + turf/dust particle age
   const impactAge = timelineT - STRIKE_IMPACT_FRACTION;
@@ -433,127 +631,49 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
     pose.frontArmShoulderDeg + pose.frontArmElbowBendDeg,
   );
 
+  const mowedStripeIndices = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+  const livePoints = displayMeters >= 99 ? 200 : displayMeters * 2;
+  const activeMeta =
+    tier && tier !== 'Timeout' ? TIER_CALLOUT_META[tier] : TIER_CALLOUT_META['Tap-In'];
+
   return (
-    <div className="flex flex-col gap-3 sm:gap-4 w-full select-none">
-      {/* Distance & Rarity Tier Callout — sits cleanly above the pitch, never overlapping the question card */}
-      {targetMeters !== null && (() => {
-        const activeMeta =
-          tier && tier !== 'Timeout' ? TIER_CALLOUT_META[tier] : TIER_CALLOUT_META['Tap-In'];
-        const pointsEarnedLive = displayMeters >= 99 ? 200 : displayMeters * 2;
-
-        if (!hasLanded) {
-          return (
-            <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border border-[rgba(148,163,184,0.3)] bg-[#0B0F17]/92 px-3.5 py-2 sm:px-4 sm:py-2.5 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)]">
-              <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
-                {flightProgress > 0 ? 'In Flight' : 'Approach'}
-              </span>
-              <span className="h-3.5 w-px bg-white/15" aria-hidden="true" />
-              <span className="font-mono text-2xl sm:text-3xl font-extrabold text-[#A3E635] tabular-nums leading-none">
-                {displayMeters}m
-              </span>
-              <span className="font-mono text-xs sm:text-sm font-semibold text-[#E2E8F0] tabular-nums">
-                +{pointsEarnedLive} pts
-              </span>
-            </div>
-          );
-        }
-
-        return (
-          <div className="mx-auto w-fit max-w-full">
-            <div
-              key={`landed-${activeMeters}-${tier ?? 'none'}`}
-              className="animate-callout-pop flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 sm:gap-5 rounded-2xl border bg-[#0B0F17]/95 px-3.5 py-2.5 sm:px-6 sm:py-3.5 backdrop-blur-md"
-              style={{
-                borderColor: activeMeta.borderColor,
-                boxShadow: activeMeta.glowShadow,
-              }}
-            >
-              {/* Large High-Contrast Distance Readout */}
-              <div className="flex items-baseline gap-0.5 sm:gap-1 pr-3 sm:pr-5 border-r border-white/12">
-                <span
-                  className="font-mono text-2xl sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none text-[#FFFFFF]"
-                  style={{ textShadow: `0 0 22px ${activeMeta.borderColor}` }}
-                >
-                  {displayMeters}
-                </span>
-                <span
-                  className="font-mono text-base sm:text-xl font-bold leading-none"
-                  style={{ color: activeMeta.accentHex }}
-                >
-                  m
-                </span>
-              </div>
-
-              {/* Prominent Rarity Tier Badge + Points */}
-              <div className="flex flex-col items-start gap-0.5 sm:gap-1">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span
-                    className="inline-flex items-center rounded-md border px-2 py-0.5 font-display text-[11px] sm:text-sm font-extrabold uppercase tracking-wider"
-                    style={{
-                      backgroundColor: activeMeta.badgeBg,
-                      borderColor: activeMeta.borderColor,
-                      color: activeMeta.badgeText,
-                    }}
-                  >
-                    {activeMeta.title}
-                  </span>
-                  <span className="font-mono text-xs sm:text-base font-bold text-[#F8FAFC] tabular-nums">
-                    +{pointsEarnedLive} pts
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-[#CBD5E1]">
-                  {activeMeta.subtitle}
-                </span>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Responsive Stadium & Ball-Flight Pitch Stage */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative w-full overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.18)] bg-[#060A11] shadow-[0_18px_48px_-20px_rgba(0,0,0,0.9)] aspect-[1200/430] min-h-[180px] sm:min-h-[240px]"
-      >
-        {/* Seamless Stadium Sky + Turf Backdrop */}
+    <div className="flex flex-col w-full select-none">
+      {/* Wide Cinematic Stadium Camera Viewport (edge-to-edge on desktop, crisp card on mobile/tablet) */}
+      <div className="w-full px-3 sm:px-4 lg:px-0">
         <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, #060A11 0%, #0D1524 52%, #091711 66%, #07130D 100%)',
-          }}
-        />
-        <div
-          className="absolute -top-16 left-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[90px] animate-floodlight"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(163,230,53,0.13) 0%, rgba(16,185,129,0.05) 50%, transparent 74%)',
-          }}
-        />
-        <div
-          className="absolute -top-16 right-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[90px] animate-ambient-drift"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(226,232,240,0.1) 0%, rgba(20,184,166,0.06) 46%, transparent 74%)',
-          }}
-        />
-
-        {/* Camera-Driven Zoom/Shake Layer */}
-        <div
-          className="relative z-10 w-full h-full flex items-center justify-center will-change-transform"
-          style={{
-            transformOrigin: '7.5% 75%',
-            transform: `translate(${camShakeX.toFixed(2)}px, ${camShakeY.toFixed(
-              2,
-            )}px) scale(${camScale.toFixed(4)})`,
-          }}
+          ref={stageRef}
+          aria-hidden="true"
+          className="pointer-events-none relative w-full overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.2)] lg:rounded-none lg:border-x-0 lg:border-y bg-[#060A11] shadow-[0_22px_60px_-24px_rgba(0,0,0,0.95)] h-[215px] sm:h-[265px] md:h-[315px] lg:h-[390px] xl:h-[430px]"
         >
+          {/* Seamless Stadium Sky + Floodlight Backdrop */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, #060A11 0%, #0D1524 52%, #091711 66%, #07130D 100%)',
+            }}
+          />
+          <div
+            className="absolute -top-16 left-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[95px] animate-floodlight"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(163,230,53,0.14) 0%, rgba(16,185,129,0.05) 50%, transparent 74%)',
+            }}
+          />
+          <div
+            className="absolute -top-16 right-[6%] h-52 w-52 sm:h-72 sm:w-72 rounded-full blur-[95px] animate-ambient-drift"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(226,232,240,0.1) 0%, rgba(20,184,166,0.06) 46%, transparent 74%)',
+            }}
+          />
+
           <svg
-            viewBox="0 0 1200 430"
+            viewBox={viewBoxStr}
             preserveAspectRatio="xMidYMid meet"
-            className="w-full h-full"
+            className="relative z-10 w-full h-full will-change-contents"
             role="img"
-            aria-label="Stadium ball-flight distance arena from 0m to 100m"
+            aria-label="Broadcast stadium ball-flight camera tracking from 0m to 100m"
           >
               <defs>
                 <linearGradient id="arenaSkyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -588,8 +708,8 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                 </clipPath>
               </defs>
 
-              {/* Upper Sky Fade */}
-              <rect x="0" y="0" width="1200" height="275" fill="url(#arenaSkyGrad)" />
+              {/* Extended Upper Sky Fade (void-free during camera pans) */}
+              <rect x="-420" y="-180" width="2040" height="456" fill="url(#arenaSkyGrad)" />
 
               {/* Stadium Floodlight Towers */}
               <g stroke="#334155" strokeWidth="2.5">
@@ -629,47 +749,47 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
               <polygon points="108,49 144,49 560,295 160,295" fill="url(#arenaFloodLeft)" />
               <polygon points="1056,49 1092,49 1040,295 640,295" fill="url(#arenaFloodRight)" />
 
-              {/* Sweeping Grandstands Silhouette */}
+              {/* Extended Sweeping Grandstands Silhouette */}
               <path
-                d="M 0 276 L 0 166 Q 600 124 1200 166 L 1200 276 Z"
+                d="M -420 276 L -420 176 L 0 166 Q 600 124 1200 166 L 1620 176 L 1620 276 Z"
                 fill="#0D1524"
                 stroke="rgba(148,163,184,0.14)"
                 strokeWidth="1"
               />
               <path
-                d="M 28 276 L 28 198 Q 600 164 1172 198 L 1172 276 Z"
+                d="M -420 276 L -420 206 L 28 198 Q 600 164 1172 198 L 1620 206 L 1620 276 Z"
                 fill="#121C2E"
               />
               <path
-                d="M 32 218 Q 600 188 1168 218"
+                d="M -420 226 L 32 218 Q 600 188 1168 218 L 1620 226"
                 stroke="rgba(148,163,184,0.1)"
                 strokeWidth="1"
                 fill="none"
               />
               <path
-                d="M 32 240 Q 600 214 1168 240"
+                d="M -420 246 L 32 240 Q 600 214 1168 240 L 1620 246"
                 stroke="rgba(148,163,184,0.1)"
                 strokeWidth="1"
                 fill="none"
               />
               <path
-                d="M 32 260 Q 600 238 1168 260"
+                d="M -420 264 L 32 260 Q 600 238 1168 260 L 1620 264"
                 stroke="rgba(148,163,184,0.08)"
                 strokeWidth="1"
                 fill="none"
               />
 
-              {/* Illuminated Perimeter LED Hoardings */}
-              <rect x="0" y="268" width="1200" height="10" fill="#162032" />
-              <line x1="0" y1="268" x2="1200" y2="268" stroke="rgba(163,230,53,0.38)" strokeWidth="1.2" />
+              {/* Extended Illuminated Perimeter LED Hoardings */}
+              <rect x="-420" y="268" width="2040" height="10" fill="#162032" />
+              <line x1="-420" y1="268" x2="1620" y2="268" stroke="rgba(163,230,53,0.4)" strokeWidth="1.2" />
 
-              {/* Lush Dark Turf Pitch Surface */}
-              <rect x="0" y="278" width="1200" height="152" fill="#091711" />
-              {yardTicks.map((m, idx) => {
-                const x0 = metersToX(m - 10);
-                const width = PITCH_WIDTH / 10;
-                if (idx % 2 === 1) {
-                  return <rect key={m} x={x0} y="278" width={width} height="152" fill="#0C2017" />;
+              {/* Extended Lush Dark Turf Pitch Surface */}
+              <rect x="-420" y="278" width="2040" height="320" fill="#091711" />
+              {mowedStripeIndices.map((idx) => {
+                const stripeW = PITCH_WIDTH / 10;
+                const x0 = PITCH_START_X + idx * stripeW;
+                if (Math.abs(idx) % 2 === 1) {
+                  return <rect key={idx} x={x0} y="278" width={stripeW} height="320" fill="#0C2017" />;
                 }
                 return null;
               })}
@@ -683,12 +803,12 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
                 fill="url(#arenaWorldieZone)"
               />
 
-              {/* Touchline Horizon & Pitch Baseline */}
-              <line x1="0" y1="278" x2="1200" y2="278" stroke="rgba(148,163,184,0.26)" strokeWidth="1.4" />
+              {/* Extended Touchline Horizon & Pitch Baseline */}
+              <line x1="-420" y1="278" x2="1620" y2="278" stroke="rgba(148,163,184,0.28)" strokeWidth="1.4" />
               <line
-                x1={PITCH_START_X}
+                x1={-120}
                 y1="346"
-                x2={PITCH_END_X}
+                x2={PITCH_END_X + 180}
                 y2="346"
                 stroke="rgba(148,163,184,0.34)"
                 strokeWidth="1.4"
@@ -1164,6 +1284,27 @@ export const StadiumFlightVisualizer: React.FC<StadiumFlightVisualizerProps> = (
             </svg>
         </div>
       </div>
+
+      {/* Live Mid-Flight Distance Telemetry — cleanly below pitch camera viewport (zero overlap, zero 60fps parent re-render) */}
+      {isFlying && targetMeters !== null && !hasLanded && (
+        <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3">
+          <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 rounded-xl border border-[rgba(148,163,184,0.3)] bg-[#0B0F17]/94 px-3.5 py-2 sm:px-5 sm:py-2.5 backdrop-blur-md shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)]">
+            <span className="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
+              {flightProgress > 0 ? (settleT > 0 ? 'Landing' : 'In Flight') : 'Approach'}
+            </span>
+            <span className="h-3.5 w-px bg-white/15" aria-hidden="true" />
+            <span
+              className="font-mono text-2xl sm:text-3xl font-extrabold tabular-nums leading-none"
+              style={{ color: activeMeta.accentHex }}
+            >
+              {displayMeters}m
+            </span>
+            <span className="font-mono text-xs sm:text-sm font-semibold text-[#E2E8F0] tabular-nums">
+              +{livePoints} pts
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

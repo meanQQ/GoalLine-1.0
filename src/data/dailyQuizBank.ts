@@ -265,6 +265,12 @@ interface StatMetricConfig {
   eligible: (player: SharedPlayerRaw) => boolean;
 }
 
+function isGoalkeeperPlayer(p: SharedPlayerRaw): boolean {
+  const pos = String(p.position ?? '').trim().toUpperCase();
+  const group = String(p.positionGroup ?? '').trim().toUpperCase();
+  return group === 'GK' || pos === 'GK' || pos === 'GOALKEEPER';
+}
+
 const STAT_METRIC_CONFIGS: StatMetricConfig[] = [
   {
     metric: 'goals',
@@ -272,7 +278,7 @@ const STAT_METRIC_CONFIGS: StatMetricConfig[] = [
     prompt: 'Which active player has scored more official senior career goals?',
     extract: (p) => p.careerGoals,
     format: (v) => `${v.toLocaleString('en-US')} goals`,
-    eligible: (p) => p.positionGroup !== 'GK' && p.careerGoals >= 40,
+    eligible: (p) => !isGoalkeeperPlayer(p) && p.careerGoals >= 40,
   },
   {
     metric: 'assists',
@@ -280,7 +286,7 @@ const STAT_METRIC_CONFIGS: StatMetricConfig[] = [
     prompt: 'Which active player has recorded more official senior career assists?',
     extract: (p) => p.careerAssists,
     format: (v) => `${v.toLocaleString('en-US')} assists`,
-    eligible: (p) => p.positionGroup !== 'GK' && p.careerAssists >= 30,
+    eligible: (p) => !isGoalkeeperPlayer(p) && p.careerAssists >= 30,
   },
   {
     metric: 'ga',
@@ -288,7 +294,7 @@ const STAT_METRIC_CONFIGS: StatMetricConfig[] = [
     prompt: 'Which active player has a higher combined senior Goals + Assists (G+A) total?',
     extract: (p) => getPlayerCareerGA(p),
     format: (v) => `${v.toLocaleString('en-US')} G+A`,
-    eligible: (p) => p.positionGroup !== 'GK' && getPlayerCareerGA(p) >= 75,
+    eligible: (p) => !isGoalkeeperPlayer(p) && getPlayerCareerGA(p) >= 75,
   },
   {
     metric: 'trophies',
@@ -330,7 +336,10 @@ export function buildDailyStatComparisonQuestion(
     .filter(cfg.eligible)
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  const fallbackPool = [...SHARED_PLAYERS_POOL].sort((a, b) => a.id.localeCompare(b.id));
+  const isAttackingMetric = cfg.metric === 'goals' || cfg.metric === 'assists' || cfg.metric === 'ga';
+  const fallbackPool = [...SHARED_PLAYERS_POOL]
+    .filter((p) => (isAttackingMetric ? !isGoalkeeperPlayer(p) : true))
+    .sort((a, b) => a.id.localeCompare(b.id));
   const activePool = pool.length >= 10 ? pool : fallbackPool;
 
   let chosenA: SharedPlayerRaw = activePool[0];

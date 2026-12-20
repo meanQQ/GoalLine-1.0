@@ -22,11 +22,13 @@ import type {
   GameMode,
   PlayerStats,
   RankTitle,
+  RareCallAnswerGroup,
   RareCallAnswerOption,
   RoundRecord,
 } from '../types/game';
 import { AdSlot } from './AdSlot';
 import { DataDisclaimerNote } from './shared/DataDisclaimerNote';
+import { getResolvedRareCallAnswers } from '../data/rareCallRuleEngine';
 import { getPointsForDistance, getRarityTierFromDistance } from '../utils/instantGrader';
 import {
   type PlayableRarityTier,
@@ -73,7 +75,7 @@ interface FullTimeSummaryProps {
   activeDateKey?: string;
   countdownStr?: string;
   stats: PlayerStats;
-  onPlayAgain: () => void;
+  onPlayAgain: (mode?: GameMode) => void;
   onOpenArchive?: () => void;
   onSelectTodayChallenge?: () => void;
   onBackToHub: () => void;
@@ -91,6 +93,236 @@ const ROUND_TYPE_LABELS: Record<string, string> = {
 };
 
 type TierFilter = 'All' | PlayableRarityTier;
+
+const TIER_RANGE_LABELS: Record<PlayableRarityTier, string> = {
+  GOAT: '99–100m',
+  Worldie: '80–98m',
+  Rare: '55–79m',
+  'Squad Pick': '30–54m',
+  'Tap-In': '0–29m',
+};
+
+interface QuizRatingMeta {
+  grade: string;
+  label: string;
+  badgeClass: string;
+  accentHex: string;
+}
+
+function computeQuizRating(score: number, maxScore: number): QuizRatingMeta {
+  const ratio = maxScore > 0 ? Math.max(0, Math.min(1, score / maxScore)) : 0;
+  if (ratio >= 0.92) {
+    return {
+      grade: 'S+',
+      label: 'World Class',
+      badgeClass: 'border-[#A3E635]/70 bg-[#A3E635]/18 text-[#A3E635] shadow-[0_0_24px_-8px_rgba(163,230,53,0.65)]',
+      accentHex: '#A3E635',
+    };
+  }
+  if (ratio >= 0.8) {
+    return {
+      grade: 'S',
+      label: 'Elite Form',
+      badgeClass: 'border-emerald-400/65 bg-emerald-500/15 text-emerald-300',
+      accentHex: '#34D399',
+    };
+  }
+  if (ratio >= 0.65) {
+    return {
+      grade: 'A',
+      label: 'First Team',
+      badgeClass: 'border-sky-400/60 bg-sky-500/15 text-sky-300',
+      accentHex: '#38BDF8',
+    };
+  }
+  if (ratio >= 0.45) {
+    return {
+      grade: 'B',
+      label: 'Squad Level',
+      badgeClass: 'border-amber-400/55 bg-amber-500/12 text-amber-300',
+      accentHex: '#FBBF24',
+    };
+  }
+  if (ratio >= 0.25) {
+    return {
+      grade: 'C',
+      label: 'Developing',
+      badgeClass: 'border-[rgba(148,163,184,0.35)] bg-[#192232] text-[#CBD5E1]',
+      accentHex: '#CBD5E1',
+    };
+  }
+  return {
+    grade: 'D',
+    label: 'Warm-Up',
+    badgeClass: 'border-red-400/40 bg-red-500/10 text-red-300',
+    accentHex: '#F87171',
+  };
+}
+
+const RoundDetailPanel: React.FC<{ record: RoundRecord }> = ({ record }) => {
+  const q = record.question;
+  const g = record.grade;
+
+  const statusLabel = g.isCorrect ? 'Correct' : g.isPartial ? 'Partial' : 'Missed';
+  const statusClass = g.isCorrect
+    ? 'border-emerald-400/40 bg-emerald-500/12 text-emerald-300'
+    : g.isPartial
+      ? 'border-amber-400/40 bg-amber-500/12 text-amber-300'
+      : 'border-red-400/40 bg-red-500/12 text-red-300';
+
+  if (q.type === 'rare_call') {
+    return (
+      <div className="space-y-3">
+        {g.feedback && <p className="text-xs leading-relaxed text-[#94A3B8]">{g.feedback}</p>}
+        <RareCallExplorer record={record} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/88 p-4 space-y-3.5">
+      {/* User Answer vs Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#131A26] px-3.5 py-2.5 text-xs">
+        <div className="space-y-0.5 min-w-0">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+            Your Submitted Answer
+          </div>
+          <div className="font-medium text-[#F8FAFC] break-words">{record.userAnswerLabel}</div>
+        </div>
+        <span className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider shrink-0 ${statusClass}`}>
+          {statusLabel}
+        </span>
+      </div>
+
+      {/* Mode-specific grouped breakdown */}
+      {q.type === 'chronology' && (
+        <div className="space-y-2">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+            Verified Timeline Order
+          </div>
+          <div className="space-y-1.5">
+            {[...q.items]
+              .sort((a, b) => a.year - b.year)
+              .map((item, idx) => {
+                const res = g.chronologyResults?.find((cr) => cr.id === item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                      res?.isCorrectSpot
+                        ? 'border-emerald-500/35 bg-emerald-500/8'
+                        : 'border-[rgba(148,163,184,0.14)] bg-[#131A26]/70'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[11px] font-bold text-[#A3E635] tabular-nums shrink-0">
+                        {item.year}
+                      </span>
+                      <span className="text-[#F8FAFC] font-medium">
+                        {idx + 1}. {item.label}
+                      </span>
+                    </div>
+                    {res && (
+                      <span className={`font-mono text-[10px] font-semibold ${res.isCorrectSpot ? 'text-emerald-300' : 'text-red-300'}`}>
+                        {res.isCorrectSpot ? 'Spot On' : 'Misplaced'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {q.type === 'football_iq' && (
+        <div className="space-y-1.5">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+            All Options
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {q.options.map((opt, idx) => {
+              const isCorrectOpt = idx === q.correctIndex;
+              const isPicked = opt === record.userAnswerLabel;
+              return (
+                <div
+                  key={`${q.id}-opt-${idx}`}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    isCorrectOpt
+                      ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-200'
+                      : isPicked
+                        ? 'border-red-400/45 bg-red-500/10 text-red-200'
+                        : 'border-[rgba(148,163,184,0.12)] bg-[#131A26]/60 text-[#94A3B8]'
+                  }`}
+                >
+                  <span className="font-medium">{opt}</span>
+                  {isCorrectOpt && <span className="font-mono text-[10px] font-bold text-emerald-300 shrink-0">ANSWER</span>}
+                  {!isCorrectOpt && isPicked && <span className="font-mono text-[10px] font-bold text-red-300 shrink-0">PICKED</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {q.type === 'stat_comparison' && (
+        <div className="grid gap-2 sm:grid-cols-2 text-xs">
+          {([
+            { side: q.playerA, key: 'a' as const },
+            { side: q.playerB, key: 'b' as const },
+          ]).map(({ side, key }) => {
+            const isWinner = q.winnerSide === key;
+            return (
+              <div
+                key={key}
+                className={`rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2 ${
+                  isWinner
+                    ? 'border-emerald-400/45 bg-emerald-500/10'
+                    : 'border-[rgba(148,163,184,0.14)] bg-[#131A26]/70'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#F8FAFC] truncate">{side.name}</div>
+                  <div className="text-[11px] text-[#94A3B8] truncate">{side.team}</div>
+                </div>
+                <span className={`font-mono font-bold tabular-nums shrink-0 ${isWinner ? 'text-[#A3E635]' : 'text-[#CBD5E1]'}`}>
+                  {side.displayValue}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(q.type === 'club_trail' || q.type === 'career_trail') && (
+        <div className="space-y-2">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+            Clue Dossier · Answer: <span className="text-[#A3E635]">{q.answer}</span>
+          </div>
+          <div className="space-y-1.5">
+            {q.clues.map((clue, idx) => (
+              <div key={idx} className="flex items-start gap-2.5 rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70 px-3 py-2 text-xs">
+                <span className="font-mono font-bold text-[#A3E635] shrink-0">0{idx + 1}</span>
+                <span className="text-[#CBD5E1]">{clue}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {q.type === 'true_false' && (
+        <div className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border-[#A3E635]/35 bg-[#A3E635]/10 text-[#A3E635]">
+          Verdict: {q.isTrue ? 'TRUE (Verified Fact)' : 'FALSE (Myth Exposed)'}
+        </div>
+      )}
+
+      {g.feedback && (
+        <p className="text-xs leading-relaxed text-[#94A3B8] pt-1 border-t border-[rgba(148,163,184,0.1)]">
+          {g.feedback}
+        </p>
+      )}
+    </div>
+  );
+};
 
 const DIFFICULTY_BADGE_CLASS: Record<string, string> = {
   Open: 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300',
@@ -472,10 +704,54 @@ const KrillionRankBrackets: React.FC<{
 
 const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   const [activeFilter, setActiveFilter] = useState<TierFilter>('All');
+  const [activeGroupFilter, setActiveGroupFilter] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
 
-  const validAnswers =
-    record.question.type === 'rare_call' ? record.question.validAnswers : [];
+  const rareQuestion = record.question.type === 'rare_call' ? record.question : null;
+  const customGroups = rareQuestion?.groups;
+  const hasCustomGroups = Boolean(customGroups && customGroups.length > 0);
+
+  const resolvedPool: RareCallAnswerOption[] = useMemo(
+    () => (rareQuestion ? getResolvedRareCallAnswers(rareQuestion) : []),
+    [rareQuestion],
+  );
+
+  const displayGroups: RareCallAnswerGroup[] = useMemo(() => {
+    if (!customGroups || customGroups.length === 0) return [];
+    const seen = new Set<string>();
+    const normalizeKey = (s: string) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+
+    const groups: RareCallAnswerGroup[] = customGroups.map((g) => {
+      const unique = g.answers.filter((a) => {
+        const k = normalizeKey(a.name);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return {
+        ...g,
+        answers: [...unique].sort((a, b) => b.distanceMeters - a.distanceMeters),
+      };
+    });
+
+    const extraMatches = resolvedPool.filter((a) => !seen.has(normalizeKey(a.name)));
+    if (extraMatches.length > 0) {
+      groups.push({
+        label: 'More Accepted Matches',
+        description: 'Additional verified rule-engine & active dataset answers accepted in grading',
+        answers: [...extraMatches].sort((a, b) => b.distanceMeters - a.distanceMeters),
+      });
+    }
+
+    return groups;
+  }, [customGroups, resolvedPool]);
+
+  const validAnswers = rareQuestion ? rareQuestion.validAnswers : [];
 
   const sortedAnswers: RareCallAnswerOption[] = useMemo(
     () => [...validAnswers].sort((a, b) => b.distanceMeters - a.distanceMeters),
@@ -510,10 +786,29 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
     });
   }, [sortedAnswers, activeFilter, searchTerm]);
 
-  if (record.question.type !== 'rare_call') return null;
+  const filteredDisplayGroups = useMemo(() => {
+    if (!hasCustomGroups) return [];
+    const q = searchTerm.trim().toLowerCase();
+    return displayGroups
+      .filter((g) => activeGroupFilter === 'All' || g.label === activeGroupFilter)
+      .map((g) => ({
+        ...g,
+        answers: q
+          ? g.answers.filter(
+              (ans) =>
+                ans.name.toLowerCase().includes(q) ||
+                Boolean(ans.note?.toLowerCase().includes(q)),
+            )
+          : g.answers,
+      }))
+      .filter((g) => g.answers.length > 0);
+  }, [hasCustomGroups, displayGroups, activeGroupFilter, searchTerm]);
+
+  if (!rareQuestion) return null;
 
   const userPickName = record.grade.matchedAnswer?.name ?? record.grade.canonicalAnswer;
   const userTier = record.grade.rarityTier;
+  const totalCustomCount = displayGroups.reduce((sum, g) => sum + g.answers.length, 0);
 
   return (
     <div className="mt-4 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/85 p-4 sm:p-5 space-y-4">
@@ -544,35 +839,73 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
         </div>
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveFilter('All')}
-          className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-            activeFilter === 'All'
-              ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
-              : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
-          }`}
-        >
-          All <span className="font-mono opacity-80">({sortedAnswers.length})</span>
-        </button>
+      {rareQuestion.validationRule?.label && (
+        <div className="text-[11px] font-mono text-[#94A3B8]">
+          {rareQuestion.validationRule.label}
+        </div>
+      )}
 
-        {RARITY_TIER_ORDER.map((tier) => (
+      {/* Filter Pills */}
+      {hasCustomGroups ? (
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            key={tier}
             type="button"
-            onClick={() => setActiveFilter(tier)}
+            onClick={() => setActiveGroupFilter('All')}
             className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-              activeFilter === tier
-                ? RARITY_TIER_STYLES[tier].badgeClass
+              activeGroupFilter === 'All'
+                ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
                 : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
             }`}
           >
-            {tier} <span className="font-mono opacity-80">({counts[tier]})</span>
+            All <span className="font-mono opacity-80">({totalCustomCount})</span>
           </button>
-        ))}
-      </div>
+
+          {displayGroups.map((group) => (
+            <button
+              key={group.label}
+              type="button"
+              onClick={() => setActiveGroupFilter(group.label)}
+              className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
+                activeGroupFilter === group.label
+                  ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
+                  : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              {group.label}{' '}
+              <span className="font-mono opacity-80">({group.answers.length})</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveFilter('All')}
+            className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
+              activeFilter === 'All'
+                ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
+                : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
+            }`}
+          >
+            All <span className="font-mono opacity-80">({sortedAnswers.length})</span>
+          </button>
+
+          {RARITY_TIER_ORDER.map((tier) => (
+            <button
+              key={tier}
+              type="button"
+              onClick={() => setActiveFilter(tier)}
+              className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
+                activeFilter === tier
+                  ? RARITY_TIER_STYLES[tier].badgeClass
+                  : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              {tier} <span className="font-mono opacity-80">({counts[tier]})</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Search Bar */}
       <div className="flex items-center rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3 focus-within:border-[#A3E635]">
@@ -586,55 +919,139 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
         />
       </div>
 
-      {/* Scrollable Valid Answers List */}
-      <div className="max-h-72 overflow-y-auto divide-y divide-[rgba(148,163,184,0.1)] rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70">
-        {filteredAnswers.length === 0 ? (
+      {/* Grouped Scrollable Valid Answers List */}
+      <div className="max-h-96 overflow-y-auto rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70 divide-y divide-[rgba(148,163,184,0.12)]">
+        {hasCustomGroups ? (
+          filteredDisplayGroups.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-[#64748B]">
+              No matching answers in this group.
+            </div>
+          ) : (
+            filteredDisplayGroups.map((group) => (
+              <div key={group.label}>
+                <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[rgba(148,163,184,0.12)] px-3.5 py-2">
+                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
+                    <span className="inline-flex items-center rounded border border-[#A3E635]/40 bg-[#A3E635]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A3E635] w-fit">
+                      {group.label}
+                    </span>
+                    {group.description && (
+                      <span className="text-[10px] text-[#94A3B8] truncate">
+                        {group.description}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-[#64748B] tabular-nums shrink-0">
+                    {group.answers.length} {group.answers.length === 1 ? 'option' : 'options'}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[rgba(148,163,184,0.08)]">
+                  {group.answers.map((pick) => {
+                    const pts = getPointsForDistance(pick.distanceMeters);
+                    const isUserPick =
+                      record.grade.isCorrect &&
+                      userPickName?.toLowerCase() === pick.name.toLowerCase();
+
+                    return (
+                      <div
+                        key={pick.name}
+                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3.5 py-2.5 text-xs sm:text-sm ${
+                          isUserPick ? 'bg-[#A3E635]/12 border-l-2 border-l-[#A3E635]' : ''
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-[#F8FAFC]">{pick.name}</span>
+                            {isUserPick && (
+                              <span className="rounded bg-[#A3E635] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0B0F17]">
+                                YOUR PICK
+                              </span>
+                            )}
+                          </div>
+                          {pick.note && <div className="text-xs text-[#64748B]">{pick.note}</div>}
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="font-mono text-xs text-[#94A3B8] tabular-nums w-10 text-right">
+                            {pick.distanceMeters}m
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#A3E635] tabular-nums w-14 text-right">
+                            {pts} pts
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )
+        ) : filteredAnswers.length === 0 ? (
           <div className="px-4 py-6 text-center text-xs text-[#64748B]">
             No matching answers in this tier.
           </div>
         ) : (
-          filteredAnswers.map((pick) => {
-            const tier = getRarityTierFromDistance(pick.distanceMeters);
-            const pts = getPointsForDistance(pick.distanceMeters);
-            const isUserPick =
-              record.grade.isCorrect &&
-              userPickName?.toLowerCase() === pick.name.toLowerCase();
+          (activeFilter === 'All' ? RARITY_TIER_ORDER : [activeFilter]).map((groupTier) => {
+            const groupItems = filteredAnswers.filter(
+              (pick) => getRarityTierFromDistance(pick.distanceMeters) === groupTier,
+            );
+            if (groupItems.length === 0) return null;
 
             return (
-              <div
-                key={pick.name}
-                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-3.5 py-2.5 text-xs sm:text-sm ${
-                  isUserPick ? 'bg-[#A3E635]/10' : ''
-                }`}
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-[#F8FAFC]">{pick.name}</span>
-                    {isUserPick && (
-                      <span className="rounded bg-[#A3E635] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0B0F17]">
-                        YOUR PICK
-                      </span>
-                    )}
+              <div key={groupTier}>
+                <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[rgba(148,163,184,0.12)] px-3.5 py-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${RARITY_TIER_STYLES[groupTier].badgeClass}`}
+                    >
+                      {groupTier}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#94A3B8] tabular-nums">
+                      {TIER_RANGE_LABELS[groupTier]}
+                    </span>
                   </div>
-                  {pick.note && <div className="text-xs text-[#64748B]">{pick.note}</div>}
+                  <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
+                    {groupItems.length} {groupItems.length === 1 ? 'option' : 'options'}
+                  </span>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                  {tier !== 'Timeout' && (
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${RARITY_TIER_STYLES[tier].badgeClass}`}
-                    >
-                      {tier}
-                    </span>
-                  )}
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xs text-[#94A3B8] tabular-nums w-10 text-right">
-                      {pick.distanceMeters}m
-                    </span>
-                    <span className="font-mono text-xs font-bold text-[#A3E635] tabular-nums w-14 text-right">
-                      {pts} pts
-                    </span>
-                  </div>
+                <div className="divide-y divide-[rgba(148,163,184,0.08)]">
+                  {groupItems.map((pick) => {
+                    const pts = getPointsForDistance(pick.distanceMeters);
+                    const isUserPick =
+                      record.grade.isCorrect &&
+                      userPickName?.toLowerCase() === pick.name.toLowerCase();
+
+                    return (
+                      <div
+                        key={pick.name}
+                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3.5 py-2.5 text-xs sm:text-sm ${
+                          isUserPick ? 'bg-[#A3E635]/12 border-l-2 border-l-[#A3E635]' : ''
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-[#F8FAFC]">{pick.name}</span>
+                            {isUserPick && (
+                              <span className="rounded bg-[#A3E635] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0B0F17]">
+                                YOUR PICK
+                              </span>
+                            )}
+                          </div>
+                          {pick.note && <div className="text-xs text-[#64748B]">{pick.note}</div>}
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="font-mono text-xs text-[#94A3B8] tabular-nums w-10 text-right">
+                            {pick.distanceMeters}m
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#A3E635] tabular-nums w-14 text-right">
+                            {pts} pts
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -676,25 +1093,55 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     return firstRare ? firstRare.question.id : null;
   });
 
-  const isDailySoloMode = !isDailyMatch && (mode === 'club_trail' || mode === 'career_trail');
+  // Derive actual played mode from round records so header never displays a stale mode (e.g. "True or False" after Rare Call)
+  const effectiveMode: GameMode = useMemo(() => {
+    if (isDailyMatch) return mode;
+    const distinctTypes = Array.from(new Set(records.map((r) => r.question.type)));
+    if (distinctTypes.length === 1 && distinctTypes[0] in MODE_LABELS) {
+      return distinctTypes[0] as GameMode;
+    }
+    return mode;
+  }, [isDailyMatch, mode, records]);
+
+  const effectiveModeLabel = isDailyMatch ? 'Daily Quiz' : MODE_LABELS[effectiveMode];
+  const isDailySoloMode =
+    !isDailyMatch && (effectiveMode === 'club_trail' || effectiveMode === 'career_trail');
   const displayDateKey = activeDateKey ?? cetDateKey;
   const isViewingPastArchive = isDailySoloMode && displayDateKey !== cetDateKey;
-  const isRareCallMode = mode === 'rare_call' && !isDailyMatch;
+  const isRareCallMode = effectiveMode === 'rare_call' && !isDailyMatch;
   const showMatchDistribution = isRareCallMode || isDailyMatch;
+  const quizRating = useMemo(
+    () => computeQuizRating(totalScore, maxPossibleScore),
+    [totalScore, maxPossibleScore],
+  );
+  const correctRoundCount = useMemo(
+    () => records.filter((r) => r.grade.isCorrect).length,
+    [records],
+  );
+  const avgRoundDistance = useMemo(() => {
+    if (!isRareCallMode || records.length === 0) return 0;
+    const sum = records.reduce(
+      (acc, r) => acc + (r.grade.isCorrect ? r.grade.distanceMeters ?? 0 : 0),
+      0,
+    );
+    return Math.round(sum / records.length);
+  }, [isRareCallMode, records]);
 
   const matchPercentile = useMemo(() => {
     if (!showMatchDistribution) return undefined;
     return simulateMatchdayCrowd(
       records.map((r) => r.question),
-      mode,
+      effectiveMode,
       cetDateKey,
       isDailyMatch,
       totalScore,
       maxPossibleScore,
     ).percentile;
-  }, [showMatchDistribution, records, mode, cetDateKey, isDailyMatch, totalScore, maxPossibleScore]);
+  }, [showMatchDistribution, records, effectiveMode, cetDateKey, isDailyMatch, totalScore, maxPossibleScore]);
 
+  const [suggestModalOpen, setSuggestModalOpen] = useState(false);
   const [suggestionInput, setSuggestionInput] = useState('');
+  const [suggestionNotes, setSuggestionNotes] = useState('');
   const [suggestionStatus, setSuggestionStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>(
     'idle',
   );
@@ -707,7 +1154,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
   const reportModeName: ReportableModeName = isDailyMatch
     ? 'Daily Quiz'
-    : (MODE_LABELS[mode] as ReportableModeName);
+    : (MODE_LABELS[effectiveMode] as ReportableModeName);
 
   useEffect(() => {
     if (suggestionCooldownSec <= 0) return;
@@ -717,9 +1164,20 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     return () => clearInterval(timer);
   }, [suggestionCooldownSec]);
 
+  useEffect(() => {
+    if (!suggestModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSuggestModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [suggestModalOpen]);
+
   // Enter triggers primary action when not typing, viewing history, or reporting an error
   useEffect(() => {
-    if (onBackToHistory || reportOpen) return;
+    if (onBackToHistory || reportOpen || suggestModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.defaultPrevented || e.isComposing) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -748,17 +1206,17 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           onBackToHub();
         }
       } else {
-        onPlayAgain();
+        onPlayAgain(effectiveMode);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onPlayAgain, onOpenArchive, onBackToHub, onBackToHistory, isDailyMatch, isDailySoloMode, reportOpen]);
+  }, [onPlayAgain, effectiveMode, onOpenArchive, onBackToHub, onBackToHistory, isDailyMatch, isDailySoloMode, reportOpen, suggestModalOpen]);
 
   const handleCopy = async () => {
-    const modeSlug = normalizeShareModeSlug(mode, isDailyMatch);
-    const shareUrl = buildCanonicalModeUrl(mode, { isDailyMatch });
+    const modeSlug = normalizeShareModeSlug(effectiveMode, isDailyMatch);
+    const shareUrl = buildCanonicalModeUrl(effectiveMode, { isDailyMatch });
     const authState = getActiveUserId()
       ? 'user'
       : isGuestOrUnauthenticated()
@@ -781,7 +1239,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       shareUrl,
     };
 
-    const text = formatShareableResult(mode, records, totalScore, maxPossibleScore, rank, {
+    const text = formatShareableResult(effectiveMode, records, totalScore, maxPossibleScore, rank, {
       isDailyMatch,
       dateKey: displayDateKey,
       percentile: matchPercentile,
@@ -829,20 +1287,26 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     setSuggestionStatus('sending');
     setSuggestionFeedbackMsg('Sending...');
 
+    const trimmedNotes = suggestionNotes.trim();
+    const combinedMessage = trimmedNotes
+      ? `${trimmed}\n\nSample answers / notes: ${trimmedNotes}`
+      : trimmed;
+
     const result = await sendToTelegram({
       type: 'question',
-      message: trimmed,
-      targetMode: isDailyMatch ? 'daily_quiz' : mode,
+      message: combinedMessage,
+      targetMode: isDailyMatch ? 'daily_quiz' : effectiveMode,
       context: isDailyMatch
         ? `Daily Quiz Full-Time Screen (${cetDateKey})`
-        : 'Rare Call Full-Time Screen',
+        : `${effectiveModeLabel} Full-Time Screen`,
     });
 
     if (result.ok) {
-      saveQuestionSuggestion(trimmed, isDailyMatch ? 'daily_quiz' : mode);
+      saveQuestionSuggestion(combinedMessage, isDailyMatch ? 'daily_quiz' : effectiveMode);
       setSuggestionInput('');
+      setSuggestionNotes('');
       setSuggestionStatus('sent');
-      setSuggestionFeedbackMsg('Sent to Telegram');
+      setSuggestionFeedbackMsg('Sent! Thanks for helping expand GoalLine.');
       setSuggestionCooldownSec(getRemainingFeedbackCooldownSec());
     } else {
       setSuggestionStatus('error');
@@ -853,7 +1317,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
   const handleSelectRating = (rating: number) => {
     setSelectedRating(rating);
-    saveMatchRating(rating, mode, cetDateKey);
+    saveMatchRating(rating, effectiveMode, cetDateKey);
   };
 
   const toggleRound = (id: string) => {
@@ -890,6 +1354,148 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       onClose={() => setCopyFallbackPayload((prev) => ({ ...prev, open: false }))}
     />
   );
+
+  const suggestQuestionModal = suggestModalOpen ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="suggest-question-modal-title"
+      onClick={() => setSuggestModalOpen(false)}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl border border-[rgba(148,163,184,0.26)] bg-[#0B0F17] p-5 sm:p-6 shadow-[0_28px_80px_-20px_rgba(0,0,0,0.95)] space-y-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#A3E635]">
+              <MessageSquarePlus className="h-3.5 w-3.5" />
+              <span>{effectiveModeLabel}</span>
+            </div>
+            <h2
+              id="suggest-question-modal-title"
+              className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC]"
+            >
+              Suggest a Question
+            </h2>
+            <p className="text-xs text-[#94A3B8]">
+              Pitch a football prompt for future {effectiveModeLabel} decks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuggestModalOpen(false)}
+            aria-label="Close suggest question modal"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] text-[#94A3B8] hover:border-[#A3E635]/50 hover:text-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSuggestionSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="suggest-modal-prompt"
+              className="flex items-center justify-between text-xs font-medium text-[#CBD5E1]"
+            >
+              <span>Question Prompt</span>
+              <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                {suggestionInput.length}/{FEEDBACK_MAX_CHARS}
+              </span>
+            </label>
+            <textarea
+              id="suggest-modal-prompt"
+              autoFocus
+              rows={3}
+              maxLength={FEEDBACK_MAX_CHARS}
+              value={suggestionInput}
+              onChange={(e) => {
+                setSuggestionInput(e.target.value);
+                if (suggestionStatus === 'sent' || suggestionStatus === 'error') {
+                  setSuggestionStatus('idle');
+                  setSuggestionFeedbackMsg('');
+                }
+              }}
+              placeholder={
+                isRareCallMode
+                  ? 'e.g., Name a player who scored in both a Champions League final and World Cup final...'
+                  : 'e.g., Trivia prompt, timeline sequence, or mystery player idea...'
+              }
+              className="w-full rounded-xl border border-[rgba(148,163,184,0.22)] bg-[#131A26] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none resize-none"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="suggest-modal-notes"
+              className="text-xs font-medium text-[#CBD5E1]"
+            >
+              Sample Answers / Notes <span className="text-[#64748B]">(optional)</span>
+            </label>
+            <input
+              id="suggest-modal-notes"
+              type="text"
+              maxLength={240}
+              value={suggestionNotes}
+              onChange={(e) => setSuggestionNotes(e.target.value)}
+              placeholder="e.g., Messi, Zidane, Ronaldo Nazário..."
+              className="w-full rounded-xl border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+            />
+          </div>
+
+          {suggestionStatus === 'sent' && (
+            <div role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+              <Check className="h-3.5 w-3.5" />
+              <span>{suggestionFeedbackMsg}</span>
+            </div>
+          )}
+          {suggestionStatus === 'error' && (
+            <div role="alert" className="inline-flex items-start gap-1.5 text-xs text-red-300">
+              <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
+              <span>{suggestionFeedbackMsg}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[rgba(148,163,184,0.12)]">
+            <button
+              type="button"
+              onClick={() => setSuggestModalOpen(false)}
+              className="rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={
+                suggestionStatus === 'sending' ||
+                suggestionCooldownSec > 0 ||
+                suggestionInput.trim().length < FEEDBACK_MIN_CHARS
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer min-h-[44px]"
+            >
+              {suggestionStatus === 'sending' ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Sending...</span>
+                </>
+              ) : suggestionCooldownSec > 0 ? (
+                <>
+                  <Clock className="h-4 w-4" />
+                  <span>Wait {suggestionCooldownSec}s</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  <span>Submit Question</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  ) : null;
 
   const bottomRecapAndFeedback = (
     <section
@@ -928,89 +1534,28 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         )}
       </div>
 
-      {/* Bottom Row: Suggest a Question (via Telegram) + 1–5 Match Rating */}
-      <div className="grid gap-5 md:grid-cols-12 md:items-start">
-        {/* Suggest a Question */}
-        <form onSubmit={handleSuggestionSubmit} className="md:col-span-7 space-y-2">
-          <label
-            htmlFor="suggest-question-input"
-            className="flex items-center justify-between gap-2 text-xs font-medium text-[#94A3B8]"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <MessageSquarePlus className="h-3.5 w-3.5 text-[#A3E635]" />
-              <span>
-                {isDailyMatch
-                  ? 'Suggest a question for future Daily Quiz decks'
-                  : 'Suggest a question for future Rare Call decks'}
-              </span>
-            </span>
-            <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-              {suggestionInput.length}/{FEEDBACK_MAX_CHARS}
-            </span>
-          </label>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <input
-              id="suggest-question-input"
-              type="text"
-              maxLength={FEEDBACK_MAX_CHARS}
-              value={suggestionInput}
-              onChange={(e) => {
-                setSuggestionInput(e.target.value);
-                if (suggestionStatus === 'sent' || suggestionStatus === 'error') {
-                  setSuggestionStatus('idle');
-                  setSuggestionFeedbackMsg('');
-                }
-              }}
-              placeholder={
-                isDailyMatch
-                  ? 'e.g., Champions League trivia, career path, or True/False stat...'
-                  : 'e.g., Clubs with multiple European Cups before 1992...'
-              }
-              className="w-full min-w-0 rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] px-3.5 py-2.5 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
-            />
-            <button
-              type="submit"
-              disabled={
-                suggestionStatus === 'sending' ||
-                suggestionCooldownSec > 0 ||
-                suggestionInput.trim().length < FEEDBACK_MIN_CHARS
-              }
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#192232] border border-[rgba(148,163,184,0.24)] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#F8FAFC] hover:border-[#A3E635]/60 hover:text-[#A3E635] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer min-h-[44px] shrink-0"
-            >
-              {suggestionStatus === 'sending' ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Sending...</span>
-                </>
-              ) : suggestionCooldownSec > 0 ? (
-                <>
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>{suggestionCooldownSec}s</span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Send</span>
-                </>
-              )}
-            </button>
+      {/* Bottom Row: Suggest Question Trigger + 1–5 Match Rating */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs font-medium text-[#94A3B8]">
+            Got a great prompt for future {effectiveModeLabel} decks?
           </div>
-          {suggestionStatus === 'sent' && (
-            <div role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-              <Check className="h-3.5 w-3.5" />
-              <span>{suggestionFeedbackMsg}</span>
-            </div>
-          )}
-          {suggestionStatus === 'error' && (
-            <div role="alert" className="inline-flex items-start gap-1.5 text-xs text-red-300">
-              <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-              <span>{suggestionFeedbackMsg}</span>
-            </div>
-          )}
-        </form>
+          <button
+            type="button"
+            onClick={() => {
+              setSuggestionStatus('idle');
+              setSuggestionFeedbackMsg('');
+              setSuggestModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[44px]"
+          >
+            <MessageSquarePlus className="h-4 w-4" />
+            <span>Suggest Question</span>
+          </button>
+        </div>
 
         {/* 1–5 Match Rating Selector */}
-        <div className="md:col-span-5 space-y-1.5 md:text-right">
+        <div className="space-y-1.5 sm:text-right">
           <div className="text-xs font-medium text-[#94A3B8]">
             {selectedRating !== null
               ? `Match rated ${selectedRating}/5 — thanks!`
@@ -1019,7 +1564,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           <div
             role="group"
             aria-label="Rate this match from 1 to 5"
-            className="flex flex-wrap items-center gap-2 md:justify-end"
+            className="flex flex-wrap items-center gap-2 sm:justify-end"
           >
             {[1, 2, 3, 4, 5].map((num) => {
               const isActive = selectedRating === num;
@@ -1064,7 +1609,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#94A3B8]">
                 <span>Full Time</span>
                 <span aria-hidden="true">·</span>
-                <span>{isDailyMatch ? 'Daily Quiz' : MODE_LABELS[mode]}</span>
+                <span className="font-semibold text-[#A3E635]">{effectiveModeLabel}</span>
                 {isDailySoloMode && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -1093,7 +1638,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
               </h1>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3.5 sm:gap-4">
               <div className="text-right">
                 <div className="text-xs text-[#94A3B8]">Total Score</div>
                 <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
@@ -1104,8 +1649,32 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                   </span>
                 </div>
               </div>
-              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[#A3E635]/30 bg-[#A3E635]/10 text-[#A3E635] shrink-0">
-                <Trophy className="h-6 w-6" />
+              <div
+                aria-label={`Quiz rating grade ${quizRating.grade}: ${quizRating.label}`}
+                className={`inline-flex flex-col items-center justify-center rounded-xl border px-3 py-1.5 min-w-[58px] shrink-0 ${quizRating.badgeClass}`}
+              >
+                <span className="font-display text-xl font-extrabold leading-none">{quizRating.grade}</span>
+                <span className="font-mono text-[9px] uppercase tracking-wider mt-0.5 opacity-90">{quizRating.label.split(' ')[0]}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Compact Score Summary KPI Strip */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">Accuracy</div>
+              <div className="font-mono text-base sm:text-lg font-bold text-[#F8FAFC] tabular-nums">
+                {correctRoundCount}/{records.length}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+                {matchPercentile !== undefined ? 'Crowd Rank' : 'Avg / Round'}
+              </div>
+              <div className="font-mono text-base sm:text-lg font-bold text-[#CBD5E1] tabular-nums">
+                {matchPercentile !== undefined
+                  ? `Top ${Math.max(1, 100 - matchPercentile)}%`
+                  : `${records.length > 0 ? Math.round(totalScore / records.length) : 0} pts`}
               </div>
             </div>
           </div>
@@ -1113,7 +1682,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           {/* Top Chart + Krillion-Style Rank Brackets (Daily Quiz) */}
           {isDailyMatch && (
             <ScoreDistributionCurve
-              mode={mode}
+              mode={effectiveMode}
               records={records}
               cetDateKey={cetDateKey}
               isDailyMatch={isDailyMatch}
@@ -1125,20 +1694,34 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           {/* Primary Action Buttons */}
           {isDailyMatch ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={onBackToHub}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
-              >
-                <Home className="h-4 w-4" />
-                <span>Back to Hub</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onBackToHub}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
+                >
+                  <Home className="h-4 w-4" />
+                  <span>Back to Hub</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSuggestionStatus('idle');
+                    setSuggestionFeedbackMsg('');
+                    setSuggestModalOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  <span>Suggest Question</span>
+                </button>
+              </div>
 
               <ReportIssueTriggerButton onClick={() => setReportOpen(true)} />
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {isDailySoloMode ? (
                   <>
                     {onOpenArchive && (
@@ -1165,7 +1748,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={onPlayAgain}
+                    onClick={() => onPlayAgain(effectiveMode)}
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
                   >
                     <RotateCcw className="h-4 w-4" />
@@ -1176,10 +1759,23 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#192232] px-5 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/60 transition-colors cursor-pointer min-h-[46px]"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#192232] px-4 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/60 transition-colors cursor-pointer min-h-[46px]"
                 >
                   {copied ? <Check className="h-4 w-4 text-[#A3E635]" /> : <Copy className="h-4 w-4" />}
                   <span>{copied ? 'Copied!' : 'Copy Result'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSuggestionStatus('idle');
+                    setSuggestionFeedbackMsg('');
+                    setSuggestModalOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  <span>Suggest Question</span>
                 </button>
 
                 <button
@@ -1197,7 +1793,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           )}
         </section>
 
-        {/* Clean Itemized Question-by-Question Breakdown (No Distribution Graph or Rarity Badges) */}
+        {/* Expandable / Clickable Question-by-Question Breakdown */}
         <section className="rounded-xl border border-[rgba(148,163,184,0.14)] bg-[#131A26] p-4 sm:p-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1205,7 +1801,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                 Question-by-Question Breakdown
               </h2>
               <p className="text-xs text-[#94A3B8]">
-                Every prompt played, your answer, and exact points earned.
+                Click any question to open its full answer breakdown and explanation.
               </p>
             </div>
             <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
@@ -1224,72 +1820,78 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                       ? `${rec.question.prompt} (${rec.question.playerA.name} vs ${rec.question.playerB.name})`
                       : rec.question.prompt;
 
-              const fallbackRareCorrect =
-                rec.question.type === 'rare_call'
-                  ? rec.question.validAnswers[0]?.name
-                  : undefined;
-              const correctLabel = rec.grade.canonicalAnswer ?? fallbackRareCorrect;
+              const isExpanded = expandedRoundId === rec.question.id;
 
               return (
-                <div
-                  key={rec.question.id}
-                  className="py-3.5 first:pt-1 last:pb-1 flex items-start justify-between gap-4"
-                >
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
-                      <span className="font-mono font-semibold tabular-nums text-[#CBD5E1]">
-                        {String(rec.roundIndex + 1).padStart(2, '0')}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{ROUND_TYPE_LABELS[rec.question.type]}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{rec.question.topic}</span>
-                    </div>
+                <div key={rec.question.id} className="py-2.5 first:pt-1 last:pb-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleRound(rec.question.id)}
+                    aria-expanded={isExpanded}
+                    className="w-full text-left rounded-lg px-2 py-2.5 sm:px-3 hover:bg-[#192232]/60 transition-colors cursor-pointer space-y-1.5 min-h-[44px]"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
+                          <span className="font-mono font-semibold tabular-nums text-[#CBD5E1]">
+                            {String(rec.roundIndex + 1).padStart(2, '0')}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{ROUND_TYPE_LABELS[rec.question.type]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{rec.question.topic}</span>
+                        </div>
 
-                    <div className="text-sm font-medium text-[#F8FAFC] leading-snug">
-                      {promptText}
-                    </div>
+                        <div className="text-sm font-medium text-[#F8FAFC] leading-snug">
+                          {promptText}
+                        </div>
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#94A3B8]">
-                      <span>
-                        <span className="text-[#CBD5E1]">Your answer:</span> {rec.userAnswerLabel}
-                      </span>
-                      {!rec.grade.isCorrect && correctLabel && (
-                        <span>
-                          <span className="text-emerald-300 font-medium">Correct answer:</span>{' '}
-                          <span className="text-[#E2E8F0]">{correctLabel}</span>
+                      <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                        {rec.grade.isCorrect ? (
+                          <Check className="h-4 w-4 text-emerald-400" />
+                        ) : rec.grade.isPartial ? (
+                          <span className="text-xs font-semibold text-amber-400">Partial</span>
+                        ) : (
+                          <X className="h-4 w-4 text-red-400" />
+                        )}
+                        <span
+                          className={`font-mono text-sm font-bold tabular-nums min-w-[56px] text-right ${
+                            rec.grade.pointsEarned > 0 ? 'text-[#A3E635]' : 'text-[#64748B]'
+                          }`}
+                        >
+                          {rec.grade.pointsEarned > 0 ? `+${rec.grade.pointsEarned}` : '0'}
                         </span>
-                      )}
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 text-[#94A3B8]" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-[#64748B]" />
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0 pt-0.5">
-                    {rec.grade.isCorrect ? (
-                      <Check className="h-4 w-4 text-emerald-400" />
-                    ) : rec.grade.isPartial ? (
-                      <span className="text-xs font-semibold text-amber-400">Partial</span>
-                    ) : (
-                      <X className="h-4 w-4 text-red-400" />
-                    )}
-                    <span
-                      className={`font-mono text-sm font-bold tabular-nums min-w-[64px] text-right ${
-                        rec.grade.pointsEarned > 0 ? 'text-[#A3E635]' : 'text-[#64748B]'
-                      }`}
-                    >
-                      {rec.grade.pointsEarned > 0 ? `+${rec.grade.pointsEarned} pts` : '0 pts'}
-                    </span>
-                  </div>
+                    <div className="text-xs text-[#94A3B8]">
+                      <span className="text-[#CBD5E1]">Your answer:</span> {rec.userAnswerLabel}
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="pt-1 pb-1">
+                      <RoundDetailPanel record={rec} />
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         </section>
 
-        {/* Daily Quiz Bottom Rating / Telegram Suggestion */}
+        {/* Bottom Rating & Recap Strip */}
         {isDailyMatch && bottomRecapAndFeedback}
         <DataDisclaimerNote className="text-center" />
         {copiedToast}
         {copyFallbackModal}
+        {suggestQuestionModal}
         <ReportIssueModal
           isOpen={reportOpen}
           defaultType="bug"
@@ -1319,7 +1921,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#94A3B8]">
               <span>Full Time</span>
               <span aria-hidden="true">·</span>
-              <span>{MODE_LABELS[mode]}</span>
+              <span className="font-semibold text-[#A3E635]">{effectiveModeLabel}</span>
               {isNewBest && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -1332,7 +1934,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             </h1>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3.5 sm:gap-4">
             <div className="text-right">
               <div className="text-xs text-[#94A3B8]">Total Score</div>
               <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
@@ -1343,15 +1945,41 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                 </span>
               </div>
             </div>
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[#A3E635]/30 bg-[#A3E635]/10 text-[#A3E635] shrink-0">
-              <Trophy className="h-6 w-6" />
+            <div
+              aria-label={`Quiz rating grade ${quizRating.grade}: ${quizRating.label}`}
+              className={`inline-flex flex-col items-center justify-center rounded-xl border px-3 py-1.5 min-w-[58px] shrink-0 ${quizRating.badgeClass}`}
+            >
+              <span className="font-display text-xl font-extrabold leading-none">{quizRating.grade}</span>
+              <span className="font-mono text-[9px] uppercase tracking-wider mt-0.5 opacity-90">{quizRating.label.split(' ')[0]}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Krillion-Style Score Summary KPI Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">Accuracy</div>
+            <div className="font-mono text-base sm:text-lg font-bold text-[#F8FAFC] tabular-nums">
+              {correctRoundCount}/{records.length}
+            </div>
+          </div>
+          <div className="rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">Avg Distance</div>
+            <div className="font-mono text-base sm:text-lg font-bold text-[#CBD5E1] tabular-nums">
+              {avgRoundDistance}m
+            </div>
+          </div>
+          <div className="col-span-2 sm:col-span-1 rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">Crowd Rank</div>
+            <div className="font-mono text-base sm:text-lg font-bold text-[#A3E635] tabular-nums">
+              {matchPercentile !== undefined ? `Top ${Math.max(1, 100 - matchPercentile)}%` : '—'}
             </div>
           </div>
         </div>
 
         {/* Dynamic GoalLine Score Distribution Curve (Rare Call Exclusive) */}
         <ScoreDistributionCurve
-          mode={mode}
+          mode={effectiveMode}
           records={records}
           cetDateKey={cetDateKey}
           isDailyMatch={isDailyMatch}
@@ -1361,10 +1989,10 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
         {/* Action Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onPlayAgain}
+              onClick={() => onPlayAgain(effectiveMode)}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
             >
               <RotateCcw className="h-4 w-4" />
@@ -1374,10 +2002,23 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#192232] px-5 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/60 transition-colors cursor-pointer min-h-[46px]"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#192232] px-4 py-3 text-sm font-medium text-[#F8FAFC] hover:border-[#A3E635]/60 transition-colors cursor-pointer min-h-[46px]"
             >
               {copied ? <Check className="h-4 w-4 text-[#A3E635]" /> : <Copy className="h-4 w-4" />}
               <span>{copied ? 'Copied!' : 'Copy Result'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSuggestionStatus('idle');
+                setSuggestionFeedbackMsg('');
+                setSuggestModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+              <span>Suggest Question</span>
             </button>
 
             <button
@@ -1394,13 +2035,15 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         </div>
       </section>
 
-      {/* Clickable Round Breakdown & Rarity Explorer */}
+      {/* Clickable Question-by-Question Breakdown & Grouped Rarity Explorer */}
       <section className="rounded-xl border border-[rgba(148,163,184,0.14)] bg-[#131A26] p-4 sm:p-7 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#F8FAFC]">Match Breakdown</h2>
+            <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
+              Question-by-Question Breakdown
+            </h2>
             <p className="text-xs text-[#94A3B8]">
-              Click any round to inspect valid answers, rarity tiers, and points.
+              Click any round to inspect valid answers grouped by rarity tier, club/era notes, and points.
             </p>
           </div>
           <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
@@ -1432,7 +2075,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
                         <span className="font-mono tabular-nums text-[#CBD5E1]">
-                          R0{rec.roundIndex + 1}
+                          R{String(rec.roundIndex + 1).padStart(2, '0')}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{ROUND_TYPE_LABELS[rec.question.type]}</span>
@@ -1481,23 +2124,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
                 {isExpanded && (
                   <div className="pt-2 pb-1">
-                    {rec.question.type === 'rare_call' ? (
-                      <div className="space-y-3">
-                        <p className="text-xs leading-relaxed text-[#94A3B8]">
-                          {rec.grade.feedback}
-                        </p>
-                        <RareCallExplorer record={rec} />
-                      </div>
-                    ) : (
-                      <div className="mt-2 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/85 p-4 space-y-2">
-                        <div className="text-xs font-semibold text-[#A3E635]">
-                          Answer: {rec.grade.canonicalAnswer}
-                        </div>
-                        <p className="text-xs leading-relaxed text-[#94A3B8]">
-                          {rec.grade.feedback}
-                        </p>
-                      </div>
-                    )}
+                    <RoundDetailPanel record={rec} />
                   </div>
                 )}
               </div>
@@ -1506,12 +2133,13 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         </div>
       </section>
 
-      {/* Clean GoalLine Matchday Footer Recap with Telegram Question Submission */}
+      {/* Clean GoalLine Matchday Footer Recap with Rating */}
       {bottomRecapAndFeedback}
       <DataDisclaimerNote className="text-center" />
       <AdSlot placement="post_match" format="banner" />
       {copiedToast}
       {copyFallbackModal}
+      {suggestQuestionModal}
       <ReportIssueModal
         isOpen={reportOpen}
         defaultType="bug"

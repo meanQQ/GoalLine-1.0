@@ -62,6 +62,42 @@ export interface RareCallAnswerOption {
   note?: string;
 }
 
+export interface RareCallAnswerGroup {
+  label: string;
+  description?: string;
+  answers: RareCallAnswerOption[];
+}
+
+export type RareCallValidationRuleId =
+  | 'golden_shoe_since_2000'
+  | 'defender_50_top5_goals'
+  | 'teenage_world_cup_scorers'
+  | 'ucl_knockout_hat_tricks'
+  | 'over_35_europe_scorers'
+  | 'afcon_or_asian_cup_winners'
+  | 'world_cup_final_scorers'
+  | 'one_club_icons'
+  | 'world_record_transfers'
+  | 'copa_libertadores_winners'
+  | 'teammate_cristiano_ronaldo'
+  | 'teammate_lionel_messi'
+  | 'teammate_luka_modric'
+  | 'teammate_kevin_de_bruyne'
+  | 'teammate_kylian_mbappe'
+  | 'teammate_neymar'
+  | 'teammate_zinedine_zidane'
+  | 'teammate_zlatan_ibrahimovic'
+  | 'teammate_sergio_ramos'
+  | 'teammate_virgil_van_dijk';
+
+export interface RareCallValidationRule {
+  id: RareCallValidationRuleId;
+  label?: string;
+  excludePositions?: Array<'GK' | 'DEF' | 'MID' | 'FWD'>;
+  requirePositionGroups?: Array<'GK' | 'DEF' | 'MID' | 'FWD'>;
+  tags?: string[];
+}
+
 export interface RareCallQuestion {
   id: string;
   type: 'rare_call';
@@ -72,6 +108,8 @@ export interface RareCallQuestion {
   difficulty?: 1 | 2 | 3 | 4 | 5;
   note?: string;
   validAnswers: RareCallAnswerOption[];
+  groups?: RareCallAnswerGroup[];
+  validationRule?: RareCallValidationRule;
   explanation: string;
 }
 

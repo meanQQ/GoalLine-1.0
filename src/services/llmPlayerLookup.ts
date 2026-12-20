@@ -313,53 +313,6 @@ function recordNetworkLookup(nowMs: number = Date.now()): void {
   }
 }
 
-async function queryExternalLlmEndpoint(
-  playerName: string,
-  year: number,
-  signal: AbortSignal,
-): Promise<LlmPlayerLookupFields | null> {
-  const { endpointUrl, apiKey, model } = LLM_LOOKUP_CONFIG;
-  if (!endpointUrl || !apiKey) return null;
-
-  const response = await fetch(endpointUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Return ONLY valid JSON with fields: team, teamCountry, shirtNumber, marketValueMillions, careerGoals, position (GK|CB|LB|RB|CDM|CM|CAM|LW|RW|ST), trophies (official senior club+country trophies only), ballonDorTop30. No markdown.',
-        },
-        {
-          role: 'user',
-          content: `Current verified ${year} profile for footballer "${playerName}". If free agent, use team="Free Agent", teamCountry="Free Agent", shirtNumber=0.`,
-        },
-      ],
-    }),
-    signal,
-  });
-
-  if (!response.ok) return null;
-  const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!payload) return null;
-
-  // Support both OpenAI chat-completions shape and direct JSON payload shape
-  const choices = Array.isArray(payload.choices) ? payload.choices : null;
-  const content =
-    choices && choices[0] && typeof choices[0] === 'object'
-      ? (choices[0] as { message?: { content?: unknown } }).message?.content
-      : payload;
-
-  return parseAndValidateLlmPlayerJson(content);
-}
-
 async function queryServerGeminiLookup(
   playerName: string,
   year: number,
@@ -407,17 +360,6 @@ export async function lookupPlayerStats2026(
 
     try {
       recordNetworkLookup();
-
-      if (LLM_LOOKUP_CONFIG.endpointUrl && LLM_LOOKUP_CONFIG.apiKey) {
-        const externalData = await queryExternalLlmEndpoint(
-          playerName,
-          LLM_LOOKUP_CONFIG.targetYear,
-          controller.signal,
-        ).catch(() => null);
-        if (externalData) {
-          return setCachedPlayerLookup(playerId, externalData, 'external');
-        }
-      }
 
       const serverData = await queryServerGeminiLookup(
         playerName,

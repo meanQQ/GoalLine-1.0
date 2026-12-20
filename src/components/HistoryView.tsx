@@ -536,7 +536,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             ? () => onOpenArchive(regularMode)
             : undefined
         }
-        onPlayAgain={() => onPlayMode(regularMode)}
+        onPlayAgain={(replayMode) => onPlayMode(replayMode ?? regularMode)}
         onBackToHub={onBackHome}
       />
     );
