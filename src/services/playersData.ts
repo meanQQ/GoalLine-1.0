@@ -311,11 +311,13 @@ function isMissingColumnError(err: { code?: string | null; message?: string | nu
 }
 
 function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null {
-  const id = (row.slug ?? '').trim() || String(row.id ?? '').trim();
+  const cleanSlug = (row.slug ?? '').trim();
+  const cleanDbId = String(row.id ?? '').trim();
+  const id = cleanSlug || cleanDbId;
   const name = String(row.name ?? '').trim();
   if (!id || !name) return null;
 
-  const baseline = BASELINE_BY_ID.get(id);
+  const baseline = BASELINE_BY_ID.get(id) ?? (cleanSlug ? BASELINE_BY_ID.get(cleanSlug) : undefined);
   const birthDate = String(row.birth_date ?? '').trim().slice(0, 10) || baseline?.birthDate || '1999-01-01';
   const rawPos = (row.position ?? '').trim().toUpperCase() as FifaPosition;
   const position: FifaPosition = VALID_POSITIONS.has(rawPos)
@@ -387,6 +389,8 @@ function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null 
 
   return {
     id,
+    ...(cleanSlug ? { slug: cleanSlug } : {}),
+    ...(cleanDbId ? { dbId: cleanDbId } : {}),
     name,
     aliases,
     birthDate,
@@ -518,6 +522,168 @@ export function hydratePlayersFromSupabase(
 export function getActivePlayersPool(): SharedPlayerRaw[] {
   bootstrapMemoryFromCache();
   return cachedPlayersPool ?? SHARED_PLAYERS_POOL;
+}
+
+/**
+ * Case-insensitive, trimmed, Unicode-diacritics-safe normalization for player search.
+ */
+export function normalizePlayerSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Returns a deduplicated union of the local `SHARED_PLAYERS_POOL` fallback and the
+ * live/cached Supabase `public.players` pool (Supabase rows override local entries
+ * when IDs, slugs, or normalized names match so partial hydration never hides players).
+ */
+export function getCombinedSearchablePlayersPool(): SharedPlayerRaw[] {
+  bootstrapMemoryFromCache();
+  const remotePool = cachedPlayersPool;
+  if (!remotePool || remotePool.length === 0) {
+    return SHARED_PLAYERS_POOL;
+  }
+
+  const byKey = new Map<string, SharedPlayerRaw>();
+  const keyByName = new Map<string, string>();
+
+  for (const localPlayer of SHARED_PLAYERS_POOL) {
+    const key = normalizePlayerSearchText(localPlayer.slug || localPlayer.id);
+    if (!key) continue;
+    byKey.set(key, localPlayer);
+    const nameKey = normalizePlayerSearchText(localPlayer.name);
+    if (nameKey) keyByName.set(nameKey, key);
+  }
+
+  for (const remotePlayer of remotePool) {
+    const directKey = normalizePlayerSearchText(remotePlayer.slug || remotePlayer.id);
+    const nameKey = normalizePlayerSearchText(remotePlayer.name);
+    const existingNameKey = nameKey ? keyByName.get(nameKey) : undefined;
+    const mergeKey = (directKey && byKey.has(directKey) ? directKey : existingNameKey) || directKey;
+    if (!mergeKey) continue;
+    const existing = byKey.get(mergeKey);
+    // Preserve richer non-empty local aliases/careerPath only when the remote row omitted them.
+    if (existing) {
+      byKey.set(mergeKey, {
+        ...existing,
+        ...remotePlayer,
+        aliases:
+          remotePlayer.aliases && remotePlayer.aliases.length > 0
+            ? remotePlayer.aliases
+            : existing.aliases,
+        careerPath:
+          remotePlayer.careerPath && remotePlayer.careerPath.length > 0
+            ? remotePlayer.careerPath
+            : existing.careerPath,
+      });
+    } else {
+      byKey.set(mergeKey, remotePlayer);
+    }
+    if (nameKey) keyByName.set(nameKey, mergeKey);
+  }
+
+  return Array.from(byKey.values());
+}
+
+export interface SearchFootballPlayersOptions {
+  limit?: number;
+  includeClub?: boolean;
+  excludeIds?: Set<string>;
+}
+
+/**
+ * Searches footballers across both Supabase `public.players` (live/cached) and the local
+ * `SHARED_PLAYERS_POOL` fallback by name, slug, id, dbId (UUID), aliases, and current club.
+ */
+export function searchFootballPlayers(
+  rawQuery: string,
+  options?: SearchFootballPlayersOptions,
+): SharedPlayerRaw[] {
+  const normQuery = normalizePlayerSearchText(rawQuery);
+  if (!normQuery) return [];
+
+  const limit = Math.max(1, options?.limit ?? 8);
+  const includeClub = options?.includeClub ?? true;
+  const excludeIds = options?.excludeIds;
+  const querySpaced = normQuery.replace(/[-_]+/g, ' ').trim();
+  const tokens = querySpaced.split(/\s+/).filter(Boolean);
+
+  const pool = getCombinedSearchablePlayersPool();
+  const scored: Array<{ player: SharedPlayerRaw; score: number }> = [];
+
+  for (const player of pool) {
+    if (excludeIds && (excludeIds.has(player.id) || (player.dbId && excludeIds.has(player.dbId)))) {
+      continue;
+    }
+
+    const identityTerms = [
+      player.name,
+      player.slug ?? '',
+      player.id,
+      player.dbId ?? '',
+      ...(Array.isArray(player.aliases) ? player.aliases : []),
+    ]
+      .flatMap((t) => {
+        const clean = normalizePlayerSearchText(t);
+        if (!clean) return [];
+        const spaced = clean.replace(/[-_]+/g, ' ').trim();
+        return spaced !== clean ? [clean, spaced] : [clean];
+      });
+
+    const clubTerms =
+      includeClub && player.team && player.team !== 'Free Agent'
+        ? [normalizePlayerSearchText(player.team)].filter(Boolean)
+        : [];
+
+    const haystack = [...identityTerms, ...clubTerms].join(' ');
+    if (!haystack) continue;
+
+    // Multi-token queries must match every token somewhere across name/slug/id/aliases/club.
+    if (tokens.length > 1 && !tokens.every((tok) => haystack.includes(tok))) {
+      continue;
+    }
+
+    let bestScore = Infinity;
+
+    for (const term of identityTerms) {
+      if (term === normQuery || term === querySpaced) {
+        bestScore = Math.min(bestScore, 0);
+      } else if (term.startsWith(normQuery) || term.startsWith(querySpaced)) {
+        bestScore = Math.min(bestScore, 1);
+      } else if (term.split(/[\s-_]+/).some((w) => w.startsWith(querySpaced))) {
+        bestScore = Math.min(bestScore, 2);
+      } else if (term.includes(normQuery) || term.includes(querySpaced)) {
+        bestScore = Math.min(bestScore, 3);
+      }
+    }
+
+    for (const club of clubTerms) {
+      if (club === normQuery || club === querySpaced) {
+        bestScore = Math.min(bestScore, 5);
+      } else if (club.startsWith(querySpaced)) {
+        bestScore = Math.min(bestScore, 6);
+      } else if (club.includes(querySpaced)) {
+        bestScore = Math.min(bestScore, 7);
+      }
+    }
+
+    if (!Number.isFinite(bestScore) && tokens.length > 1) {
+      bestScore = 8;
+    }
+
+    if (Number.isFinite(bestScore)) {
+      scored.push({ player, score: bestScore });
+    }
+  }
+
+  return scored
+    .sort((a, b) => a.score - b.score || a.player.name.localeCompare(b.player.name))
+    .slice(0, limit)
+    .map((entry) => entry.player);
 }
 
 /**

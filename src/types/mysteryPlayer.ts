@@ -30,6 +30,8 @@ export interface CareerPathStep {
 
 export interface MysteryPlayerRaw {
   id: string;
+  slug?: string;
+  dbId?: string;
   name: string;
   aliases: string[];
   birthDate: string; // YYYY-MM-DD (used to compute age dynamically at runtime)

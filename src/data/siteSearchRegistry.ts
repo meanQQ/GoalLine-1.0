@@ -315,14 +315,22 @@ export interface SearchResultGroup {
   items: SiteSearchItem[];
 }
 
+function normalizeSearchFold(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 function scoreSearchItem(item: SiteSearchItem, tokens: string[], normalizedQuery: string): number {
   if (tokens.length === 0) return 1;
 
-  const title = item.title.toLowerCase();
-  const description = item.description.toLowerCase();
-  const badge = item.badge.toLowerCase();
-  const statusNote = (item.statusNote ?? '').toLowerCase();
-  const keywords = item.keywords.map((k) => k.toLowerCase());
+  const title = normalizeSearchFold(item.title);
+  const description = normalizeSearchFold(item.description);
+  const badge = normalizeSearchFold(item.badge);
+  const statusNote = normalizeSearchFold(item.statusNote ?? '');
+  const keywords = item.keywords.map((k) => normalizeSearchFold(k));
   const haystack = `${title} ${description} ${badge} ${statusNote} ${keywords.join(' ')}`;
 
   // Every query word must appear somewhere in the searchable text
@@ -342,25 +350,34 @@ function scoreSearchItem(item: SiteSearchItem, tokens: string[], normalizedQuery
 }
 
 export function buildPlayerSearchItems(players: PublicPlayerProfile[]): SiteSearchItem[] {
-  return players.map((player) => {
-    const details = [
-      `${player.totalXp.toLocaleString('en-US')} XP`,
-      player.favoriteClub || null,
-      player.favoritePlayer ? `Fav: ${player.favoritePlayer}` : null,
-    ].filter((part): part is string => Boolean(part));
+  return players
+    .filter((player) => Boolean(player && player.id))
+    .map((player) => {
+      const displayName = (player.username ?? '').trim() || 'GoalLine Player';
+      const safeXp =
+        typeof player.totalXp === 'number' && Number.isFinite(player.totalXp)
+          ? Math.max(0, Math.round(player.totalXp))
+          : 0;
+      const favClub = (player.favoriteClub ?? '').trim();
+      const favPlayer = (player.favoritePlayer ?? '').trim();
+      const details = [
+        `${safeXp.toLocaleString('en-US')} XP`,
+        favClub || null,
+        favPlayer ? `Fav: ${favPlayer}` : null,
+      ].filter((part): part is string => Boolean(part));
 
-    return {
-      id: `player-${player.id}`,
-      group: 'players',
-      title: player.username,
-      description: details.join(' · ') || 'GoalLine Player',
-      badge: 'Player',
-      verifiedUsername: player.username,
-      keywords: [player.username, player.favoriteClub, player.favoritePlayer].filter(Boolean),
-      icon: User,
-      action: { type: 'view_player_profile', player },
-    };
-  });
+      return {
+        id: `player-${player.id}`,
+        group: 'players',
+        title: displayName,
+        description: details.join(' · ') || 'GoalLine Player',
+        badge: 'Player',
+        verifiedUsername: (player.username ?? '').trim() || undefined,
+        keywords: [displayName, favClub, favPlayer].filter(Boolean),
+        icon: User,
+        action: { type: 'view_player_profile', player: { ...player, username: displayName, totalXp: safeXp, favoriteClub: favClub, favoritePlayer: favPlayer } },
+      };
+    });
 }
 
 export function filterAndGroupSiteSearchItems(
@@ -368,7 +385,7 @@ export function filterAndGroupSiteSearchItems(
   rawQuery: string,
   extraMatchedItems: SiteSearchItem[] = [],
 ): SearchResultGroup[] {
-  const normalizedQuery = rawQuery.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchFold(rawQuery);
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
 
   const scored = items

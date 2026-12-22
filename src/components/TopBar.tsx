@@ -111,17 +111,17 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {/* Desktop Quick Search Control */}
           {!isPlaying && (
-            <div className="hidden lg:flex flex-1 max-w-[260px] xl:max-w-[310px] min-w-0 justify-center">
+            <div className="hidden lg:flex flex-1 max-w-[280px] xl:max-w-[330px] min-w-0 justify-center">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search modes and sections"
+                aria-label="Search modes, sections, and players"
                 aria-keyshortcuts="Control+K /"
                 className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3 py-2 text-xs text-[#94A3B8] hover:border-[#A3E635]/55 hover:bg-[#192232]/85 hover:text-[#F8FAFC] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635]"
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Search className="h-3.5 w-3.5 text-[#A3E635] shrink-0" aria-hidden="true" />
-                  <span className="truncate">Search modes &amp; sections...</span>
+                  <span className="truncate">Search modes, sections &amp; players...</span>
                 </span>
                 <kbd className="hidden xl:inline-flex items-center rounded border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-1.5 py-0.5 font-mono text-[10px] text-[#64748B] shrink-0">
                   /
@@ -160,7 +160,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search modes and sections"
+                aria-label="Search modes, sections, and players"
                 className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] text-[#CBD5E1] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors shrink-0 cursor-pointer min-h-[44px] min-w-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A3E635]"
               >
                 <Search className="h-4 w-4 text-[#A3E635]" aria-hidden="true" />

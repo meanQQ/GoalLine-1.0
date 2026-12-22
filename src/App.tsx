@@ -24,6 +24,7 @@ import {
   type PublicPlayerProfile,
   fetchProfileRecentModes,
   getInitialAuthSession,
+  getPersistedSupabaseUserId,
   hydrateSupabaseSession,
   logOutSession,
   subscribeToAuthChanges,
@@ -219,7 +220,14 @@ export default function App() {
   if (!initialBootSessionRef.current) {
     initialBootSessionRef.current = getInitialAuthSession();
   }
-  const initialBootIsGuest = initialBootSessionRef.current.mode !== 'user';
+  const initialPendingAuthRef = useRef<boolean | null>(null);
+  if (initialPendingAuthRef.current === null) {
+    initialPendingAuthRef.current =
+      initialBootSessionRef.current.mode !== 'guest' && Boolean(getPersistedSupabaseUserId());
+  }
+  const hasPendingSupabaseSession = initialPendingAuthRef.current;
+  const initialBootIsGuest =
+    initialBootSessionRef.current.mode !== 'user' && !hasPendingSupabaseSession;
   const initialBootCetDateKeyRef = useRef<string | null>(null);
   if (!initialBootCetDateKeyRef.current) {
     initialBootCetDateKeyRef.current = getCurrentCetDateKey();
@@ -268,6 +276,9 @@ export default function App() {
   const initialPersisted = initialPersistedRef.current;
 
   const [authSession, setAuthSession] = useState<AuthSession>(() => initialBootSessionRef.current!);
+  const [authHydrated, setAuthHydrated] = useState<boolean>(
+    () => !isSupabaseConfigured || !hasPendingSupabaseSession,
+  );
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(
     () =>
       initialRoute.kind !== 'public_player' &&
@@ -412,9 +423,15 @@ export default function App() {
   useEffect(() => {
     screenRef.current = screen;
   }, [screen]);
+  const selectedModeRef = useRef<GameMode>(selectedMode);
+  useEffect(() => {
+    selectedModeRef.current = selectedMode;
+  }, [selectedMode]);
+  const hasRestoredScreenRef = useRef<boolean>(Boolean(initialPersisted.screenState));
 
   // Persist only valid top-level screens/modes (exclude modals, loading/auth states, transitions, and URL-routed public profiles).
   useEffect(() => {
+    if (!authHydrated) return;
     if (screen === 'PUBLIC_PLAYER') return;
     if (isPersistableAppScreen(screen)) {
       if (screen === 'PLAYING' && questions.length === 0) {
@@ -445,10 +462,19 @@ export default function App() {
       });
       clearActiveRoundState();
     }
-  }, [screen, selectedMode, higherLowerVariant, profileTab, siteInfoPage, questions.length]);
+  }, [
+    authHydrated,
+    screen,
+    selectedMode,
+    higherLowerVariant,
+    profileTab,
+    siteInfoPage,
+    questions.length,
+  ]);
 
   // Persist non-sensitive in-round snapshot so F5 mid-match resumes cleanly with safe fallback.
   useEffect(() => {
+    if (!authHydrated) return;
     if (screen === 'PLAYING' && questions.length > 0) {
       saveActiveRoundState({
         mode: selectedMode,
@@ -464,6 +490,7 @@ export default function App() {
       clearActiveRoundState();
     }
   }, [
+    authHydrated,
     screen,
     selectedMode,
     isDailyMatch,
@@ -650,9 +677,9 @@ export default function App() {
   }, []);
 
   const syncScopedStateWithSession = useCallback(
-    (nextSession: AuthSession) => {
+    (nextSession: AuthSession, preserveMode = false) => {
       const guestMode = nextSession.mode !== 'user';
-      refreshScopedState(guestMode);
+      refreshScopedState(guestMode, preserveMode);
       if (nextSession.mode === 'user' && nextSession.user) {
         const userId = nextSession.user.id;
         const scopedStats = loadPlayerStats();
@@ -684,13 +711,35 @@ export default function App() {
 
   const recoveryLockRef = useRef(false);
 
+  const enforceGuestScreenRestrictions = useCallback((session: AuthSession) => {
+    if (session.mode === 'user') return;
+    const current = screenRef.current;
+    const isAuthGatedScreen =
+      current === 'MYSTERY_PLAYER' || current === 'TRANSFER_CHAIN' || current === 'PROFILE';
+    const isAuthGatedMatch =
+      current === 'PLAYING' &&
+      (selectedModeRef.current === 'club_trail' || selectedModeRef.current === 'career_trail');
+    if (isAuthGatedScreen || isAuthGatedMatch) {
+      if (isAuthGatedMatch) {
+        clearActiveRoundState();
+        setQuestions([]);
+        setRecords([]);
+        setCurrentGrade(null);
+      }
+      setScreen('HOME');
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
 
     void hydrateSupabaseSession().then((session) => {
       if (!active) return;
       setAuthSession(session);
-      syncScopedStateWithSession(session);
+      const shouldPreserveMode = hasRestoredScreenRef.current || screenRef.current !== 'HOME';
+      syncScopedStateWithSession(session, shouldPreserveMode);
+      enforceGuestScreenRestrictions(session);
+      setAuthHydrated(true);
       if (
         session.mode === 'none' &&
         !recoveryLockRef.current &&
@@ -703,7 +752,16 @@ export default function App() {
     const unsubscribe = subscribeToAuthChanges(({ event, session }) => {
       if (!active) return;
       setAuthSession(session);
-      syncScopedStateWithSession(session);
+      const isPassiveAuthEvent =
+        event === 'INITIAL_SESSION' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED' ||
+        event === 'SIGNED_IN';
+      const shouldPreserveMode =
+        isPassiveAuthEvent || hasRestoredScreenRef.current || screenRef.current !== 'HOME';
+      syncScopedStateWithSession(session, shouldPreserveMode);
+      enforceGuestScreenRestrictions(session);
+      setAuthHydrated(true);
 
       if (event === 'PASSWORD_RECOVERY') {
         recoveryLockRef.current = true;
@@ -722,7 +780,7 @@ export default function App() {
       active = false;
       unsubscribe();
     };
-  }, [syncScopedStateWithSession]);
+  }, [syncScopedStateWithSession, enforceGuestScreenRestrictions]);
 
   const openAuthModal = useCallback(
     (tab: 'signup' | 'login' = 'signup', notice: string | null = null) => {
@@ -1416,6 +1474,7 @@ export default function App() {
       {screen === 'MYSTERY_PLAYER' && (
         <Suspense fallback={<ScreenFallback />}>
           <MysteryPlayerView
+            key={authSession.mode === 'user' ? (authSession.user?.id ?? 'user') : 'boot'}
             cetDateKey={cetDateKey}
             initialDateKey={mysteryInitialDateKey}
             countdownStr={countdownStr}
@@ -1428,6 +1487,7 @@ export default function App() {
       {screen === 'TRANSFER_CHAIN' && (
         <Suspense fallback={<ScreenFallback />}>
           <TransferChainView
+            key={authSession.mode === 'user' ? (authSession.user?.id ?? 'user') : 'boot'}
             cetDateKey={cetDateKey}
             initialDateKey={transferInitialDateKey}
             countdownStr={countdownStr}

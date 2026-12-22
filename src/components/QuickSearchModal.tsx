@@ -49,8 +49,8 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   );
 
   const playerItems = useMemo(
-    () => (query.trim().length >= 2 ? buildPlayerSearchItems(matchedPlayers) : []),
-    [matchedPlayers, query],
+    () => buildPlayerSearchItems(matchedPlayers),
+    [matchedPlayers],
   );
 
   const groupedResults = useMemo(
@@ -162,7 +162,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Quick search modes and sections"
+      aria-label="Quick search modes, sections, and players"
       onClick={onClose}
       onKeyDown={handleKeyDown}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-3 pt-4 pb-4 sm:px-5 sm:pt-20 backdrop-blur-xs"
@@ -175,7 +175,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
         <div className="flex items-center gap-2 border-b border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/75 px-3 py-2 sm:px-4">
           <Search className="h-4 w-4 text-[#A3E635] shrink-0" aria-hidden="true" />
           <label htmlFor="goalline-quick-search-input" className="sr-only">
-            Search modes and sections
+            Search modes, sections, and players
           </label>
           <input
             ref={inputRef}

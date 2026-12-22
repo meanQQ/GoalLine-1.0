@@ -514,6 +514,65 @@ export function getInitialAuthSession(): AuthSession {
   return { mode: 'none', user: null };
 }
 
+/**
+ * Synchronously reads the user ID from Supabase's persisted browser session token
+ * (if present) strictly as a boot-time UI hint while `hydrateSupabaseSession()` validates
+ * the session asynchronously. Never grants backend/data authority by itself.
+ */
+export function getPersistedSupabaseUserId(): string | null {
+  if (typeof localStorage === 'undefined' || !isSupabaseConfigured) return null;
+  try {
+    const projectRef = supabaseProjectHost.split('.')[0]?.trim();
+    const preferredKey = projectRef ? `sb-${projectRef}-auth-token` : null;
+    const candidateKeys: string[] = [];
+    if (preferredKey) candidateKeys.push(preferredKey);
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && /^sb-.+-auth-token$/.test(key) && key !== preferredKey) {
+        candidateKeys.push(key);
+      }
+    }
+
+    for (const key of candidateKeys) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as {
+        access_token?: unknown;
+        refresh_token?: unknown;
+        user?: { id?: unknown } | null;
+        currentSession?: {
+          access_token?: unknown;
+          refresh_token?: unknown;
+          user?: { id?: unknown } | null;
+        } | null;
+      };
+      const sessionObj =
+        parsed && typeof parsed === 'object' && parsed.currentSession
+          ? parsed.currentSession
+          : parsed;
+      const userId =
+        sessionObj &&
+        typeof sessionObj === 'object' &&
+        sessionObj.user &&
+        typeof sessionObj.user.id === 'string' &&
+        sessionObj.user.id.trim().length > 0
+          ? sessionObj.user.id.trim()
+          : null;
+      const hasToken = Boolean(
+        sessionObj &&
+          typeof sessionObj === 'object' &&
+          ((typeof sessionObj.access_token === 'string' && sessionObj.access_token.length > 0) ||
+            (typeof sessionObj.refresh_token === 'string' && sessionObj.refresh_token.length > 0)),
+      );
+      if (userId && hasToken) return userId;
+    }
+  } catch {
+    // ignore storage or JSON parse errors
+  }
+  return null;
+}
+
 export function getActiveUserId(): string | null {
   return activeAuthUserId;
 }
@@ -1522,26 +1581,37 @@ function sanitizeAvatarUrl(raw: string | null | undefined): string | undefined {
 }
 
 function mapPublicProfileRow(row: SupabaseProfileRow | null | undefined): PublicPlayerProfile | null {
-  if (!row?.id || typeof row.username !== 'string' || !row.username.trim()) {
+  if (!row?.id || typeof row.id !== 'string' || !row.id.trim()) {
     return null;
   }
-  const favoriteClub = (row.favorite_club ?? '').trim();
-  const avatarUrl = sanitizeAvatarUrl(row.avatar_url);
-  const countryRegion = (row.country_region ?? '').trim() || undefined;
+  const username =
+    typeof row.username === 'string' && row.username.trim().length > 0
+      ? row.username.trim()
+      : 'GoalLine Player';
+  const favoriteClub = (typeof row.favorite_club === 'string' ? row.favorite_club : '').trim();
+  const favoritePlayer = (typeof row.favorite_player === 'string' ? row.favorite_player : '').trim();
+  const bio = (typeof row.bio === 'string' ? row.bio : '').trim();
+  const avatarUrl = sanitizeAvatarUrl(typeof row.avatar_url === 'string' ? row.avatar_url : null);
+  const countryRegion =
+    (typeof row.country_region === 'string' ? row.country_region : '').trim() || undefined;
   const recentModes = normalizeRecentModesColumn(row.recent_modes);
+  const rawXp: unknown = row.total_xp;
+  const parsedXp =
+    typeof rawXp === 'number'
+      ? rawXp
+      : typeof rawXp === 'string' && rawXp.trim() !== ''
+        ? Number(rawXp)
+        : 0;
   return {
-    id: row.id,
-    username: row.username.trim(),
+    id: row.id.trim(),
+    username,
     ...(avatarUrl ? { avatarUrl } : {}),
     favoriteClub,
     favoriteClubKey: favoriteClub ? deriveClubKey(favoriteClub) : '',
-    favoritePlayer: (row.favorite_player ?? '').trim(),
-    bio: (row.bio ?? '').trim(),
+    favoritePlayer,
+    bio,
     ...(countryRegion ? { countryRegion } : {}),
-    totalXp:
-      typeof row.total_xp === 'number' && Number.isFinite(row.total_xp)
-        ? Math.max(0, Math.round(row.total_xp))
-        : 0,
+    totalXp: Number.isFinite(parsedXp) ? Math.max(0, Math.round(parsedXp)) : 0,
     ...(recentModes ? { recentModes } : {}),
   };
 }
@@ -1561,16 +1631,39 @@ export async function searchPublicProfiles(
   }
 
   const escaped = trimmed.replace(/[%_\\]/g, '\\$&');
-  const queryPublicView = async (fields: string) =>
+  const safeOrToken = escaped.replace(/[,()"']/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const queryMultiField = async (fields: string) =>
+    supabase!
+      .from('public_profiles')
+      .select(fields)
+      .or(
+        `username.ilike.%${safeOrToken}%,favorite_club.ilike.%${safeOrToken}%,favorite_player.ilike.%${safeOrToken}%`,
+      )
+      .limit(8);
+
+  const queryUsernameOnly = async (fields: string) =>
     supabase!
       .from('public_profiles')
       .select(fields)
       .ilike('username', `%${escaped}%`)
-      .limit(5);
+      .limit(8);
 
-  let res = await queryPublicView(PUBLIC_PLAYER_EXTENDED_FIELDS);
-  if (res.error && isMissingColumnError(res.error) && !isMissingRelationError(res.error)) {
-    res = await queryPublicView(PUBLIC_PLAYER_BASE_FIELDS);
+  let res =
+    safeOrToken.length >= 2
+      ? await queryMultiField(PUBLIC_PLAYER_EXTENDED_FIELDS)
+      : await queryUsernameOnly(PUBLIC_PLAYER_EXTENDED_FIELDS);
+
+  if (res.error && !isMissingRelationError(res.error)) {
+    if (isMissingColumnError(res.error)) {
+      res =
+        safeOrToken.length >= 2
+          ? await queryMultiField(PUBLIC_PLAYER_BASE_FIELDS)
+          : await queryUsernameOnly(PUBLIC_PLAYER_BASE_FIELDS);
+    }
+    if (res.error && !isMissingRelationError(res.error)) {
+      res = await queryUsernameOnly(PUBLIC_PLAYER_BASE_FIELDS);
+    }
   }
 
   const rows: SupabaseProfileRow[] | null =
