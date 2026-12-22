@@ -22876,6 +22876,9 @@ function pickUnseenWithCycle(params) {
   saveSeenQuestionIds(modeKey, picked.map(getId), { persistLocalForGuest });
   return picked;
 }
+var ACTIVE_SCREEN_TTL_MS = 24 * 60 * 60 * 1e3;
+var ACTIVE_ROUND_TTL_MS = 6 * 60 * 60 * 1e3;
+var MAX_FUTURE_SKEW_MS = 5 * 60 * 1e3;
 
 // src/data/curatedPool.ts
 var LEGACY_CURATED_CHRONOLOGY = [

@@ -22,7 +22,7 @@ const PUBLIC_PLAYERS_CORE_SELECT =
   'id, slug, name, birth_date, current_club, nationality, position, market_value_eur, ig_followers, career_goals, career_assists, trophies, career_clubs';
 
 export const PLAYERS_CACHE_KEY = 'goalline_players_cache_v1';
-export const PLAYERS_CACHE_TTL_MS = 60 * 1000;
+export const PLAYERS_CACHE_TTL_MS = 0;
 
 interface CachedPlayersPayload {
   version: 1;
@@ -189,12 +189,6 @@ function loadPlayersCacheFromStorage(): CachedPlayersPayload | null {
   }
 }
 
-function isPlayersCacheFresh(cache: CachedPlayersPayload | null, now = Date.now()): boolean {
-  if (!cache) return false;
-  const ageMs = now - cache.fetchedAt;
-  return ageMs >= 0 && ageMs < PLAYERS_CACHE_TTL_MS;
-}
-
 function savePlayersCacheToStorage(players: SharedPlayerRaw[], fetchedAt = Date.now()): void {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -260,12 +254,16 @@ function parseCareerClubsArray(raw: unknown): SupabaseCareerClubEntry[] {
 }
 
 /**
- * Derives current_club from the Supabase row or from the `career_clubs` entry where `to === null`.
+ * Derives current club from the Supabase row, prioritizing explicit `current_club` / `team`
+ * columns over `career_clubs` entries where `to === null` so manual DB edits always win.
  */
 export function deriveCurrentClubFromRecord(
   row: Pick<SupabasePlayerRow, 'current_club' | 'team' | 'career_clubs'>,
   fallbackClub?: string,
 ): string {
+  const direct = (row.current_club ?? '').trim() || (row.team ?? '').trim();
+  if (direct) return direct;
+
   const careerClubs = parseCareerClubsArray(row.career_clubs);
   const activeStint = [...careerClubs].reverse().find((entry) => {
     const clubName = (entry.club ?? entry.name ?? '').trim();
@@ -276,9 +274,6 @@ export function deriveCurrentClubFromRecord(
     const name = (activeStint.club ?? activeStint.name ?? '').trim();
     if (name) return name;
   }
-
-  const direct = (row.current_club ?? row.team ?? '').trim();
-  if (direct) return direct;
 
   return fallbackClub?.trim() || 'Free Agent';
 }
@@ -332,11 +327,7 @@ function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null 
     ? rawGroup
     : derivePositionGroup(position);
 
-  const derivedTeam = deriveCurrentClubFromRecord(row, baseline?.team);
-  const team =
-    id === 'lookman' && derivedTeam.toLowerCase().includes('atalanta')
-      ? 'Atletico Madrid'
-      : derivedTeam;
+  const team = deriveCurrentClubFromRecord(row, baseline?.team);
 
   const teamCountry =
     (row.team_country ?? '').trim() ||
@@ -505,41 +496,14 @@ export async function fetchPlayersFromSupabase(): Promise<PlayersFetchResult> {
 }
 
 /**
- * Triggers a single non-blocking background hydration from Supabase `public.players`.
- * Reuses the `localStorage` cache when fresh (< 24h) so Supabase is not hit on every page load.
+ * Triggers a non-blocking fresh fetch from Supabase `public.players` on every page load
+ * so manual database edits appear immediately, while keeping the `localStorage` snapshot
+ * strictly as a fast initial bootstrap and offline/error fallback (before `SHARED_PLAYERS_POOL`).
  */
 export function hydratePlayersFromSupabase(
-  options?: { forceRefresh?: boolean },
+  _options?: { forceRefresh?: boolean },
 ): Promise<PlayersFetchResult> {
   bootstrapMemoryFromCache();
-  const forceRefresh = Boolean(options?.forceRefresh);
-
-  if (!forceRefresh) {
-    const stored = loadPlayersCacheFromStorage();
-    if (isPlayersCacheFresh(stored)) {
-      cachedPlayersPool = stored!.players;
-      cachedSource = 'supabase';
-      cachedFetchedAt = stored!.fetchedAt;
-      return Promise.resolve({
-        players: stored!.players,
-        source: 'supabase',
-        fromCache: true,
-      });
-    }
-    if (
-      cachedSource === 'supabase' &&
-      cachedPlayersPool &&
-      cachedFetchedAt !== null &&
-      Date.now() - cachedFetchedAt < PLAYERS_CACHE_TTL_MS
-    ) {
-      return Promise.resolve({
-        players: cachedPlayersPool,
-        source: 'supabase',
-        fromCache: true,
-      });
-    }
-  }
-
   if (inFlightHydration) return inFlightHydration;
   inFlightHydration = fetchPlayersFromSupabase().finally(() => {
     inFlightHydration = null;

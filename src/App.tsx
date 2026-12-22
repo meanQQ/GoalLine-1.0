@@ -97,17 +97,24 @@ import { type AudioMixerSettings, soundFX } from './utils/sound';
 import {
   MODE_LABELS,
   appendRecentPrompts,
+  clearActiveRoundState,
+  clearPersistedActiveScreen,
   computeRankTitle,
+  isPersistableAppScreen,
+  loadActiveRoundState,
   loadAudioMixerSettings,
   loadMatchHistory,
+  loadPersistedActiveScreen,
   loadPlayerStats,
   loadRecentPlayedModes,
   loadRecentPrompts,
   markQuestionIdsSeen,
   mergeRecentPlayedModes,
   normalizePlayableModeSlug,
+  saveActiveRoundState,
   saveAudioMixerSettings,
   saveMatchToHistory,
+  savePersistedActiveScreen,
   savePlayerStats,
   saveRecentPlayedModes,
 } from './utils/storage';
@@ -208,12 +215,64 @@ function resolveMatchModeFromRecords(
 
 export default function App() {
   const initialRoute = getCurrentAppRoute();
-  const [authSession, setAuthSession] = useState<AuthSession>(() => getInitialAuthSession());
+  const initialBootSessionRef = useRef<AuthSession | null>(null);
+  if (!initialBootSessionRef.current) {
+    initialBootSessionRef.current = getInitialAuthSession();
+  }
+  const initialBootIsGuest = initialBootSessionRef.current.mode !== 'user';
+  const initialBootCetDateKeyRef = useRef<string | null>(null);
+  if (!initialBootCetDateKeyRef.current) {
+    initialBootCetDateKeyRef.current = getCurrentCetDateKey();
+  }
+  const initialBootCetDateKey = initialBootCetDateKeyRef.current;
+
+  const initialPersistedRef = useRef<{
+    screenState: ReturnType<typeof loadPersistedActiveScreen>;
+    roundState: ReturnType<typeof loadActiveRoundState>;
+    resolvedScreen: AppScreen;
+  } | null>(null);
+  if (!initialPersistedRef.current) {
+    const savedScreen = initialRoute.kind === 'default' ? loadPersistedActiveScreen() : null;
+    const savedRound =
+      savedScreen?.screen === 'PLAYING'
+        ? loadActiveRoundState({
+            todayCetDateKey: initialBootCetDateKey,
+            isGuest: initialBootIsGuest,
+            expectedMode: savedScreen.selectedMode,
+          })
+        : null;
+
+    let resolvedScreen: AppScreen = 'HOME';
+    if (initialRoute.kind === 'public_player') {
+      resolvedScreen = 'PUBLIC_PLAYER';
+    } else if (initialRoute.kind === 'profile_settings' || initialRoute.kind === 'profile_career') {
+      resolvedScreen = 'PROFILE';
+    } else if (savedScreen) {
+      const candidate = savedScreen.screen;
+      const guestBlocked =
+        initialBootIsGuest &&
+        (candidate === 'MYSTERY_PLAYER' || candidate === 'TRANSFER_CHAIN' || candidate === 'PROFILE');
+      if (candidate === 'PLAYING') {
+        resolvedScreen = savedRound ? 'PLAYING' : 'HOME';
+      } else if (!guestBlocked) {
+        resolvedScreen = candidate;
+      }
+    }
+
+    initialPersistedRef.current = {
+      screenState: savedScreen,
+      roundState: savedRound,
+      resolvedScreen,
+    };
+  }
+  const initialPersisted = initialPersistedRef.current;
+
+  const [authSession, setAuthSession] = useState<AuthSession>(() => initialBootSessionRef.current!);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(
     () =>
       initialRoute.kind !== 'public_player' &&
       !isSupabaseConfigured &&
-      getInitialAuthSession().mode === 'none',
+      initialBootSessionRef.current!.mode === 'none',
   );
   const [authModalTab, setAuthModalTab] = useState<'signup' | 'login'>('signup');
   const [authLockNotice, setAuthLockNotice] = useState<string | null>(null);
@@ -241,7 +300,7 @@ export default function App() {
         normalized === 'career_trail'
       ) {
         if (
-          getInitialAuthSession().mode !== 'user' &&
+          initialBootIsGuest &&
           (normalized === 'club_trail' || normalized === 'career_trail')
         ) {
           return 'rare_call';
@@ -249,16 +308,25 @@ export default function App() {
         return normalized;
       }
     }
+    const restoredMode = initialPersisted.roundState?.mode ?? initialPersisted.screenState?.selectedMode;
+    if (restoredMode) {
+      if (initialBootIsGuest && (restoredMode === 'club_trail' || restoredMode === 'career_trail')) {
+        return 'rare_call';
+      }
+      return restoredMode;
+    }
     const initial = loadPlayerStats().lastPlayedMode;
     if (
-      getInitialAuthSession().mode !== 'user' &&
+      initialBootIsGuest &&
       (initial === 'club_trail' || initial === 'career_trail')
     ) {
       return 'rare_call';
     }
     return initial;
   });
-  const [higherLowerVariant, setHigherLowerVariant] = useState<HigherLowerVariant>('stats');
+  const [higherLowerVariant, setHigherLowerVariant] = useState<HigherLowerVariant>(
+    () => initialPersisted.screenState?.higherLowerVariant ?? 'stats',
+  );
   const [audioMixer, setAudioMixer] = useState<AudioMixerSettings>(() => {
     const loaded = loadAudioMixerSettings();
     soundFX.setSettings(loaded);
@@ -266,16 +334,20 @@ export default function App() {
   });
 
   // CET Daily Quiz availability & countdown state
-  const [cetDateKey, setCetDateKey] = useState<string>(() => getCurrentCetDateKey());
+  const [cetDateKey, setCetDateKey] = useState<string>(() => initialBootCetDateKey);
   const [dailyResult, setDailyResult] = useState<DailyQuizResult | null>(() =>
     loadTodayDailyResult(),
   );
   const [countdownStr, setCountdownStr] = useState<string>(() =>
     formatCetCountdown(getMsUntilNextCetMidnight()),
   );
-  const [isDailyMatch, setIsDailyMatch] = useState(false);
+  const [isDailyMatch, setIsDailyMatch] = useState<boolean>(
+    () => initialPersisted.resolvedScreen === 'PLAYING' && Boolean(initialPersisted.roundState?.isDailyMatch),
+  );
   const [activeDailyDateKey, setActiveDailyDateKey] = useState<string>(() =>
-    getCurrentCetDateKey(),
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState?.activeDailyDateKey
+      ? initialPersisted.roundState.activeDailyDateKey
+      : initialBootCetDateKey,
   );
   const [mysteryInitialDateKey, setMysteryInitialDateKey] = useState<string | undefined>(undefined);
   const [transferInitialDateKey, setTransferInitialDateKey] = useState<string | undefined>(
@@ -283,27 +355,47 @@ export default function App() {
   );
   const [archiveModalMode, setArchiveModalMode] = useState<DailyModeId | null>(null);
 
-  const [screen, setScreen] = useState<AppScreen>(() => {
-    if (initialRoute.kind === 'public_player') return 'PUBLIC_PLAYER';
-    if (initialRoute.kind === 'profile_settings' || initialRoute.kind === 'profile_career') {
-      return 'PROFILE';
-    }
-    return 'HOME';
-  });
+  const [screen, setScreen] = useState<AppScreen>(() => initialPersisted.resolvedScreen);
   const [profileTab, setProfileTab] = useState<ProfileSubTab>(() =>
-    initialRoute.kind === 'profile_settings' ? 'settings' : 'career',
+    initialRoute.kind === 'profile_settings'
+      ? 'settings'
+      : initialRoute.kind === 'profile_career'
+        ? 'career'
+        : (initialPersisted.screenState?.profileTab ?? 'career'),
   );
-  const [questions, setQuestions] = useState<MatchQuestion[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [records, setRecords] = useState<RoundRecord[]>([]);
+  const [questions, setQuestions] = useState<MatchQuestion[]>(() =>
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
+      ? initialPersisted.roundState.questions
+      : [],
+  );
+  const [currentIndex, setCurrentIndex] = useState<number>(() =>
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
+      ? initialPersisted.roundState.currentIndex
+      : 0,
+  );
+  const [records, setRecords] = useState<RoundRecord[]>(() =>
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
+      ? initialPersisted.roundState.records
+      : [],
+  );
   const [currentGrade, setCurrentGrade] = useState<GradeResponse | null>(null);
-  const [runningScore, setRunningScore] = useState(0);
-  const [matchStreak, setMatchStreak] = useState(0);
+  const [runningScore, setRunningScore] = useState<number>(() =>
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
+      ? initialPersisted.roundState.runningScore
+      : 0,
+  );
+  const [matchStreak, setMatchStreak] = useState<number>(() =>
+    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
+      ? initialPersisted.roundState.matchStreak
+      : 0,
+  );
   const [isNewBest, setIsNewBest] = useState(false);
   const [showLeavePrompt, setShowLeavePrompt] = useState(false);
   const [pendingLeaveTarget, setPendingLeaveTarget] = useState<NavDestination>('HOME');
   const [feedbackContext, setFeedbackContext] = useState<string>('Matchday Hub');
-  const [siteInfoPage, setSiteInfoPage] = useState<SiteInfoPage>('about');
+  const [siteInfoPage, setSiteInfoPage] = useState<SiteInfoPage>(
+    () => initialPersisted.screenState?.siteInfoPage ?? 'about',
+  );
   const [kickOffBanner, setKickOffBanner] = useState<{
     key: number;
     modeLabel: string;
@@ -320,6 +412,68 @@ export default function App() {
   useEffect(() => {
     screenRef.current = screen;
   }, [screen]);
+
+  // Persist only valid top-level screens/modes (exclude modals, loading/auth states, transitions, and URL-routed public profiles).
+  useEffect(() => {
+    if (screen === 'PUBLIC_PLAYER') return;
+    if (isPersistableAppScreen(screen)) {
+      if (screen === 'PLAYING' && questions.length === 0) {
+        savePersistedActiveScreen({
+          screen: 'HOME',
+          selectedMode,
+          higherLowerVariant,
+          profileTab,
+          siteInfoPage,
+        });
+        clearActiveRoundState();
+        return;
+      }
+      savePersistedActiveScreen({
+        screen,
+        selectedMode,
+        higherLowerVariant,
+        profileTab,
+        siteInfoPage,
+      });
+    } else if (screen === 'FULL_TIME_TRANSITION' || screen === 'FULL_TIME') {
+      savePersistedActiveScreen({
+        screen: 'HOME',
+        selectedMode,
+        higherLowerVariant,
+        profileTab,
+        siteInfoPage,
+      });
+      clearActiveRoundState();
+    }
+  }, [screen, selectedMode, higherLowerVariant, profileTab, siteInfoPage, questions.length]);
+
+  // Persist non-sensitive in-round snapshot so F5 mid-match resumes cleanly with safe fallback.
+  useEffect(() => {
+    if (screen === 'PLAYING' && questions.length > 0) {
+      saveActiveRoundState({
+        mode: selectedMode,
+        isDailyMatch,
+        activeDailyDateKey,
+        questions,
+        currentIndex,
+        records,
+        runningScore,
+        matchStreak,
+      });
+    } else if (screen !== 'PLAYING') {
+      clearActiveRoundState();
+    }
+  }, [
+    screen,
+    selectedMode,
+    isDailyMatch,
+    activeDailyDateKey,
+    questions,
+    currentIndex,
+    records,
+    runningScore,
+    matchStreak,
+  ]);
 
   const clearBroadcastTimers = useCallback(() => {
     if (kickoffTimerRef.current) {
@@ -1022,6 +1176,7 @@ export default function App() {
     }
     clearBroadcastTimers();
     soundFX.stopStadiumAmbience();
+    clearActiveRoundState();
     setKickOffBanner(null);
     setShowLeavePrompt(false);
     setQuestions([]);
@@ -1084,6 +1239,8 @@ export default function App() {
     const nextSession = await logOutSession();
     setAuthSession(nextSession);
     setArchiveModalMode(null);
+    clearActiveRoundState();
+    clearPersistedActiveScreen();
     refreshScopedState(true);
     navigateCleanlyTo('HOME');
     openAuthModal('login', null);

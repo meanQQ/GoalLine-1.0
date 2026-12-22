@@ -1,6 +1,8 @@
 import type {
   GameMode,
+  HigherLowerVariant,
   MatchHistoryEntry,
+  MatchQuestion,
   ModeBestRecord,
   PlayableModeSlug,
   PlayerStats,
@@ -827,3 +829,309 @@ export function saveMatchToHistory(entry: MatchHistoryEntry): MatchHistoryEntry[
     return next;
   }
 }
+
+export const ACTIVE_SCREEN_STORAGE_KEY = 'goalline_active_screen_v1';
+export const ACTIVE_ROUND_STORAGE_KEY = 'goalline_active_round_v1';
+const ACTIVE_SCREEN_TTL_MS = 24 * 60 * 60 * 1000;
+const ACTIVE_ROUND_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+
+export type PersistableAppScreen =
+  | 'HOME'
+  | 'MODES'
+  | 'MYSTERY_PLAYER'
+  | 'TRANSFER_CHAIN'
+  | 'HIGHER_LOWER'
+  | 'PROFILE'
+  | 'FEEDBACK'
+  | 'SITE_INFO'
+  | 'PLAYING';
+
+const VALID_PERSISTABLE_SCREENS = new Set<PersistableAppScreen>([
+  'HOME',
+  'MODES',
+  'MYSTERY_PLAYER',
+  'TRANSFER_CHAIN',
+  'HIGHER_LOWER',
+  'PROFILE',
+  'FEEDBACK',
+  'SITE_INFO',
+  'PLAYING',
+]);
+
+const VALID_HIGHER_LOWER_VARIANTS = new Set<HigherLowerVariant>([
+  'stats',
+  'off_pitch',
+  'transfers',
+]);
+
+const VALID_PROFILE_TABS = new Set<'career' | 'history' | 'settings'>([
+  'career',
+  'history',
+  'settings',
+]);
+
+const VALID_SITE_INFO_PAGES = new Set<'about' | 'privacy' | 'contact'>([
+  'about',
+  'privacy',
+  'contact',
+]);
+
+export interface PersistedActiveScreenState {
+  version: 1;
+  screen: PersistableAppScreen;
+  selectedMode?: GameMode;
+  higherLowerVariant?: HigherLowerVariant;
+  profileTab?: 'career' | 'history' | 'settings';
+  siteInfoPage?: 'about' | 'privacy' | 'contact';
+  savedAt: number;
+}
+
+export function isPersistableAppScreen(value: unknown): value is PersistableAppScreen {
+  return typeof value === 'string' && VALID_PERSISTABLE_SCREENS.has(value as PersistableAppScreen);
+}
+
+export function loadPersistedActiveScreen(
+  now: number = Date.now(),
+): PersistedActiveScreenState | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(ACTIVE_SCREEN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedActiveScreenState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== 1 ||
+      !isPersistableAppScreen(parsed.screen) ||
+      typeof parsed.savedAt !== 'number' ||
+      !Number.isFinite(parsed.savedAt)
+    ) {
+      localStorage.removeItem(ACTIVE_SCREEN_STORAGE_KEY);
+      return null;
+    }
+
+    const age = now - parsed.savedAt;
+    if (age < -MAX_FUTURE_SKEW_MS || age > ACTIVE_SCREEN_TTL_MS) {
+      localStorage.removeItem(ACTIVE_SCREEN_STORAGE_KEY);
+      return null;
+    }
+
+    return {
+      version: 1,
+      screen: parsed.screen,
+      ...(parsed.selectedMode && VALID_GAME_MODES.has(parsed.selectedMode)
+        ? { selectedMode: parsed.selectedMode }
+        : {}),
+      ...(parsed.higherLowerVariant && VALID_HIGHER_LOWER_VARIANTS.has(parsed.higherLowerVariant)
+        ? { higherLowerVariant: parsed.higherLowerVariant }
+        : {}),
+      ...(parsed.profileTab && VALID_PROFILE_TABS.has(parsed.profileTab)
+        ? { profileTab: parsed.profileTab }
+        : {}),
+      ...(parsed.siteInfoPage && VALID_SITE_INFO_PAGES.has(parsed.siteInfoPage)
+        ? { siteInfoPage: parsed.siteInfoPage }
+        : {}),
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function savePersistedActiveScreen(
+  state: Omit<PersistedActiveScreenState, 'version' | 'savedAt'>,
+): void {
+  if (!isPersistableAppScreen(state.screen)) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: PersistedActiveScreenState = {
+      version: 1,
+      screen: state.screen,
+      ...(state.selectedMode && VALID_GAME_MODES.has(state.selectedMode)
+        ? { selectedMode: state.selectedMode }
+        : {}),
+      ...(state.higherLowerVariant && VALID_HIGHER_LOWER_VARIANTS.has(state.higherLowerVariant)
+        ? { higherLowerVariant: state.higherLowerVariant }
+        : {}),
+      ...(state.profileTab && VALID_PROFILE_TABS.has(state.profileTab)
+        ? { profileTab: state.profileTab }
+        : {}),
+      ...(state.siteInfoPage && VALID_SITE_INFO_PAGES.has(state.siteInfoPage)
+        ? { siteInfoPage: state.siteInfoPage }
+        : {}),
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(ACTIVE_SCREEN_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function clearPersistedActiveScreen(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(ACTIVE_SCREEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export interface PersistedActiveRoundState {
+  version: 1;
+  mode: GameMode;
+  isDailyMatch: boolean;
+  activeDailyDateKey: string;
+  questions: MatchQuestion[];
+  currentIndex: number;
+  records: RoundRecord[];
+  runningScore: number;
+  matchStreak: number;
+  savedAt: number;
+}
+
+export function clearActiveRoundState(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(ACTIVE_ROUND_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function saveActiveRoundState(
+  state: Omit<PersistedActiveRoundState, 'version' | 'savedAt'>,
+): void {
+  if (!VALID_GAME_MODES.has(state.mode) || !Array.isArray(state.questions) || state.questions.length === 0) {
+    return;
+  }
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: PersistedActiveRoundState = {
+      version: 1,
+      mode: state.mode,
+      isDailyMatch: Boolean(state.isDailyMatch),
+      activeDailyDateKey: state.activeDailyDateKey,
+      questions: state.questions,
+      currentIndex: state.currentIndex,
+      records: Array.isArray(state.records) ? state.records : [],
+      runningScore: Number.isFinite(state.runningScore) ? state.runningScore : 0,
+      matchStreak: Number.isFinite(state.matchStreak) ? state.matchStreak : 0,
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(ACTIVE_ROUND_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadActiveRoundState(params: {
+  todayCetDateKey: string;
+  isGuest: boolean;
+  expectedMode?: GameMode;
+  now?: number;
+}): PersistedActiveRoundState | null {
+  const { todayCetDateKey, isGuest, expectedMode, now = Date.now() } = params;
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(ACTIVE_ROUND_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedActiveRoundState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== 1 ||
+      !parsed.mode ||
+      !VALID_GAME_MODES.has(parsed.mode) ||
+      typeof parsed.savedAt !== 'number' ||
+      !Number.isFinite(parsed.savedAt) ||
+      !Array.isArray(parsed.questions) ||
+      parsed.questions.length === 0 ||
+      !Array.isArray(parsed.records) ||
+      typeof parsed.currentIndex !== 'number' ||
+      !Number.isInteger(parsed.currentIndex)
+    ) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    const age = now - parsed.savedAt;
+    if (age < -MAX_FUTURE_SKEW_MS || age > ACTIVE_ROUND_TTL_MS) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    if (expectedMode && parsed.mode !== expectedMode) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    if (isGuest && (parsed.mode === 'club_trail' || parsed.mode === 'career_trail')) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    if (parsed.isDailyMatch && parsed.activeDailyDateKey !== todayCetDateKey) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    const allQuestionsValid = parsed.questions.every(
+      (q) =>
+        Boolean(
+          q &&
+            typeof q === 'object' &&
+            typeof q.id === 'string' &&
+            q.id.length > 0 &&
+            typeof q.type === 'string' &&
+            VALID_GAME_MODES.has(q.type as GameMode),
+        ),
+    );
+    if (!allQuestionsValid) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    if (parsed.records.length >= parsed.questions.length) {
+      clearActiveRoundState();
+      return null;
+    }
+
+    // Advance past a round that was already submitted right before refresh to avoid double-scoring.
+    const safeIndex = Math.max(
+      0,
+      Math.min(
+        Math.max(parsed.currentIndex, parsed.records.length),
+        parsed.questions.length - 1,
+      ),
+    );
+
+    return {
+      version: 1,
+      mode: parsed.mode,
+      isDailyMatch: Boolean(parsed.isDailyMatch),
+      activeDailyDateKey:
+        typeof parsed.activeDailyDateKey === 'string' && parsed.activeDailyDateKey.length > 0
+          ? parsed.activeDailyDateKey
+          : todayCetDateKey,
+      questions: parsed.questions,
+      currentIndex: safeIndex,
+      records: parsed.records,
+      runningScore:
+        typeof parsed.runningScore === 'number' && Number.isFinite(parsed.runningScore)
+          ? parsed.runningScore
+          : 0,
+      matchStreak:
+        typeof parsed.matchStreak === 'number' && Number.isFinite(parsed.matchStreak)
+          ? parsed.matchStreak
+          : 0,
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    clearActiveRoundState();
+    return null;
+  }
+}
+
