@@ -65,7 +65,7 @@ export function searchMysteryPlayers(
   const pool = getMysteryPlayerPool(now).filter((p) => !excludeIds.has(p.id));
   const normQuery = normalizeName(query);
   if (!normQuery) {
-    return pool.slice(0, limit);
+    return [];
   }
 
   const scored: Array<{ player: MysteryPlayer; score: number }> = [];

@@ -827,6 +827,13 @@ const RAW_CLUB_LOGOS: Record<string, Omit<ClubLogoMeta, 'key'>> = {
     primaryColor: '#111827',
     accentColor: '#FFFFFF',
   },
+  'club-brugge': {
+    displayName: 'Club Brugge',
+    logoUrl: null,
+    shortCode: 'BRU',
+    primaryColor: '#0056A3',
+    accentColor: '#111827',
+  },
   genk: {
     displayName: 'Genk',
     logoUrl: espnPng(938),

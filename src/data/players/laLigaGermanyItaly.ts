@@ -2308,8 +2308,8 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
       "Sommer"
     ],
     "birthDate": "1988-12-17",
-    "team": "Inter Milan",
-    "teamCountry": "Italy",
+    "team": "Club Brugge",
+    "teamCountry": "Belgium",
     "teamContinent": "Europe",
     "country": "Switzerland",
     "countryContinent": "Europe",
@@ -2426,27 +2426,6 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "position": "CB",
     "positionGroup": "DEF",
     "trophies": 2,
-    "ballonDorTop30": 0
-  },
-  {
-    "id": "samuele-ricci",
-    "name": "Samuele Ricci",
-    "aliases": [
-      "Ricci"
-    ],
-    "birthDate": "2001-08-21",
-    "team": "AC Milan",
-    "teamCountry": "Italy",
-    "teamContinent": "Europe",
-    "country": "Italy",
-    "countryContinent": "Europe",
-    "shirtNumber": 4,
-    "marketValueMillions": 35,
-    "careerGoals": 10,
-    "careerAssists": 16,
-    "position": "CDM",
-    "positionGroup": "MID",
-    "trophies": 1,
     "ballonDorTop30": 0
   },
   {
@@ -2701,27 +2680,6 @@ export const LA_LIGA_GERMANY_ITALY_PLAYERS: SharedPlayerRaw[] = [
     "careerAssists": 44,
     "position": "RB",
     "positionGroup": "DEF",
-    "trophies": 4,
-    "ballonDorTop30": 0
-  },
-  {
-    "id": "alex-meret",
-    "name": "Alex Meret",
-    "aliases": [
-      "Meret"
-    ],
-    "birthDate": "1997-03-22",
-    "team": "Napoli",
-    "teamCountry": "Italy",
-    "teamContinent": "Europe",
-    "country": "Italy",
-    "countryContinent": "Europe",
-    "shirtNumber": 1,
-    "marketValueMillions": 16,
-    "careerGoals": 0,
-    "careerAssists": 0,
-    "position": "GK",
-    "positionGroup": "GK",
     "trophies": 4,
     "ballonDorTop30": 0
   },

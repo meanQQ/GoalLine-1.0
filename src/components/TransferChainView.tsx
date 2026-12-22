@@ -488,13 +488,13 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setDropdownOpen(true);
+      if (query.trim().length > 0) setDropdownOpen(true);
       setHighlightedIndex((prev) =>
         searchResults.length > 0 ? (prev + 1) % searchResults.length : 0,
       );
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setDropdownOpen(true);
+      if (query.trim().length > 0) setDropdownOpen(true);
       setHighlightedIndex((prev) =>
         searchResults.length > 0
           ? (prev - 1 + searchResults.length) % searchResults.length
@@ -996,7 +996,9 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
                     }
                   }}
                   onClick={() => {
-                    if (!activeResult && !isCompleted) setDropdownOpen(true);
+                    if (!activeResult && !isCompleted && query.trim().length > 0) {
+                      setDropdownOpen(true);
+                    }
                   }}
                   onChange={(e) => {
                     const nextVal = e.target.value;
@@ -1024,7 +1026,7 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
                 )}
               </div>
 
-              {dropdownOpen && (
+              {dropdownOpen && query.trim().length > 0 && (
                 <div
                   role="listbox"
                   aria-label="Matching active players"

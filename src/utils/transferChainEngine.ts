@@ -116,7 +116,7 @@ export function searchTransferChainPlayers(
   const pool = SHARED_PLAYERS_POOL.filter((p) => !excludeIds.has(p.id));
   const normQuery = normalizeName(query);
   if (!normQuery) {
-    return pool.slice(0, limit);
+    return [];
   }
 
   const scored: Array<{ player: SharedPlayerRaw; score: number }> = [];

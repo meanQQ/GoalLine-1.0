@@ -327,13 +327,13 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setDropdownOpen(true);
+      if (query.trim().length > 0) setDropdownOpen(true);
       setHighlightedIndex((prev) =>
         searchResults.length > 0 ? (prev + 1) % searchResults.length : 0,
       );
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setDropdownOpen(true);
+      if (query.trim().length > 0) setDropdownOpen(true);
       setHighlightedIndex((prev) =>
         searchResults.length > 0
           ? (prev - 1 + searchResults.length) % searchResults.length
@@ -515,7 +515,7 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
                   }
                 }}
                 onClick={() => {
-                  if (!isGameOver) setDropdownOpen(true);
+                  if (!isGameOver && query.trim().length > 0) setDropdownOpen(true);
                 }}
                 onChange={(e) => {
                   const nextVal = e.target.value;
@@ -543,7 +543,7 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
               )}
             </div>
 
-            {dropdownOpen && (
+            {dropdownOpen && query.trim().length > 0 && (
               <div
                 role="listbox"
                 aria-label="Matching active players"

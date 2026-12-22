@@ -608,7 +608,8 @@ export const PLAYER_CAREER_PATHS: Record<string, CareerPathStep[]> = {
     { club: 'Basel', logoKey: 'basel', years: '2007–2014', fee: 'Academy' },
     { club: 'Borussia Monchengladbach', logoKey: 'gladbach', years: '2014–2023', fee: '€9M' },
     { club: 'Bayern Munich', logoKey: 'bayern-munich', years: '2023', fee: '€9M' },
-    { club: 'Inter Milan', logoKey: 'inter-milan', years: '2023–', fee: '€6.7M' },
+    { club: 'Inter Milan', logoKey: 'inter-milan', years: '2023–2026', fee: '€6.7M' },
+    { club: 'Club Brugge', logoKey: 'club-brugge', years: '2026–', fee: 'Free' },
   ],
   'rafael-leao': [
     { club: 'Sporting CP', logoKey: 'sporting-cp', years: '2017–2018', fee: 'Academy' },

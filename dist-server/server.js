@@ -1678,40 +1678,67 @@ function getTierHintForWeight(weight) {
   if (weight >= 30) return "Squad Pick";
   return "Common";
 }
+function normalizeTupleKey(name) {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+function toAnswerOption([name, rarityWeight, note, aliases]) {
+  const clampedWeight = Math.min(100, Math.max(8, Math.round(rarityWeight)));
+  return {
+    name,
+    aliases,
+    rarityScore: clampedWeight,
+    rarityWeight: clampedWeight,
+    tierHint: getTierHintForWeight(clampedWeight),
+    distanceMeters: clampedWeight,
+    note
+  };
+}
 function buildRareCallQuestion(entry) {
-  const validAnswers = entry.acceptedAnswers.map(
-    ([name, rarityWeight, note, aliases]) => {
-      const clampedWeight = Math.min(100, Math.max(8, Math.round(rarityWeight)));
-      return {
-        name,
-        aliases,
-        rarityScore: clampedWeight,
-        rarityWeight: clampedWeight,
-        tierHint: getTierHintForWeight(clampedWeight),
-        distanceMeters: clampedWeight,
-        note
-      };
-    }
-  );
-  let maxIdx = 0;
-  for (let i = 1; i < validAnswers.length; i++) {
-    if (validAnswers[i].distanceMeters > validAnswers[maxIdx].distanceMeters) {
-      maxIdx = i;
+  const validAnswers = [];
+  const answerByKey = /* @__PURE__ */ new Map();
+  const registerOption = (option) => {
+    const key = normalizeTupleKey(option.name);
+    if (!key) return;
+    if (answerByKey.has(key)) return;
+    answerByKey.set(key, option);
+    validAnswers.push(option);
+  };
+  for (const tuple of entry.acceptedAnswers) {
+    registerOption(toAnswerOption(tuple));
+  }
+  if (entry.groups?.length) {
+    for (const group of entry.groups) {
+      for (const tuple of group.answers) {
+        registerOption(toAnswerOption(tuple));
+      }
     }
   }
-  validAnswers.forEach((ans, idx) => {
-    if (idx === maxIdx) {
-      ans.distanceMeters = 100;
-      ans.rarityScore = 100;
-      ans.rarityWeight = 100;
-      ans.tierHint = "Ultra-Rare";
-    } else if (ans.distanceMeters >= 99) {
-      ans.distanceMeters = 97;
-      ans.rarityScore = 97;
-      ans.rarityWeight = 97;
-      ans.tierHint = "Worldie";
+  if (validAnswers.length > 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < validAnswers.length; i++) {
+      if (validAnswers[i].distanceMeters > validAnswers[maxIdx].distanceMeters) {
+        maxIdx = i;
+      }
     }
-  });
+    validAnswers.forEach((ans, idx) => {
+      if (idx === maxIdx) {
+        ans.distanceMeters = 100;
+        ans.rarityScore = 100;
+        ans.rarityWeight = 100;
+        ans.tierHint = "Ultra-Rare";
+      } else if (ans.distanceMeters >= 99) {
+        ans.distanceMeters = 97;
+        ans.rarityScore = 97;
+        ans.rarityWeight = 97;
+        ans.tierHint = "Worldie";
+      }
+    });
+  }
+  const groups = entry.groups?.length ? entry.groups.map((group) => ({
+    label: group.label,
+    ...group.description ? { description: group.description } : {},
+    answers: group.answers.map(([name]) => answerByKey.get(normalizeTupleKey(name))).filter((ans) => Boolean(ans))
+  })) : void 0;
   return {
     id: entry.id,
     type: "rare_call",
@@ -1722,6 +1749,8 @@ function buildRareCallQuestion(entry) {
     difficulty: entry.difficulty,
     note: entry.note,
     validAnswers,
+    ...groups ? { groups } : {},
+    ...entry.validationRule ? { validationRule: entry.validationRule } : {},
     explanation: entry.explanation
   };
 }
@@ -2315,7 +2344,8 @@ var PLAYER_CAREER_PATHS = {
     { club: "Basel", logoKey: "basel", years: "2007\u20132014", fee: "Academy" },
     { club: "Borussia Monchengladbach", logoKey: "gladbach", years: "2014\u20132023", fee: "\u20AC9M" },
     { club: "Bayern Munich", logoKey: "bayern-munich", years: "2023", fee: "\u20AC9M" },
-    { club: "Inter Milan", logoKey: "inter-milan", years: "2023\u2013", fee: "\u20AC6.7M" }
+    { club: "Inter Milan", logoKey: "inter-milan", years: "2023\u20132026", fee: "\u20AC6.7M" },
+    { club: "Club Brugge", logoKey: "club-brugge", years: "2026\u2013", fee: "Free" }
   ],
   "rafael-leao": [
     { club: "Sporting CP", logoKey: "sporting-cp", years: "2017\u20132018", fee: "Academy" },
@@ -4685,7 +4715,7 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "country": "Turkey",
     "countryContinent": "Europe",
     "shirtNumber": 15,
-    "marketValueMillions": 90,
+    "marketValueMillions": 120,
     "careerGoals": 38,
     "careerAssists": 42,
     "position": "CAM",
@@ -6652,8 +6682,8 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
       "Sommer"
     ],
     "birthDate": "1988-12-17",
-    "team": "Inter Milan",
-    "teamCountry": "Italy",
+    "team": "Club Brugge",
+    "teamCountry": "Belgium",
     "teamContinent": "Europe",
     "country": "Switzerland",
     "countryContinent": "Europe",
@@ -6770,27 +6800,6 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "position": "CB",
     "positionGroup": "DEF",
     "trophies": 2,
-    "ballonDorTop30": 0
-  },
-  {
-    "id": "samuele-ricci",
-    "name": "Samuele Ricci",
-    "aliases": [
-      "Ricci"
-    ],
-    "birthDate": "2001-08-21",
-    "team": "AC Milan",
-    "teamCountry": "Italy",
-    "teamContinent": "Europe",
-    "country": "Italy",
-    "countryContinent": "Europe",
-    "shirtNumber": 4,
-    "marketValueMillions": 35,
-    "careerGoals": 10,
-    "careerAssists": 16,
-    "position": "CDM",
-    "positionGroup": "MID",
-    "trophies": 1,
     "ballonDorTop30": 0
   },
   {
@@ -7045,27 +7054,6 @@ var LA_LIGA_GERMANY_ITALY_PLAYERS = [
     "careerAssists": 44,
     "position": "RB",
     "positionGroup": "DEF",
-    "trophies": 4,
-    "ballonDorTop30": 0
-  },
-  {
-    "id": "alex-meret",
-    "name": "Alex Meret",
-    "aliases": [
-      "Meret"
-    ],
-    "birthDate": "1997-03-22",
-    "team": "Napoli",
-    "teamCountry": "Italy",
-    "teamContinent": "Europe",
-    "country": "Italy",
-    "countryContinent": "Europe",
-    "shirtNumber": 1,
-    "marketValueMillions": 16,
-    "careerGoals": 0,
-    "careerAssists": 0,
-    "position": "GK",
-    "positionGroup": "GK",
     "trophies": 4,
     "ballonDorTop30": 0
   },
@@ -15029,6 +15017,7 @@ var RARE_CALL_ENTRIES_PART_2 = [
       ["Alexis Sanchez", 22, "Barca 2011\u201314, Arsenal 2014\u201318", ["alexis", "sanchez"]],
       ["Pierre-Emerick Aubameyang", 28, "Arsenal 2018\u201322, Barca 2022", ["aubameyang"]],
       ["Wojciech Szczesny", 34, "Arsenal 2009\u201317, Barca 2024\u2013", ["szczesny"]],
+      ["Gabriel Jesus", 36, "Arsenal 2022\u201326, Barca 2026\u2013", ["jesus"]],
       ["Hector Bellerin", 42, "Arsenal 2011\u201322, Barca 2022\u201323", ["bellerin"]],
       ["Marc Overmars", 50, "Arsenal 1997\u201300, Barca 2000\u201304", ["overmars"]],
       ["Emmanuel Petit", 56, "Arsenal 1997\u201300, Barca 2000\u201301", ["petit"]],
@@ -17418,13 +17407,1514 @@ var RARE_CALL_ENTRIES_PART_3 = [
   }
 ];
 
+// src/data/rareCallRuleBank.ts
+var RARE_CALL_RULE_ENTRIES = [
+  // #51 — Single-Season Golden Shoe
+  {
+    id: "cur-rare-122",
+    topic: "Single-Season Golden Shoe",
+    prompt: "Name any player who won the European Golden Shoe OR finished as top scorer in a European top-division league season since 2000.",
+    criteria: "Won the ESM European Golden Shoe or led any European top-tier domestic league (e.g., PL, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Liga Portugal, Scotland, Turkey, Belgium, Austria) in goals in a season from 1999\u20132000 onward.",
+    hint: "Massive pool: think Messi, Kane, Mbapp\xE9, Haaland, Su\xE1rez, and Lewandowski \u2014 or deep league cuts like Kevin Phillips, M\xE1rio Jardel, Henrik Larsson, Viktor Gy\xF6keres, Dani G\xFCiza, or Marek Mint\xE1l.",
+    difficulty: 2,
+    note: "Rule-based validation accepts European Golden Shoe winners plus top-division league golden boots across Europe since 1999\u20132000.",
+    explanation: "Beyond Messi, Ronaldo, Kane, and Mbapp\xE9, hunting for domestic golden boots in Scotland, Portugal, the Netherlands, Turkey, or surprise Top-5 winners pushes the shot deep into Worldie and GOAT territory.",
+    validationRule: {
+      id: "golden_shoe_since_2000",
+      label: "Rule Engine: European Golden Shoe & Top-Division Golden Boots (1999\u20132026)",
+      tags: ["golden-shoe", "top-scorer", "europe", "since-2000"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "European Golden Shoe Winners",
+        description: "ESM Golden Shoe recipients (1999\u20132000 through 2025\u201326)",
+        answers: [
+          ["Lionel Messi", 10, "6x European Golden Shoe (record)", ["messi"]],
+          ["Cristiano Ronaldo", 12, "4x European Golden Shoe", ["ronaldo", "cr7"]],
+          ["Kylian Mbapp\xE9", 14, "2025 & 2026 Pichichi / Golden Shoe contender", ["mbappe", "kylian mbappe"]],
+          ["Harry Kane", 16, "2023\u201324, 2024\u201325 & 2025\u201326 Bundesliga Golden Boot", ["kane"]],
+          ["Erling Haaland", 18, "2022\u201323 European Golden Shoe (36 PL goals)", ["haaland"]],
+          ["Robert Lewandowski", 18, "2020\u201321 (41 goals) & 2021\u201322", ["lewandowski"]],
+          ["Luis Su\xE1rez", 24, "2013\u201314 & 2015\u201316 (40 La Liga goals)", ["suarez", "luis suarez"]],
+          ["Ciro Immobile", 38, "2019\u201320 (36 Serie A goals)", ["immobile"]],
+          ["Thierry Henry", 40, "2003\u201304 & 2004\u201305", ["henry"]],
+          ["Diego Forl\xE1n", 48, "2004\u201305 & 2008\u201309", ["forlan"]],
+          ["Francesco Totti", 52, "2006\u201307 (26 Serie A goals)", ["totti"]],
+          ["Luca Toni", 58, "2005\u201306 (31 Serie A goals)", ["toni"]],
+          ["Roy Makaay", 66, "2002\u201303 (Deportivo)", ["makaay"]],
+          ["Henrik Larsson", 72, "2000\u201301 (Celtic, 35 goals)", ["larsson"]],
+          ["M\xE1rio Jardel", 82, "2001\u201302 (Sporting CP, 42 goals)", ["jardel", "mario jardel"]],
+          ["Kevin Phillips", 88, "1999\u20132000 (Sunderland, 30 PL goals)", ["phillips"]]
+        ]
+      },
+      {
+        label: "Top-5 League Surprise Boots",
+        description: "Memorable domestic scoring leaders across England, Spain, Italy, Germany & France",
+        answers: [
+          ["Mohamed Salah", 20, "Premier League Golden Boot (multiple)", ["salah", "mo salah"]],
+          ["Didier Drogba", 30, "2006\u201307 & 2009\u201310 Premier League", ["drogba"]],
+          ["Jamie Vardy", 34, "2019\u201320 Premier League (23 goals)", ["vardy"]],
+          ["Son Heung-min", 36, "2021\u201322 Premier League (shared)", ["son", "son heung min"]],
+          ["Victor Osimhen", 32, "2022\u201323 Serie A & 2024\u201325 S\xFCper Lig", ["osimhen"]],
+          ["Artem Dovbyk", 46, "2023\u201324 La Liga Pichichi (Girona)", ["dovbyk"]],
+          ["Mateo Retegui", 42, "2024\u201325 Serie A Capocannoniere (Atalanta)", ["retegui"]],
+          ["Ousmane Demb\xE9l\xE9", 38, "2024\u201325 Ligue 1 top scorer (PSG)", ["dembele", "ousmane dembele"]],
+          ["Olivier Giroud", 44, "2011\u201312 Ligue 1 (Montpellier)", ["giroud"]],
+          ["Fabio Quagliarella", 70, "2018\u201319 Serie A (Sampdoria)", ["quagliarella"]],
+          ["Alexander Meier", 78, "2014\u201315 Bundesliga (Frankfurt)", ["meier"]],
+          ["Dani G\xFCiza", 86, "2007\u201308 La Liga Pichichi (Mallorca)", ["guiza", "dani guiza"]],
+          ["Salva Ballesta", 94, "1999\u20132000 La Liga (Racing Santander)", ["salva"]],
+          ["Cristiano Lucarelli", 96, "2004\u201305 Serie A (Livorno)", ["lucarelli"]],
+          ["Marek Mint\xE1l", 97, "2004\u201305 Bundesliga (N\xFCrnberg)", ["mintal", "marek mintal"]]
+        ]
+      },
+      {
+        label: "Beyond the Top 5",
+        description: "Portugal, Netherlands, Scotland, Turkey, Belgium & Austria golden boots",
+        answers: [
+          ["Viktor Gy\xF6keres", 36, "Liga Portugal top scorer (2023\u201324, 2024\u201325)", ["gyokeres"]],
+          ["Zlatan Ibrahimovi\u0107", 26, "Ligue 1 & Serie A top scorer", ["zlatan", "ibrahimovic"]],
+          ["Klaas-Jan Huntelaar", 54, "Eredivisie (2006, 2008) & Bundesliga (2012)", ["huntelaar"]],
+          ["Ruud van Nistelrooy", 46, "Eredivisie (2000), PL (2003), La Liga (2007)", ["van nistelrooy", "rvn"]],
+          ["Bas Dost", 76, "2016\u201317 Liga Portugal (Sporting CP)", ["dost"]],
+          ["Luuk de Jong", 68, "2023\u201324 Eredivisie (PSV, shared)", ["de jong"]],
+          ["Du\u0161an Tadi\u0107", 64, "2018\u201319 Eredivisie (Ajax, shared)", ["tadic", "dusan tadic"]],
+          ["Jonathan David", 56, "2019\u201320 Belgian Pro League (Gent)", ["david"]],
+          ["Mauro Icardi", 48, "Serie A (2015, 2018) & S\xFCper Lig (2024)", ["icardi"]],
+          ["Jonas", 80, "2015\u201316 & 2017\u201318 Liga Portugal (Benfica)", ["jonas"]],
+          ["Afonso Alves", 91, "2006\u201307 Eredivisie (Heerenveen, 34 goals)", ["alves"]],
+          ["Kris Boyd", 92, "Scottish Premiership top scorer (multiple)", ["boyd"]],
+          ["Georgios Giakoumakis", 95, "2020\u201321 Eredivisie (VVV-Venlo, 26 goals)", ["giakoumakis"]],
+          ["Theofanis Gekas", 100, "2006\u201307 Bundesliga (Bochum) & Greece", ["gekas"]]
+        ]
+      }
+    ]
+  },
+  // #52 — Defender Goal Threat
+  {
+    id: "cur-rare-123",
+    topic: "Defender Goal Threat",
+    prompt: "Name a defender (DEF) who scored 50+ senior league goals in Europe's Top-5 leagues.",
+    criteria: "Must be classified as a defender/libero/full-back (DEF) with at least 50 career senior league goals strictly across England, Spain, Italy, Germany, and France top divisions.",
+    hint: "Think penalty, free-kick, and attacking full-back icons: Ramos, Koeman, Hierro, Roberto Carlos, Laurent Blanc, Giacinto Facchetti, Stuart Pearce, and Bundesliga legends.",
+    difficulty: 4,
+    note: "Forwards, midfielders, and defenders under 50 Top-5 league goals are excluded by rule validation.",
+    explanation: "Scoring 50+ league goals strictly as a defender in Europe\u2019s top five divisions is rare territory\u2014dominated by dead-ball specialists and German sweepers like Manfred Kaltz and Bernard Dietz.",
+    validationRule: {
+      id: "defender_50_top5_goals",
+      label: "Rule Engine: DEF position with 50+ Top-5 league goals",
+      requirePositionGroups: ["DEF"],
+      tags: ["defender", "50-goals", "top-5-leagues"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Modern & La Liga Icons",
+        description: "High-scoring centre-backs and full-backs from Spain & France",
+        answers: [
+          ["Sergio Ramos", 18, "78 Top-5 league goals (74 La Liga, 4 Ligue 1)", ["ramos"]],
+          ["Roberto Carlos", 26, "51 Top-5 league goals (46 La Liga, 5 Serie A)", ["roberto carlos"]],
+          ["Ronald Koeman", 32, "67 La Liga goals (Barcelona)", ["koeman"]],
+          ["Fernando Hierro", 40, "105 La Liga goals (Real Madrid/Valladolid)", ["hierro"]],
+          ["Laurent Blanc", 48, "92+ Top-5 league goals (Ligue 1, Serie A, La Liga, PL)", ["blanc"]],
+          ["Pirri", 86, "123 La Liga goals (Real Madrid libero/CB/DM)", ["pirri", "jose martinez"]],
+          ["Frank Leb\u0153uf", 88, "50+ Ligue 1 / Premier League goals (Strasbourg/Chelsea)", ["leboeuf", "lebeouf"]]
+        ]
+      },
+      {
+        label: "Bundesliga & Serie A Sweepers",
+        description: "Free-kick specialists, overlapping wing-backs, and attacking liberators",
+        answers: [
+          ["Giacinto Facchetti", 58, "59 Serie A goals (Inter Milan LB)", ["facchetti"]],
+          ["Paul Breitner", 62, "103 Bundesliga & La Liga goals (LB/DM)", ["breitner"]],
+          ["Andreas Brehme", 66, "51 Top-5 league goals (Bundesliga & Serie A)", ["brehme"]],
+          ["Manfred Kaltz", 74, "76 Bundesliga goals (Hamburger SV RB)", ["kaltz"]],
+          ["Hans-Peter Briegel", 78, "59 Top-5 league goals (Bundesliga & Serie A)", ["briegel"]],
+          ["Klaus Augenthaler", 80, "52 Bundesliga goals (Bayern Munich)", ["augenthaler"]],
+          ["Rainer Bonhof", 82, "57 Bundesliga goals (Gladbach/K\xF6ln)", ["bonhof"]],
+          ["Bernard Dietz", 92, "77 Bundesliga goals (Duisburg/Schalke)", ["dietz"]],
+          ["Wilfried Hannes", 95, "58 Bundesliga goals (Gladbach/Schalke)", ["hannes"]],
+          ["Holger Fach", 97, "67 Bundesliga goals (D\xFCsseldorf/Uerdingen/Gladbach)", ["fach"]],
+          ["Horst-Dieter H\xF6ttges", 100, "55 Bundesliga goals (Werder Bremen)", ["hottges", "horst dieter hottges"]]
+        ]
+      },
+      {
+        label: "English Top-Flight Set-Piece Heroes",
+        description: "Defenders clearing 50+ English First Division / Premier League goals",
+        answers: [
+          ["Stuart Pearce", 68, "63 English top-flight league goals (Forest/Newcastle/West Ham)", ["pearce", "psycho"]]
+        ]
+      }
+    ]
+  },
+  // #53 — Teenage World Cup Scorers
+  {
+    id: "cur-rare-124",
+    topic: "Teenage World Cup Scorers",
+    prompt: "Name any player who scored a goal at a men's FIFA World Cup before turning 20 years old.",
+    criteria: "Netted in a men's FIFA World Cup finals match (1930\u20132026) while aged 17, 18, or 19.",
+    hint: "Pel\xE9 (17), Michael Owen (18), Messi (18), Mbapp\xE9 (19), Gavi (18), Bellingham (19), and Lamine Yamal headline a surprisingly small club that includes 1930 pioneers.",
+    difficulty: 3,
+    note: "Strictly players aged under 20 on the date they scored in a World Cup finals match (shootouts excluded).",
+    explanation: "Only a select group have found the net on football\u2019s biggest stage as teenagers\u2014spanning 1930 pioneers Manuel Rosas and Nicolae Kov\xE1cs to Pel\xE9, Mbapp\xE9, Gavi, and Lamine Yamal.",
+    validationRule: {
+      id: "teenage_world_cup_scorers",
+      label: "Rule Engine: Men\u2019s World Cup Scorers Under Age 20 (1930\u20132026)",
+      tags: ["world-cup", "teenager", "under-20"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Modern Era (2006\u20132026)",
+        description: "Teenage breakout scorers in the contemporary World Cup era",
+        answers: [
+          ["Kylian Mbapp\xE9", 12, "Age 19 \xB7 2018 (4 goals incl. Final)", ["mbappe", "kylian mbappe"]],
+          ["Lionel Messi", 14, "Age 18 \xB7 2006 (vs Serbia & Montenegro)", ["messi"]],
+          ["Lamine Yamal", 16, "Age 18 \xB7 2026 World Cup (Spain)", ["yamal", "lamine yamal"]],
+          ["Jude Bellingham", 22, "Age 19 \xB7 2022 (vs Iran)", ["bellingham"]],
+          ["Gavi", 26, "Age 18 \xB7 2022 (vs Costa Rica)", ["gavi"]],
+          ["Divock Origi", 56, "Age 19 \xB7 2014 (vs Russia)", ["origi"]],
+          ["Julian Green", 66, "Age 19 \xB7 2014 (vs Belgium)", ["green"]]
+        ]
+      },
+      {
+        label: "Classic Icons (1958\u20132002)",
+        description: "Post-war prodigies who lit up the tournament before turning 20",
+        answers: [
+          ["Pel\xE9", 10, "Age 17 \xB7 1958 (6 goals incl. Final brace)", ["pele"]],
+          ["Michael Owen", 24, "Age 18 \xB7 1998 (vs Romania & Argentina)", ["owen"]],
+          ["Dmitri Sychev", 80, "Age 18 \xB7 2002 (vs Belgium)", ["sychev"]],
+          ["Jos\xE9 Altafini", 84, "Age 19 \xB7 1958 (2 goals vs Austria)", ["altafini", "mazzola"]]
+        ]
+      },
+      {
+        label: "1930 Pioneers",
+        description: "Teenage scorers from the inaugural World Cup in Uruguay",
+        answers: [
+          ["Manuel Rosas", 92, "Age 18 \xB7 1930 (Mexico, 2 vs Argentina)", ["rosas"]],
+          ["Nicolae Kov\xE1cs", 96, "Age 18 \xB7 1930 (Romania, vs Peru)", ["kovacs", "nicolae kovacs"]],
+          ["Aleksandar Tirnani\u0107", 100, "Age 19 \xB7 1930 (Yugoslavia, vs Brazil)", ["tirnanic", "aleksandar tirnanic"]]
+        ]
+      }
+    ]
+  },
+  // #54 — UCL Knockout Hat-Tricks
+  {
+    id: "cur-rare-125",
+    topic: "UCL Knockout Hat-Tricks",
+    prompt: "Name a player who scored a hat-trick (3+ goals) in a UEFA Champions League knockout match (R16 to Final).",
+    criteria: "Scored 3 or more goals in a single Champions League-era knockout tie match (Round of 16, Quarter-Final, Semi-Final, Final, or Knockout Phase Playoff) from 1992\u201393 through 2025\u201326.",
+    hint: "Beyond Ronaldo (4x), Messi (2x), Benzema (2x), Lewandowski (2x), Haaland, and Mbapp\xE9 \u2014 think Lucas Moura, Josip Ili\u010Di\u0107, Ivica Oli\u0107, and Nicklas Bendtner.",
+    difficulty: 3,
+    note: "Group/league-phase hat-tricks (e.g., Vin\xEDcius Jr vs Dortmund, Raphinha vs Bayern, Salah vs Rangers) do not count.",
+    explanation: "Knockout hat-tricks in the Champions League are genuinely rare\u2014Cristiano Ronaldo owns four of them, while surprise heroes like Nicklas Bendtner, Ivica Oli\u0107, and Josip Ili\u010Di\u0107 deliver monster distance.",
+    validationRule: {
+      id: "ucl_knockout_hat_tricks",
+      label: "Rule Engine: UCL Knockout Hat-Tricks (R16\u2013Final, 1992\u20132026)",
+      tags: ["ucl", "knockout", "hat-trick"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Multi-Time KO Hat-Trick Kings",
+        description: "Players with 2+ UCL knockout hat-tricks",
+        answers: [
+          ["Cristiano Ronaldo", 10, "4x KO (2016 QF, 2017 QF/SF, 2019 R16)", ["ronaldo", "cr7"]],
+          ["Lionel Messi", 14, "2x KO (4 vs Arsenal 2010 QF, 5 vs Leverkusen 2012 R16)", ["messi"]],
+          ["Karim Benzema", 16, "2x KO (2022 R16 vs PSG & 2022 QF vs Chelsea)", ["benzema"]],
+          ["Robert Lewandowski", 20, "2x KO (4 vs Real Madrid 2013 SF, 2022 R16 vs Salzburg)", ["lewandowski"]],
+          ["Kylian Mbapp\xE9", 22, "2x KO (2021 R16 vs Barcelona, 2025 Playoff vs Man City)", ["mbappe", "kylian mbappe"]]
+        ]
+      },
+      {
+        label: "Modern Era (2017\u20132026)",
+        description: "Recent single-match knockout trebles and hauls",
+        answers: [
+          ["Erling Haaland", 24, "5 goals vs RB Leipzig (2023 R16)", ["haaland"]],
+          ["Lucas Moura", 36, "vs Ajax (2019 SF)", ["lucas moura", "lucas"]],
+          ["Sadio Man\xE9", 44, "vs Porto (2018 R16)", ["mane", "sadio mane"]],
+          ["Serhou Guirassy", 58, "vs Barcelona (2025 QF)", ["guirassy"]],
+          ["Pierre-Emerick Aubameyang", 62, "vs Benfica (2017 R16)", ["aubameyang"]],
+          ["Josip Ili\u010Di\u0107", 80, "4 goals vs Valencia (2020 R16)", ["ilicic", "josip ilicic"]]
+        ]
+      },
+      {
+        label: "Classic UCL Era (1992\u20132012)",
+        description: "Unforgettable treble nights from the early knockout decades",
+        answers: [
+          ["Ronaldo Naz\xE1rio", 34, "vs Manchester United (2003 QF)", ["r9", "ronaldo nazario"]],
+          ["Alessandro Del Piero", 54, "vs AS Monaco (1998 SF)", ["del piero"]],
+          ["Filippo Inzaghi", 66, "vs Dynamo Kyiv (1998 QF)", ["inzaghi", "pippo inzaghi"]],
+          ["Mario G\xF3mez", 78, "4 goals vs Basel (2012 R16)", ["gomez", "mario gomez"]],
+          ["Nicklas Bendtner", 88, "vs Porto (2010 R16)", ["bendtner", "lord bendtner"]],
+          ["Ivica Oli\u0107", 100, "vs Lyon (2010 SF)", ["olic", "ivica olic"]]
+        ]
+      }
+    ]
+  },
+  // #55 — 35+ Club Scorers (OUTFIELD ONLY — EXCLUDE GK)
+  {
+    id: "cur-rare-126",
+    topic: "35+ Club Scorers",
+    prompt: "Name an OUTFIELD player who scored in a major European Top-5 league or UEFA Champions League after turning 35.",
+    criteria: "Must be an outfield player (DEF, MID, or FWD \u2014 goalkeepers strictly excluded) who scored an official Top-5 league or UCL goal aged 35 or older.",
+    hint: "Massive pool across generations: Modri\u0107, Giroud, Zlatan, Vardy, Totti, Maldini, Pepe, Aduriz, Quagliarella, Pizarro, Di Natale, Joaqu\xEDn, or active 35+ veterans.",
+    difficulty: 2,
+    note: "Goalkeepers (GK) are strictly excluded by dataset validation \u2014 only outfield scorers count.",
+    explanation: "Longevity in Europe\u2019s elite competitions spans active veterans like Modri\u0107 and Giroud, late-blooming strikers like Aduriz and Quagliarella, and timeless defenders like Maldini, Pepe, and Zanetti.",
+    validationRule: {
+      id: "over_35_europe_scorers",
+      label: "Rule Engine + Dataset: Outfield Age 35+ Top-5/UCL Scorers (GK Excluded)",
+      excludePositions: ["GK"],
+      tags: ["over-35", "outfield-only", "europe", "ucl"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Modern Icons & Active 35+",
+        description: "Contemporary veterans scoring in Top-5 leagues or the Champions League",
+        answers: [
+          ["Cristiano Ronaldo", 10, "Juventus & Man Utd (scored in Serie A, PL & UCL after 35)", ["ronaldo", "cr7"]],
+          ["Robert Lewandowski", 14, "Barcelona (La Liga & UCL after 35)", ["lewandowski"]],
+          ["Luka Modri\u0107", 16, "Real Madrid & AC Milan (La Liga, Serie A & UCL after 35)", ["modric", "luka modric"]],
+          ["Lionel Messi", 18, "PSG (Ligue 1 & UCL aged 35)", ["messi"]],
+          ["Olivier Giroud", 24, "AC Milan & Lille (Serie A, Ligue 1 & UCL after 35)", ["giroud"]],
+          ["Zlatan Ibrahimovi\u0107", 20, "Man Utd & AC Milan (scored in Serie A aged 41)", ["zlatan", "ibrahimovic"]],
+          ["Jamie Vardy", 30, "Leicester City (Premier League after 35)", ["vardy"]],
+          ["Karim Benzema", 26, "Real Madrid (La Liga & UCL aged 35)", ["benzema"]],
+          ["\xC1ngel Di Mar\xEDa", 34, "Juventus & Benfica (Serie A & UCL after 35)", ["di maria", "angel di maria"]],
+          ["Edin D\u017Eeko", 38, "Inter Milan (Serie A & UCL after 35)", ["dzeko", "edin dzeko"]],
+          ["Ivan Peri\u0161i\u0107", 48, "PSV & Tottenham (UCL knockout scorer after 35)", ["perisic", "ivan perisic"]],
+          ["Danny Welbeck", 52, "Active 35+ Premier League forward", ["welbeck"]]
+        ]
+      },
+      {
+        label: "Late-Career Goal Machines",
+        description: "Forwards who aged like fine wine in Spain, Italy, Germany & England",
+        answers: [
+          ["Francesco Totti", 36, "AS Roma (Serie A & UCL until age 40)", ["totti"]],
+          ["Didier Drogba", 42, "Galatasaray & Chelsea (PL & UCL after 35)", ["drogba"]],
+          ["Alessandro Del Piero", 44, "Juventus (Serie A after 35)", ["del piero"]],
+          ["Filippo Inzaghi", 50, "AC Milan (Serie A & UCL after 35)", ["inzaghi", "pippo inzaghi"]],
+          ["Fabio Quagliarella", 58, "Sampdoria (Capocannoniere aged 36)", ["quagliarella"]],
+          ["Antonio Di Natale", 60, "Udinese (Serie A after 35)", ["di natale"]],
+          ["Aritz Aduriz", 66, "Athletic Club (La Liga bicycle kick aged 38)", ["aduriz"]],
+          ["Claudio Pizarro", 72, "Werder Bremen (scored in Bundesliga aged 40)", ["pizarro"]],
+          ["Miroslav Klose", 64, "Lazio (Serie A after 35)", ["klose"]],
+          ["Luca Toni", 68, "Hellas Verona (Capocannoniere aged 38)", ["toni"]],
+          ["Joaqu\xEDn S\xE1nchez", 78, "Real Betis (oldest La Liga hat-trick aged 38)", ["joaquin", "joaquin sanchez"]],
+          ["Jorge Molina", 94, "Granada (La Liga hat-trick aged 39)", ["molina"]],
+          ["Manfred Burgsm\xFCller", 100, "Werder Bremen (scored in Bundesliga aged 40)", ["burgsmuller", "manfred burgsmuller"]]
+        ]
+      },
+      {
+        label: "Defenders & Midfield Centurions",
+        description: "Non-forwards who still found the net in Europe after 35 (GK excluded)",
+        answers: [
+          ["Pepe", 32, "Porto (oldest-ever UCL goalscorer aged 40)", ["pepe"]],
+          ["Sergio Ramos", 28, "PSG & Sevilla (Ligue 1, La Liga & UCL after 35)", ["ramos"]],
+          ["Paolo Maldini", 40, "AC Milan (Serie A & UCL Final scorer aged 36)", ["maldini"]],
+          ["Thiago Silva", 46, "Chelsea (Premier League after 35)", ["thiago silva"]],
+          ["Ryan Giggs", 38, "Manchester United (PL & UCL after 35)", ["giggs"]],
+          ["Paul Scholes", 44, "Manchester United (Premier League after 35)", ["scholes"]],
+          ["Frank Lampard", 42, "Chelsea & Man City (Premier League after 35)", ["lampard"]],
+          ["Javier Zanetti", 76, "Inter Milan (UCL scorer vs Spurs aged 37)", ["zanetti"]],
+          ["Gary Speed", 84, "Bolton Wanderers (Premier League after 35)", ["speed"]],
+          ["Teddy Sheringham", 74, "Tottenham, Portsmouth & West Ham (PL aged 40)", ["sheringham"]],
+          ["Glenn Murray", 88, "Brighton (Premier League after 35)", ["murray"]]
+        ]
+      }
+    ]
+  },
+  // #56 — Asian & African Nations Champions
+  {
+    id: "cur-rare-127",
+    topic: "Asian & African Nations Champions",
+    prompt: "Name any player who has won EITHER the Africa Cup of Nations (AFCON) OR the AFC Asian Cup.",
+    criteria: "Won an official men's AFCON title (CAF) or AFC Asian Cup title (AFC) with their senior national team.",
+    hint: "Watch the traps: Drogba, Salah, and Son Heung-min never won it \u2014 instead try Man\xE9, Mahrez, Eto\u2019o, Yaya Tour\xE9, Kessi\xE9, Akram Afif, Tim Cahill, Honda, or Younis Mahmoud.",
+    difficulty: 2,
+    note: "Includes verified champions through Senegal\u2019s 2025 AFCON triumph and Qatar\u2019s 2023 AFC Asian Cup title.",
+    explanation: "Both confederation crowns hold iconic squads\u2014while superstars like Drogba, Salah, and Son missed out, legends like Samuel Eto\u2019o, Sadio Man\xE9, Shunsuke Nakamura, and Younis Mahmoud lifted gold.",
+    validationRule: {
+      id: "afcon_or_asian_cup_winners",
+      label: "Rule Engine: AFCON & AFC Asian Cup Champions (1956\u20132025)",
+      tags: ["afcon", "asian-cup", "international"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "AFCON Champions (Modern)",
+        description: "Winners with Senegal (2021, 2025), Ivory Coast (2015, 2023), Algeria (2019), Cameroon (2017) & Nigeria (2013)",
+        answers: [
+          ["Sadio Man\xE9", 12, "Senegal (2021 & 2025 AFCON)", ["mane", "sadio mane"]],
+          ["Riyad Mahrez", 14, "Algeria (2019 AFCON)", ["mahrez"]],
+          ["Yaya Tour\xE9", 18, "Ivory Coast (2015 AFCON)", ["yaya toure", "yaya"]],
+          ["Kalidou Koulibaly", 24, "Senegal (2021 & 2025 AFCON)", ["koulibaly"]],
+          ["\xC9douard Mendy", 28, "Senegal (2021 & 2025 AFCON)", ["mendy", "edouard mendy"]],
+          ["Franck Kessi\xE9", 32, "Ivory Coast (2023 AFCON)", ["kessie", "franck kessie"]],
+          ["S\xE9bastien Haller", 36, "Ivory Coast (2023 AFCON final winner)", ["haller", "sebastien haller"]],
+          ["John Obi Mikel", 42, "Nigeria (2013 AFCON)", ["mikel", "obi mikel"]],
+          ["Victor Moses", 44, "Nigeria (2013 AFCON)", ["moses"]],
+          ["Vincent Aboubakar", 52, "Cameroon (2017 AFCON final winner)", ["aboubakar"]],
+          ["Stoppila Sunzu", 88, "Zambia (2012 AFCON winning penalty)", ["sunzu"]],
+          ["Christopher Katongo", 92, "Zambia (2012 AFCON captain)", ["katongo"]]
+        ]
+      },
+      {
+        label: "AFCON Classics (1982\u20132010)",
+        description: "Egypt three-peat heroes, Cameroon icons, Nigeria \u201994, Ghana & South Africa \u201996",
+        answers: [
+          ["Samuel Eto\u2019o", 16, "Cameroon (2000 & 2002 AFCON)", ["etoo", "eto'o", "samuel etoo"]],
+          ["Jay-Jay Okocha", 30, "Nigeria (1994 AFCON)", ["okocha", "jay jay okocha"]],
+          ["Mohamed Aboutrika", 46, "Egypt (2006 & 2008 AFCON)", ["aboutrika"]],
+          ["Roger Milla", 48, "Cameroon (1984 & 1988 AFCON)", ["milla"]],
+          ["Rigobert Song", 54, "Cameroon (2000 & 2002 AFCON)", ["song"]],
+          ["Abedi Pel\xE9", 62, "Ghana (1982 AFCON)", ["abedi pele", "abedi ayew"]],
+          ["Essam El-Hadary", 66, "Egypt (1998, 2006, 2008 & 2010 AFCON)", ["el hadary", "hadary"]],
+          ["Lucas Radebe", 74, "South Africa (1996 AFCON)", ["radebe"]],
+          ["Rabah Madjer", 76, "Algeria (1990 AFCON)", ["madjer"]],
+          ["Ahmed Hassan", 80, "Egypt (1998, 2006, 2008 & 2010 AFCON)", ["ahmed hassan"]],
+          ["Francileudo Santos", 98, "Tunisia (2004 AFCON)", ["santos"]]
+        ]
+      },
+      {
+        label: "AFC Asian Cup Champions",
+        description: "Winners with Japan, Qatar, Australia, Iraq & Saudi Arabia",
+        answers: [
+          ["Keisuke Honda", 34, "Japan (2011 AFC Asian Cup)", ["honda"]],
+          ["Shinji Kagawa", 38, "Japan (2011 AFC Asian Cup)", ["kagawa"]],
+          ["Tim Cahill", 40, "Australia (2015 AFC Asian Cup)", ["cahill"]],
+          ["Akram Afif", 50, "Qatar (2019 & 2023 AFC Asian Cup)", ["afif", "akram afif"]],
+          ["Almoez Ali", 58, "Qatar (2019 & 2023 AFC Asian Cup)", ["almoez ali", "almoez"]],
+          ["Yuto Nagatomo", 56, "Japan (2011 AFC Asian Cup)", ["nagatomo"]],
+          ["Shunsuke Nakamura", 60, "Japan (2000 & 2004 AFC Asian Cup)", ["nakamura"]],
+          ["Mathew Ryan", 64, "Australia (2015 AFC Asian Cup)", ["ryan", "mat ryan"]],
+          ["Mile Jedinak", 70, "Australia (2015 AFC Asian Cup captain)", ["jedinak"]],
+          ["Younis Mahmoud", 84, "Iraq (2007 AFC Asian Cup hero)", ["younis mahmoud", "mahmoud"]],
+          ["Majed Abdullah", 86, "Saudi Arabia (1984 & 1988 Asian Cup)", ["majed abdullah"]],
+          ["Kazuyoshi Miura", 90, "Japan (1992 Asian Cup)", ["king kazu", "miura"]],
+          ["Nashat Akram", 100, "Iraq (2007 AFC Asian Cup)", ["nashat akram", "akram"]]
+        ]
+      }
+    ]
+  },
+  // #57 — World Cup Final Scorers (1930–2026, excl. shootouts)
+  {
+    id: "cur-rare-128",
+    topic: "World Cup Final Scorers",
+    prompt: "Name any player who scored in a men's FIFA World Cup Final (1930\u20132026, excluding penalty shootouts).",
+    criteria: "Scored in regulation or extra time of a men\u2019s World Cup final match from 1930 through 2026 (including the decisive 1950 Maracanazo match).",
+    hint: "Spans 1930 pioneers (St\xE1bile, Cea, Dorado) and 1950s icons (Ghiggia, Pusk\xE1s, Rahn) to Hurst, Pel\xE9, Zidane, Iniesta, Mbapp\xE9, Messi, and 2026 winner Ferran Torres.",
+    difficulty: 3,
+    note: "Penalty shootouts do NOT count (1994 ended 0\u20130; Montiel, Grosso, Trezeguet, Baggio shootout kicks excluded). Ferran Torres scored the 2026 extra-time winner.",
+    explanation: "Scoring in normal or extra time of the World Cup final puts a player in football immortality\u2014from early South American legends to modern icons and Spain\u2019s 2026 hero Ferran Torres.",
+    validationRule: {
+      id: "world_cup_final_scorers",
+      label: "Rule Engine: World Cup Final Scorers (1930\u20132026, Shootouts Excluded)",
+      tags: ["world-cup-final", "no-shootouts"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Modern Era (1998\u20132026)",
+        description: "Normal and extra-time final scorers from France \u201998 through 2026",
+        answers: [
+          ["Kylian Mbapp\xE9", 10, "2018 & 2022 (hat-trick)", ["mbappe", "kylian mbappe"]],
+          ["Lionel Messi", 12, "2022 (brace)", ["messi"]],
+          ["Zinedine Zidane", 16, "1998 (brace) & 2006 (pen)", ["zidane", "zizou"]],
+          ["Ferran Torres", 20, "2026 extra-time winner (Spain vs Argentina)", ["torres", "ferran torres"]],
+          ["Ronaldo Naz\xE1rio", 22, "2002 (brace)", ["r9", "ronaldo nazario"]],
+          ["Andr\xE9s Iniesta", 26, "2010 extra-time winner", ["iniesta"]],
+          ["Mario G\xF6tze", 28, "2014 extra-time winner", ["gotze", "mario gotze"]],
+          ["\xC1ngel Di Mar\xEDa", 34, "2022", ["di maria", "angel di maria"]],
+          ["Antoine Griezmann", 38, "2018", ["griezmann"]],
+          ["Paul Pogba", 40, "2018", ["pogba"]],
+          ["Marco Materazzi", 46, "2006", ["materazzi"]],
+          ["Ivan Peri\u0161i\u0107", 50, "2018", ["perisic", "ivan perisic"]],
+          ["Mario Mand\u017Euki\u0107", 52, "2018", ["mandzukic"]],
+          ["Emmanuel Petit", 68, "1998", ["petit"]]
+        ]
+      },
+      {
+        label: "Classic Broadcast Era (1966\u20131994)",
+        description: "Iconic finals from Wembley \u201966 to Rome \u201990 (1994 ended 0\u20130)",
+        answers: [
+          ["Pel\xE9", 24, "1958 (brace) & 1970", ["pele"]],
+          ["Geoff Hurst", 32, "1966 (hat-trick)", ["hurst"]],
+          ["Gerd M\xFCller", 54, "1974 winner", ["gerd muller"]],
+          ["Carlos Alberto", 56, "1970", ["carlos alberto"]],
+          ["Jairzinho", 60, "1970", ["jairzinho"]],
+          ["Mario Kempes", 62, "1978 (brace)", ["kempes"]],
+          ["Andreas Brehme", 66, "1990 (penalty)", ["brehme"]],
+          ["Johan Neeskens", 70, "1974 (penalty)", ["neeskens"]],
+          ["Paul Breitner", 72, "1974 & 1982", ["breitner"]],
+          ["Marco Tardelli", 74, "1982", ["tardelli"]],
+          ["Paolo Rossi", 64, "1982", ["paolo rossi", "rossi"]],
+          ["Jorge Valdano", 76, "1986", ["valdano"]],
+          ["Jorge Burruchaga", 78, "1986 winner", ["burruchaga"]],
+          ["Rudi V\xF6ller", 76, "1986", ["voller", "rudi voller"]],
+          ["Martin Peters", 82, "1966", ["peters"]],
+          ["Daniel Bertoni", 88, "1978", ["bertoni"]],
+          ["Helmut Haller", 90, "1966", ["haller"]],
+          ["Wolfgang Weber", 94, "1966 (89th-min equaliser)", ["weber"]]
+        ]
+      },
+      {
+        label: "Early Pioneers (1930\u20131962)",
+        description: "Founding finals from Montevideo 1930 through Chile 1962",
+        answers: [
+          ["Ferenc Pusk\xE1s", 48, "1954 (Hungary)", ["puskas"]],
+          ["Vav\xE1", 74, "1958 (brace) & 1962", ["vava"]],
+          ["Alcides Ghiggia", 84, "1950 Maracanazo winner (Uruguay)", ["ghiggia"]],
+          ["Juan Alberto Schiaffino", 86, "1950 (Uruguay)", ["schiaffino"]],
+          ["Helmut Rahn", 88, "1954 Miracle of Bern brace", ["rahn"]],
+          ["M\xE1rio Zagallo", 80, "1958 (Brazil)", ["zagallo"]],
+          ["Guillermo St\xE1bile", 82, "1930 (Argentina)", ["stabile"]],
+          ["Silvio Piola", 92, "1938 brace (Italy)", ["piola"]],
+          ["Angelo Schiavio", 96, "1934 ET winner (Italy)", ["schiavio"]],
+          ["Pablo Dorado", 97, "1930 (Uruguay)", ["dorado"]],
+          ["Old\u0159ich Nejedl\xFD", 100, "1934 (Czechoslovakia)", ["nejedly", "oldrich nejedly"]]
+        ]
+      }
+    ]
+  },
+  // #58 — One-Club Icons
+  {
+    id: "cur-rare-129",
+    topic: "One-Club Icons",
+    prompt: "Name a player who spent their ENTIRE senior club career at a single club.",
+    criteria: "Played official senior club football strictly for ONE club across their career (youth spells excluded; players who later moved like Gerrard, Lampard, Casillas, or Thomas M\xFCller do not count).",
+    hint: "Maldini, Totti, Puyol, Giggs, Scholes, Baresi, and Tony Adams open fast\u2014go deep with Xabi Prieto, Bruno Soriano, Ricardo Bochini, Charly K\xF6rbel, or Piet Keizer.",
+    difficulty: 3,
+    note: "Strictly single-club senior careers (excludes Zanetti, Gerrard, Lampard, M\xFCller, Casillas, and Nacho).",
+    explanation: "True one-club legends are vanishingly rare in modern football\u2014celebrating fierce loyalty from AC Milan and Manchester United lifers to Villarreal\u2019s Bruno Soriano and Independiente\u2019s Ricardo Bochini.",
+    validationRule: {
+      id: "one_club_icons",
+      label: "Rule Engine: Verified Single-Club Senior Careers",
+      tags: ["one-club-men", "loyalty", "icons"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Italy & Spain Loyals",
+        description: "Serie A and La Liga icons who never wore another senior club shirt",
+        answers: [
+          ["Paolo Maldini", 12, "AC Milan (1985\u20132009)", ["maldini"]],
+          ["Francesco Totti", 14, "AS Roma (1992\u20132017)", ["totti"]],
+          ["Carles Puyol", 18, "Barcelona (1999\u20132014)", ["puyol"]],
+          ["Franco Baresi", 40, "AC Milan (1977\u20131997)", ["baresi"]],
+          ["Giuseppe Bergomi", 68, "Inter Milan (1979\u20131999)", ["bergomi"]],
+          ["Giacinto Facchetti", 74, "Inter Milan (1960\u20131978)", ["facchetti"]],
+          ["Sandro Mazzola", 78, "Inter Milan (1960\u20131977)", ["mazzola"]],
+          ["Manolo Sanch\xEDs", 80, "Real Madrid (1983\u20132001)", ["sanchis"]],
+          ["Jos\xE9 Antonio Camacho", 82, "Real Madrid (1973\u20131989)", ["camacho"]],
+          ["Xabi Prieto", 84, "Real Sociedad (2003\u20132018)", ["xabi prieto", "prieto"]],
+          ["Julen Guerrero", 86, "Athletic Club (1992\u20132006)", ["guerrero"]],
+          ["Bruno Soriano", 90, "Villarreal (2006\u20132020)", ["bruno soriano"]],
+          ["Giampiero Boniperti", 92, "Juventus (1946\u20131961)", ["boniperti"]]
+        ]
+      },
+      {
+        label: "British Isles One-Club Greats",
+        description: "English and Scottish league icons devoted to a single badge",
+        answers: [
+          ["Ryan Giggs", 20, "Manchester United (1990\u20132014)", ["giggs"]],
+          ["Paul Scholes", 22, "Manchester United (1993\u20132013)", ["scholes"]],
+          ["Gary Neville", 26, "Manchester United (1992\u20132011)", ["neville"]],
+          ["Jamie Carragher", 30, "Liverpool (1996\u20132013)", ["carragher"]],
+          ["Tony Adams", 34, "Arsenal (1983\u20132002)", ["adams"]],
+          ["Ledley King", 48, "Tottenham Hotspur (1999\u20132012)", ["ledley king", "king"]],
+          ["Matt Le Tissier", 54, "Southampton (1986\u20132002)", ["le tissier"]],
+          ["Jack Charlton", 76, "Leeds United (1952\u20131973)", ["jack charlton"]],
+          ["Billy McNeill", 88, "Celtic (1957\u20131975)", ["mcneill"]],
+          ["Tom Finney", 94, "Preston North End (1946\u20131960)", ["finney"]],
+          ["Nat Lofthouse", 96, "Bolton Wanderers (1946\u20131960)", ["lofthouse"]]
+        ]
+      },
+      {
+        label: "Europe & South America Icons",
+        description: "German, Dutch, Eastern European & South American single-club legends",
+        answers: [
+          ["Lev Yashin", 60, "Dynamo Moscow (1950\u20131970)", ["yashin"]],
+          ["Sepp Maier", 72, "Bayern Munich (1962\u20131979)", ["maier"]],
+          ["Berti Vogts", 78, "Borussia M\xF6nchengladbach (1965\u20131979)", ["vogts"]],
+          ["Klaus Augenthaler", 82, "Bayern Munich (1976\u20131991)", ["augenthaler"]],
+          ["Michael Zorc", 84, "Borussia Dortmund (1981\u20131998)", ["zorc"]],
+          ["Charly K\xF6rbel", 90, "Eintracht Frankfurt (1972\u20131991)", ["korbel", "karl heinz korbel"]],
+          ["Piet Keizer", 88, "Ajax (1961\u20131974)", ["keizer"]],
+          ["Sjaak Swart", 90, "Ajax (1956\u20131973)", ["swart"]],
+          ["Ricardo Bochini", 94, "Independiente (1972\u20131991)", ["bochini"]],
+          ["Nilton Santos", 92, "Botafogo (1948\u20131964)", ["nilton santos"]],
+          ["Antonio Ratt\xEDn", 97, "Boca Juniors (1956\u20131970)", ["rattin"]],
+          ["Marcos", 95, "Palmeiras (1992\u20132011)", ["marcos"]],
+          ["Reinaldo Merlo", 100, "River Plate (1969\u20131984)", ["merlo"]]
+        ]
+      }
+    ]
+  },
+  // #59 — Record-Fee Transfers
+  {
+    id: "cur-rare-130",
+    topic: "Record-Fee Transfers",
+    prompt: "Name any player who broke the ALL-TIME world-record transfer fee at the time of their move.",
+    criteria: "Set or equalled the global world-record men\u2019s football transfer fee at the moment their transfer was completed (1893\u20132026).",
+    hint: "Neymar, Pogba, Bale, Ronaldo, Zidane, Figo, Shearer, and Maradona are quick picks\u2014dig back to Lentini, Vialli, Savoldi, Cruyff, S\xEDvori, or Alf Common.",
+    difficulty: 3,
+    note: "Covers the verified global transfer-record timeline from Willie Groves (1893) to Neymar (2017, \u20AC222m).",
+    explanation: "From \xA3100 in 1893 and \xA31,000 in 1905 to Italy\u2019s 1990s spending boom and Neymar\u2019s \u20AC222m move in 2017, every entry reset the global football market.",
+    validationRule: {
+      id: "world_record_transfers",
+      label: "Rule Engine: World-Record Transfer Fee Progression (1893\u20132026)",
+      tags: ["transfers", "world-record", "market"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "2000\u2013Present",
+        description: "Gal\xE1cticos, Premier League power & PSG\u2019s \u20AC222m benchmark",
+        answers: [
+          ["Neymar", 10, "2017 \xB7 Barcelona \u2192 PSG (\u20AC222m)", ["neymar jr"]],
+          ["Paul Pogba", 16, "2016 \xB7 Juventus \u2192 Man Utd (\u20AC105m)", ["pogba"]],
+          ["Gareth Bale", 18, "2013 \xB7 Tottenham \u2192 Real Madrid (\u20AC100m)", ["bale"]],
+          ["Cristiano Ronaldo", 14, "2009 \xB7 Man Utd \u2192 Real Madrid (\u20AC94m)", ["ronaldo", "cr7"]],
+          ["Kak\xE1", 28, "2009 \xB7 AC Milan \u2192 Real Madrid (\u20AC67m)", ["kaka"]],
+          ["Zinedine Zidane", 20, "2001 \xB7 Juventus \u2192 Real Madrid (\u20AC77.5m)", ["zidane"]],
+          ["Lu\xEDs Figo", 26, "2000 \xB7 Barcelona \u2192 Real Madrid (\u20AC62m)", ["figo"]],
+          ["Hern\xE1n Crespo", 48, "2000 \xB7 Parma \u2192 Lazio (\xA335.5m)", ["crespo"]]
+        ]
+      },
+      {
+        label: "1970s\u20131999 Boom",
+        description: "Cruyff, Maradona, the 1990s Serie A surge & Alan Shearer",
+        answers: [
+          ["Christian Vieri", 50, "1999 \xB7 Lazio \u2192 Inter Milan (\xA332m)", ["vieri"]],
+          ["Den\xEDlson", 60, "1998 \xB7 S\xE3o Paulo \u2192 Real Betis (\xA321.5m)", ["denilson"]],
+          ["Ronaldo Naz\xE1rio", 24, "1996 Barcelona & 1997 Inter Milan (\xA319.5m)", ["r9", "ronaldo nazario"]],
+          ["Alan Shearer", 34, "1996 \xB7 Blackburn \u2192 Newcastle (\xA315m)", ["shearer"]],
+          ["Gianluigi Lentini", 78, "1992 \xB7 Torino \u2192 AC Milan (\xA313m)", ["lentini"]],
+          ["Gianluca Vialli", 64, "1992 \xB7 Sampdoria \u2192 Juventus (\xA312m)", ["vialli"]],
+          ["Jean-Pierre Papin", 68, "1992 \xB7 Marseille \u2192 AC Milan (\xA310m)", ["papin"]],
+          ["Roberto Baggio", 44, "1990 \xB7 Fiorentina \u2192 Juventus (\xA38m)", ["baggio"]],
+          ["Ruud Gullit", 52, "1987 \xB7 PSV \u2192 AC Milan (\xA36m)", ["gullit"]],
+          ["Diego Maradona", 22, "1982 Barcelona & 1984 Napoli (\xA36.9m)", ["maradona"]],
+          ["Johan Cruyff", 38, "1973 \xB7 Ajax \u2192 Barcelona (\xA3922k)", ["cruyff"]],
+          ["Giuseppe Savoldi", 90, "1975 \xB7 Bologna \u2192 Napoli (\xA31.2m)", ["savoldi"]],
+          ["Paolo Rossi", 62, "1976 \xB7 Juventus \u2192 Vicenza (\xA31.75m)", ["paolo rossi", "rossi"]]
+        ]
+      },
+      {
+        label: "Historical Pioneers (1893\u20131968)",
+        description: "Early British, Argentine, and Italian market breakers",
+        answers: [
+          ["Luis Su\xE1rez Miramontes", 76, "1961 \xB7 Barcelona \u2192 Inter Milan (\xA3152k)", ["luis suarez miramontes"]],
+          ["Omar S\xEDvori", 80, "1961 \xB7 River Plate \u2192 Juventus (record)", ["sivori"]],
+          ["Juan Alberto Schiaffino", 84, "1954 \xB7 Pe\xF1arol \u2192 AC Milan (\xA372k)", ["schiaffino"]],
+          ["Pietro Anastasi", 88, "1968 \xB7 Varese \u2192 Juventus (\xA3500k)", ["anastasi"]],
+          ["Harald Nielsen", 92, "1967 \xB7 Bologna \u2192 Inter Milan (\xA3300k)", ["nielsen"]],
+          ["Bernab\xE9 Ferreyra", 94, "1932 \xB7 Tigre \u2192 River Plate (\xA323k)", ["ferreyra"]],
+          ["David Jack", 96, "1928 \xB7 Bolton \u2192 Arsenal (\xA310,890)", ["david jack"]],
+          ["Alf Common", 98, "1905 \xB7 Sunderland \u2192 Middlesbrough (\xA31,000)", ["common"]],
+          ["Willie Groves", 100, "1893 \xB7 West Brom \u2192 Aston Villa (\xA3100)", ["groves"]]
+        ]
+      }
+    ]
+  },
+  // #60 — Copa Libertadores Winners
+  {
+    id: "cur-rare-131",
+    topic: "Copa Libertadores Winners",
+    prompt: "Name any player who has won South America\u2019s Copa Libertadores.",
+    criteria: "Earned a senior winners\u2019 medal in CONMEBOL\u2019s Copa Libertadores (1960\u20132025).",
+    hint: "Watch the traps: Maradona, Messi, Batistuta, Rom\xE1rio, and Ronaldo never won it\u2014try Pel\xE9, Riquelme, T\xE9vez, Neymar, Gabigol, Juli\xE1n \xC1lvarez, Ronaldinho, Cafu, or Zico.",
+    difficulty: 2,
+    note: "Rule engine covers verified winners from Pe\xF1arol 1960 through recent Brazilian & Argentine champions (2025).",
+    explanation: "South America\u2019s premier club trophy links legends like Pel\xE9, Zico, Bochini, and Riquelme with modern stars like Neymar, Juli\xE1n \xC1lvarez, Thiago Almada, and Gabigol.",
+    validationRule: {
+      id: "copa_libertadores_winners",
+      label: "Rule Engine: CONMEBOL Copa Libertadores Winners (1960\u20132025)",
+      tags: ["copa-libertadores", "south-america", "conmebol"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Modern Era (2015\u20132025)",
+        description: "Recent River Plate, Flamengo, Palmeiras, Fluminense, Gr\xEAmio, Atl\xE9tico Nacional & Botafogo winners",
+        answers: [
+          ["Juli\xE1n \xC1lvarez", 18, "River Plate (2018)", ["julian alvarez", "alvarez"]],
+          ["Gabriel Barbosa", 26, "Flamengo (2019, 2022)", ["gabigol", "gabriel barbosa"]],
+          ["Filipe Lu\xEDs", 32, "Flamengo (2019, 2022)", ["filipe luis"]],
+          ["Marcelo", 16, "Fluminense (2023)", ["marcelo"]],
+          ["Arthur Melo", 44, "Gr\xEAmio (2017)", ["arthur", "arthur melo"]],
+          ["Giorgian de Arrascaeta", 40, "Flamengo (2019, 2022)", ["arrascaeta", "de arrascaeta"]],
+          ["Thiago Almada", 38, "Botafogo (2024)", ["almada", "thiago almada"]],
+          ["Enzo P\xE9rez", 46, "Estudiantes (2009) & River Plate (2018)", ["enzo perez"]],
+          ["Raphael Veiga", 54, "Palmeiras (2020, 2021)", ["veiga", "raphael veiga"]],
+          ["Davinson S\xE1nchez", 58, "Atl\xE9tico Nacional (2016)", ["davinson sanchez"]],
+          ["Germ\xE1n Cano", 62, "Fluminense (2023)", ["cano", "german cano"]],
+          ["Rafael Santos Borr\xE9", 66, "River Plate (2018)", ["borre", "santos borre"]],
+          ["Paulo Henrique Ganso", 50, "Santos (2011) & Fluminense (2023)", ["ganso"]],
+          ["Alex Telles", 42, "Botafogo (2024)", ["telles", "alex telles"]],
+          ["Danilo", 34, "Santos (2011) & Flamengo (2025)", ["danilo"]]
+        ]
+      },
+      {
+        label: "2000\u20132014 Champions",
+        description: "Boca\u2019s golden run, S\xE3o Paulo, Inter, Santos 2011, Corinthians 2012 & Atl\xE9tico Mineiro 2013",
+        answers: [
+          ["Neymar", 10, "Santos (2011)", ["neymar jr"]],
+          ["Ronaldinho Ga\xFAcho", 12, "Atl\xE9tico Mineiro (2013)", ["ronaldinho"]],
+          ["Carlos T\xE9vez", 20, "Boca Juniors (2003)", ["tevez", "carlos tevez"]],
+          ["Juan Rom\xE1n Riquelme", 22, "Boca Juniors (2000, 2001, 2007)", ["riquelme"]],
+          ["Rog\xE9rio Ceni", 48, "S\xE3o Paulo (1992, 1993, 2005)", ["rogerio ceni", "ceni"]],
+          ["Mart\xEDn Palermo", 52, "Boca Juniors (2000, 2007)", ["palermo"]],
+          ["Juan Sebasti\xE1n Ver\xF3n", 46, "Estudiantes (2009)", ["veron", "juan sebastian veron"]],
+          ["Paulinho", 56, "Corinthians (2012)", ["paulinho"]],
+          ["Bernard", 64, "Atl\xE9tico Mineiro (2013)", ["bernard"]],
+          ["Andr\xE9s D\u2019Alessandro", 70, "Internacional (2010)", ["dalessandro", "d'alessandro"]],
+          ["Diego Lugano", 76, "S\xE3o Paulo (2005)", ["lugano"]],
+          ["\xD3scar C\xF3rdoba", 82, "Boca Juniors (2000, 2001)", ["cordoba"]],
+          ["Emerson Sheik", 86, "Corinthians (2012)", ["sheik", "emerson"]]
+        ]
+      },
+      {
+        label: "Classic Legends (1960\u20131999)",
+        description: "Pel\xE9\u2019s Santos, Zico\u2019s Flamengo, Independiente dynasty, River \u201996 & Pe\xF1arol icons",
+        answers: [
+          ["Pel\xE9", 14, "Santos (1962, 1963)", ["pele"]],
+          ["Cafu", 24, "S\xE3o Paulo (1992, 1993)", ["cafu"]],
+          ["Zico", 28, "Flamengo (1981)", ["zico"]],
+          ["Hern\xE1n Crespo", 30, "River Plate (1996)", ["crespo"]],
+          ["Ra\xED", 60, "S\xE3o Paulo (1992, 1993)", ["rai"]],
+          ["Dida", 36, "Cruzeiro (1997)", ["dida"]],
+          ["Enzo Francescoli", 68, "River Plate (1996)", ["francescoli"]],
+          ["Ariel Ortega", 66, "River Plate (1996)", ["ortega"]],
+          ["Ricardo Bochini", 78, "Independiente (1973, 1974, 1975, 1984)", ["bochini"]],
+          ["Jos\xE9 Luis Chilavert", 72, "V\xE9lez Sarsfield (1994)", ["chilavert"]],
+          ["Marcos", 74, "Palmeiras (1999)", ["marcos"]],
+          ["Alberto Spencer", 94, "Pe\xF1arol (all-time top scorer, 3 titles)", ["spencer", "alberto spencer"]],
+          ["Francisco S\xE1", 100, "Record 6x champion (Independiente & Boca)", ["francisco sa", "pancho sa"]]
+        ]
+      }
+    ]
+  }
+];
+
+// src/data/rareCallTeammateBank.ts
+var RARE_CALL_TEAMMATE_ENTRIES = [
+  // #1 — Played with Cristiano Ronaldo
+  {
+    id: "cur-rare-132",
+    topic: "Played with Cristiano Ronaldo",
+    prompt: "Name a player who played alongside Cristiano Ronaldo at club or international level.",
+    criteria: "Shared a senior squad with Cristiano Ronaldo at Sporting CP, Manchester United, Real Madrid, Juventus, Al-Nassr, or Portugal (excluding Ronaldo himself).",
+    hint: "Massive pool across 6 teams: try Rooney, Modri\u0107, Benzema, Ramos, Dybala, Bruno Fernandes, Sadio Man\xE9, or go deep with Sporting CP 2002\u201303 teammates like M\xE1rio Jardel or Pedro Barbosa.",
+    difficulty: 1,
+    note: "Validated via Sporting CP / Man Utd / Real Madrid / Juventus / Al-Nassr / Portugal roster overlap + historical registry.",
+    explanation: "Across five clubs and over two decades with Portugal, hundreds of players shared a dressing room with CR7\u2014from Gal\xE1cticos and United treble heroes to early Sporting CP veterans.",
+    validationRule: {
+      id: "teammate_cristiano_ronaldo",
+      label: "Roster Overlap: Sporting \xB7 Man Utd \xB7 Real Madrid \xB7 Juventus \xB7 Al-Nassr \xB7 Portugal",
+      tags: ["teammate", "played-with", "cristiano-ronaldo"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Sporting CP (2002\u20132003)",
+        description: "Early senior debut season in Lisbon",
+        answers: [
+          ["Ricardo Quaresma", 52, "Sporting CP (2002\u20132003) & Portugal", ["quaresma"]],
+          ["M\xE1rio Jardel", 74, "Sporting CP (2002\u20132003)", ["jardel"]],
+          ["Jo\xE3o Pinto", 78, "Sporting CP (2002\u20132003) & Portugal", ["joao pinto"]],
+          ["Beto", 88, "Sporting CP (2002\u20132003) & Portugal"],
+          ["Pedro Barbosa", 100, "Sporting CP (2002\u20132003) captain", ["barbosa"]]
+        ]
+      },
+      {
+        label: "Manchester United (2003\u201309 & 2021\u201322)",
+        description: "Both Old Trafford spells",
+        answers: [
+          ["Wayne Rooney", 14, "Man Utd (2004\u20132009)", ["rooney"]],
+          ["Rio Ferdinand", 28, "Man Utd (2003\u20132009)", ["ferdinand"]],
+          ["Paul Scholes", 26, "Man Utd (2003\u20132009)", ["scholes"]],
+          ["Ryan Giggs", 26, "Man Utd (2003\u20132009)", ["giggs"]],
+          ["Bruno Fernandes", 18, "Man Utd (2021\u20132022) & Portugal", ["bruno"]],
+          ["David de Gea", 30, "Man Utd (2021\u20132022)", ["de gea"]],
+          ["Marcus Rashford", 24, "Man Utd (2021\u20132022)", ["rashford"]],
+          ["Casemiro", 22, "Real Madrid & Man Utd (2022)", ["casemiro"]]
+        ]
+      },
+      {
+        label: "Real Madrid (2009\u20132018)",
+        description: "Four Champions League titles in Madrid",
+        answers: [
+          ["Karim Benzema", 10, "Real Madrid (2009\u20132018)", ["benzema"]],
+          ["Sergio Ramos", 12, "Real Madrid (2009\u20132018)", ["ramos"]],
+          ["Luka Modri\u0107", 14, "Real Madrid (2012\u20132018)", ["modric", "luka modric"]],
+          ["Toni Kroos", 18, "Real Madrid (2014\u20132018)", ["kroos"]],
+          ["Gareth Bale", 16, "Real Madrid (2013\u20132018)", ["bale"]],
+          ["Marcelo", 18, "Real Madrid (2009\u20132018)", ["marcelo"]],
+          ["Pepe", 24, "Real Madrid (2009\u20132017) & Portugal", ["pepe"]]
+        ]
+      },
+      {
+        label: "Juventus (2018\u20132021)",
+        description: "Three seasons in Turin",
+        answers: [
+          ["Paulo Dybala", 22, "Juventus (2018\u20132021)", ["dybala"]],
+          ["Giorgio Chiellini", 34, "Juventus (2018\u20132021)", ["chiellini"]],
+          ["Gianluigi Buffon", 30, "Juventus (2019\u20132021)", ["buffon"]],
+          ["Matthijs de Ligt", 32, "Juventus (2019\u20132021)", ["de ligt"]],
+          ["Federico Chiesa", 36, "Juventus (2020\u20132021)", ["chiesa"]]
+        ]
+      },
+      {
+        label: "Al-Nassr (2023\u2013)",
+        description: "Saudi Pro League squadmates",
+        answers: [
+          ["Sadio Man\xE9", 24, "Al-Nassr (2023\u2013)", ["mane", "sadio mane"]],
+          ["Marcelo Brozovi\u0107", 42, "Al-Nassr (2023\u2013)", ["brozovic"]],
+          ["Aymeric Laporte", 40, "Al-Nassr (2023\u20132025)", ["laporte"]],
+          ["Ot\xE1vio", 50, "Al-Nassr & Portugal", ["otavio"]],
+          ["Anderson Talisca", 58, "Al-Nassr (2023\u20132025)", ["talisca"]]
+        ]
+      },
+      {
+        label: "Portugal (2003\u2013)",
+        description: "Euro 2016 & Nations League generations",
+        answers: [
+          ["Bernardo Silva", 20, "Portugal (2015\u2013)", ["bernardo"]],
+          ["Rafael Le\xE3o", 24, "Portugal (2021\u2013)", ["leao", "rafael leao"]],
+          ["Diogo Jota", 28, "Portugal (2019\u20132025)", ["jota"]],
+          ["Lu\xEDs Figo", 38, "Portugal (2003\u20132006)", ["figo"]],
+          ["Deco", 42, "Portugal (2003\u20132010)", ["deco"]],
+          ["Rui Costa", 46, "Portugal (2003\u20132004)", ["rui costa"]]
+        ]
+      }
+    ]
+  },
+  // #2 — Played with Lionel Messi
+  {
+    id: "cur-rare-133",
+    topic: "Played with Lionel Messi",
+    prompt: "Name a player who played alongside Lionel Messi at club or international level.",
+    criteria: "Shared a senior squad with Lionel Messi at Barcelona, Paris Saint-Germain, Inter Miami, or Argentina (excluding Messi himself).",
+    hint: "Think Xavi, Iniesta, Neymar, Su\xE1rez, Mbapp\xE9, Ramos, Di Mar\xEDa, Jul\xEDan \xC1lvarez, or Inter Miami cuts like Benjamin Cremaschi and Robert Taylor.",
+    difficulty: 1,
+    note: "Validated via Barcelona / PSG / Inter Miami / Argentina roster overlap + historical registry.",
+    explanation: "From Pep\u2019s tiki-taka Barcelona and the MSN trio to PSG\u2019s star-studded frontline, World Cup champions Argentina, and Inter Miami, Messi\u2019s teammate tree spans three continents.",
+    validationRule: {
+      id: "teammate_lionel_messi",
+      label: "Roster Overlap: Barcelona \xB7 PSG \xB7 Inter Miami \xB7 Argentina",
+      tags: ["teammate", "played-with", "lionel-messi"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Barcelona (2004\u20132021)",
+        description: "17 senior seasons at Camp Nou",
+        answers: [
+          ["Xavi Hern\xE1ndez", 14, "Barcelona (2004\u20132015)", ["xavi", "xavi hernandez"]],
+          ["Andr\xE9s Iniesta", 14, "Barcelona (2004\u20132018)", ["iniesta"]],
+          ["Luis Su\xE1rez", 12, "Barcelona (2014\u20132020) & Inter Miami (2024\u2013)", ["suarez"]],
+          ["Neymar", 10, "Barcelona (2013\u20132017) & PSG (2021\u20132023)", ["neymar jr"]],
+          ["Ronaldinho", 18, "Barcelona (2004\u20132008)", ["ronaldinho gaucho"]],
+          ["Sergio Busquets", 16, "Barcelona (2008\u20132021) & Inter Miami (2023\u2013)", ["busquets"]],
+          ["Jordi Alba", 20, "Barcelona (2012\u20132021) & Inter Miami (2023\u2013)", ["alba"]],
+          ["Pedri", 22, "Barcelona (2020\u20132021)", ["pedri"]]
+        ]
+      },
+      {
+        label: "Paris Saint-Germain (2021\u20132023)",
+        description: "Two Ligue 1 title campaigns in Paris",
+        answers: [
+          ["Kylian Mbapp\xE9", 12, "PSG (2021\u20132023)", ["mbappe", "kylian mbappe"]],
+          ["Sergio Ramos", 18, "PSG (2021\u20132023)", ["ramos"]],
+          ["Achraf Hakimi", 28, "PSG (2021\u20132023)", ["hakimi"]],
+          ["Gianluigi Donnarumma", 30, "PSG (2021\u20132023)", ["donnarumma"]],
+          ["Marquinhos", 32, "PSG (2021\u20132023)", ["marquinhos"]],
+          ["Vitinha", 34, "PSG (2022\u20132023)", ["vitinha"]]
+        ]
+      },
+      {
+        label: "Inter Miami (2023\u2013)",
+        description: "MLS & Leagues Cup era in South Florida",
+        answers: [
+          ["Rodrigo De Paul", 26, "Argentina & Inter Miami", ["de paul"]],
+          ["Drake Callender", 72, "Inter Miami (2023\u20132025)", ["callender"]],
+          ["Benjamin Cremaschi", 68, "Inter Miami (2023\u2013)", ["cremaschi"]],
+          ["Leonardo Campana", 74, "Inter Miami (2023\u20132024)", ["campana"]],
+          ["Robert Taylor", 78, "Inter Miami (2023\u2013)", ["robert taylor"]],
+          ["Diego G\xF3mez", 100, "Inter Miami (2023\u20132024)", ["diego gomez"]]
+        ]
+      },
+      {
+        label: "Argentina (2005\u2013)",
+        description: "World Cup & Copa Am\xE9rica squads",
+        answers: [
+          ["\xC1ngel Di Mar\xEDa", 16, "PSG (2021\u20132022) & Argentina", ["di maria"]],
+          ["Emiliano Mart\xEDnez", 22, "Argentina (2021\u2013)", ["dibu", "martinez"]],
+          ["Juli\xE1n \xC1lvarez", 24, "Argentina (2021\u2013)", ["alvarez", "julian alvarez"]],
+          ["Lautaro Mart\xEDnez", 26, "Argentina (2018\u2013)", ["lautaro"]],
+          ["Alexis Mac Allister", 28, "Argentina (2019\u2013)", ["mac allister"]],
+          ["Enzo Fern\xE1ndez", 28, "Argentina (2022\u2013)", ["enzo fernandez"]],
+          ["Sergio Ag\xFCero", 22, "Argentina (2006\u20132021)", ["aguero", "kun aguero"]]
+        ]
+      }
+    ]
+  },
+  // #3 — Played with Luka Modrić
+  {
+    id: "cur-rare-134",
+    topic: "Played with Luka Modri\u0107",
+    prompt: "Name a player who played alongside Luka Modri\u0107 at club or international level.",
+    criteria: "Shared a senior squad with Luka Modri\u0107 at Dinamo Zagreb, Tottenham Hotspur, Real Madrid, AC Milan, or Croatia (excluding Modri\u0107 himself).",
+    hint: "From KCM at Real Madrid (Kroos, Casemiro) and Spurs stars (Bale, Kane, Crouch, van der Vaart) to Croatia\u2019s 2018 finalists and Dinamo Zagreb teammates.",
+    difficulty: 2,
+    note: "Validated via Dinamo Zagreb / Tottenham / Real Madrid / AC Milan / Croatia roster overlap + historical registry.",
+    explanation: "Modri\u0107\u2019s career links Dinamo Zagreb cult figures and White Hart Lane favorites to six Champions League crowns in Madrid and Croatia\u2019s golden generation.",
+    validationRule: {
+      id: "teammate_luka_modric",
+      label: "Roster Overlap: Dinamo Zagreb \xB7 Tottenham \xB7 Real Madrid \xB7 AC Milan \xB7 Croatia",
+      tags: ["teammate", "played-with", "luka-modric"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Dinamo Zagreb (2003\u20132008)",
+        description: "Early Croatian league dominance",
+        answers: [
+          ["Eduardo da Silva", 62, "Dinamo Zagreb (2003\u20132007) & Croatia", ["eduardo"]],
+          ["Vedran \u0106orluka", 60, "Dinamo Zagreb, Tottenham & Croatia", ["corluka"]],
+          ["Niko Kranj\u010Dar", 64, "Dinamo Zagreb, Tottenham & Croatia", ["kranjcar"]],
+          ["Ognjen Vukojevi\u0107", 82, "Dinamo Zagreb & Croatia", ["vukojevic"]],
+          ["Sammir", 88, "Dinamo Zagreb (2007\u20132008)"],
+          ["Mihael Miki\u0107", 94, "Dinamo Zagreb (2004\u20132008)", ["mikic"]],
+          ["Zoran Mami\u0107", 100, "Dinamo Zagreb (2005\u20132007)", ["mamic"]]
+        ]
+      },
+      {
+        label: "Tottenham Hotspur (2008\u20132012)",
+        description: "Harry Redknapp era & UCL run at White Hart Lane",
+        answers: [
+          ["Gareth Bale", 18, "Tottenham (2008\u20132012) & Real Madrid (2013\u20132022)", ["bale"]],
+          ["Harry Kane", 32, "Tottenham Hotspur (2011\u20132012)", ["kane"]],
+          ["Rafael van der Vaart", 48, "Tottenham Hotspur (2010\u20132012)", ["van der vaart"]],
+          ["Peter Crouch", 52, "Tottenham Hotspur (2009\u20132011)", ["crouch"]],
+          ["Jermain Defoe", 50, "Tottenham Hotspur (2009\u20132012)", ["defoe"]],
+          ["Robbie Keane", 56, "Tottenham Hotspur (2009\u20132011)", ["robbie keane"]]
+        ]
+      },
+      {
+        label: "Real Madrid (2012\u20132025)",
+        description: "Six-time Champions League midfield icon",
+        answers: [
+          ["Cristiano Ronaldo", 10, "Real Madrid (2012\u20132018)", ["cr7", "ronaldo"]],
+          ["Toni Kroos", 12, "Real Madrid (2014\u20132024)", ["kroos"]],
+          ["Casemiro", 16, "Real Madrid (2013\u20132022)", ["casemiro"]],
+          ["Karim Benzema", 16, "Real Madrid (2012\u20132023)", ["benzema"]],
+          ["Sergio Ramos", 18, "Real Madrid (2012\u20132021)", ["ramos"]],
+          ["Kylian Mbapp\xE9", 20, "Real Madrid (2024\u20132025)", ["mbappe", "kylian mbappe"]],
+          ["Jude Bellingham", 22, "Real Madrid (2023\u20132025)", ["bellingham"]],
+          ["Vin\xEDcius Jr", 22, "Real Madrid (2018\u20132025)", ["vinicius", "vini jr"]]
+        ]
+      },
+      {
+        label: "Croatia (2006\u2013)",
+        description: "2018 World Cup finalists & 2022 bronze medallists",
+        answers: [
+          ["Ivan Rakiti\u0107", 26, "Croatia (2007\u20132019)", ["rakitic"]],
+          ["Mateo Kova\u010Di\u0107", 24, "Real Madrid & Croatia", ["kovacic"]],
+          ["Mario Mand\u017Euki\u0107", 32, "Dinamo Zagreb (2007\u20132008) & Croatia", ["mandzukic"]],
+          ["Ivan Peri\u0161i\u0107", 30, "Croatia (2011\u2013)", ["perisic"]],
+          ["Jo\u0161ko Gvardiol", 34, "Croatia (2021\u2013)", ["gvardiol"]],
+          ["Marcelo Brozovi\u0107", 36, "Croatia (2014\u20132024)", ["brozovic"]]
+        ]
+      }
+    ]
+  },
+  // #4 — Played with Kevin De Bruyne
+  {
+    id: "cur-rare-135",
+    topic: "Played with Kevin De Bruyne",
+    prompt: "Name a player who played alongside Kevin De Bruyne at club or international level.",
+    criteria: "Shared a senior squad with Kevin De Bruyne at Genk, Chelsea, Werder Bremen, VfL Wolfsburg, Manchester City, Napoli, or Belgium (excluding De Bruyne himself).",
+    hint: "From Haaland, Ag\xFCero, Foden, and Salah (briefly at Chelsea!) to Wolfsburg\u2019s Bas Dost & Peri\u0161i\u0107, Werder Bremen\u2019s Arnautovi\u0107, and Genk\u2019s Jelle Vossen.",
+    difficulty: 2,
+    note: "Validated via Genk / Chelsea / Werder Bremen / Wolfsburg / Man City / Napoli / Belgium roster overlap + historical registry.",
+    explanation: "De Bruyne\u2019s path through Belgium, Germany, England, and Italy overlaps with surprising teammates like Mohamed Salah at Chelsea, Marko Arnautovi\u0107 at Werder Bremen, and Bas Dost at Wolfsburg.",
+    validationRule: {
+      id: "teammate_kevin_de_bruyne",
+      label: "Roster Overlap: Genk \xB7 Chelsea \xB7 Werder Bremen \xB7 Wolfsburg \xB7 Man City \xB7 Napoli \xB7 Belgium",
+      tags: ["teammate", "played-with", "kevin-de-bruyne"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Genk (2008\u20132012)",
+        description: "Breakthrough title in Belgium",
+        answers: [
+          ["Thibaut Courtois", 24, "Genk (2009\u20132011) & Belgium", ["courtois"]],
+          ["Christian Benteke", 54, "Genk & Belgium (2010\u20132022)", ["benteke"]],
+          ["Jelle Vossen", 86, "Genk (2009\u20132012) & Belgium", ["vossen"]],
+          ["Elyaniv Barda", 100, "Genk (2008\u20132012)", ["barda"]]
+        ]
+      },
+      {
+        label: "Chelsea (2012\u20132014)",
+        description: "Brief Stamford Bridge spell",
+        answers: [
+          ["Eden Hazard", 16, "Chelsea (2013) & Belgium", ["hazard"]],
+          ["Mohamed Salah", 34, "Chelsea (Jan 2014 overlap)", ["salah", "mo salah"]],
+          ["Frank Lampard", 36, "Chelsea (2013\u20132014)", ["lampard"]],
+          ["John Terry", 36, "Chelsea (2013\u20132014)", ["terry"]],
+          ["Juan Mata", 42, "Chelsea (2013\u20132014)", ["mata"]],
+          ["Petr \u010Cech", 40, "Chelsea (2013\u20132014)", ["cech"]]
+        ]
+      },
+      {
+        label: "Werder Bremen & Wolfsburg (2012\u201315)",
+        description: "Bundesliga breakout & Player of the Year season",
+        answers: [
+          ["Ivan Peri\u0161i\u0107", 40, "VfL Wolfsburg (2014\u20132015)", ["perisic"]],
+          ["Bas Dost", 62, "VfL Wolfsburg (2014\u20132015)", ["dost"]],
+          ["Naldo", 64, "VfL Wolfsburg (2014\u20132015)"],
+          ["Andr\xE9 Sch\xFCrrle", 52, "Chelsea (2013) & Wolfsburg (2015)", ["schurrle"]],
+          ["Marko Arnautovi\u0107", 58, "Werder Bremen (2012\u20132013)", ["arnautovic"]],
+          ["Sokratis Papastathopoulos", 66, "Werder Bremen (2012\u20132013)", ["sokratis"]]
+        ]
+      },
+      {
+        label: "Manchester City (2015\u20132025)",
+        description: "Six Premier League titles & the 2023 treble",
+        answers: [
+          ["Erling Haaland", 12, "Man City (2022\u20132025)", ["haaland"]],
+          ["Sergio Ag\xFCero", 16, "Man City (2015\u20132021)", ["aguero", "kun aguero"]],
+          ["David Silva", 22, "Man City (2015\u20132020)", ["david silva"]],
+          ["Phil Foden", 18, "Man City (2017\u20132025)", ["foden"]],
+          ["Rodri", 20, "Man City (2019\u20132025)", ["rodri"]],
+          ["Bernardo Silva", 22, "Man City (2017\u20132025)", ["bernardo"]],
+          ["Vincent Kompany", 24, "Man City (2015\u20132019) & Belgium", ["kompany"]]
+        ]
+      },
+      {
+        label: "Belgium (2010\u2013)",
+        description: "Red Devils Golden Generation",
+        answers: [
+          ["Romelu Lukaku", 20, "Chelsea & Belgium", ["lukaku"]],
+          ["J\xE9r\xE9my Doku", 26, "Man City (2023\u20132025) & Belgium", ["doku"]],
+          ["Leandro Trossard", 38, "Belgium (2020\u2013)", ["trossard"]],
+          ["Jan Vertonghen", 44, "Belgium (2010\u20132024)", ["vertonghen"]],
+          ["Toby Alderweireld", 44, "Belgium (2010\u20132022)", ["alderweireld"]],
+          ["Axel Witsel", 46, "Belgium (2010\u20132024)", ["witsel"]]
+        ]
+      }
+    ]
+  },
+  // #5 — Played with Kylian Mbappé
+  {
+    id: "cur-rare-136",
+    topic: "Played with Kylian Mbapp\xE9",
+    prompt: "Name a player who played alongside Kylian Mbapp\xE9 at club or international level.",
+    criteria: "Shared a senior squad with Kylian Mbapp\xE9 at AS Monaco, Paris Saint-Germain, Real Madrid, or France (excluding Mbapp\xE9 himself).",
+    hint: "Obvious picks are Messi, Neymar, Bellingham, Vin\xEDcius, and Griezmann\u2014deeper picks live in Monaco 2016\u201317 (Falcao, Fabinho, Glik, Toulalan, Val\xE8re Germain).",
+    difficulty: 1,
+    note: "Validated via AS Monaco / PSG / Real Madrid / France roster overlap + historical registry.",
+    explanation: "Before turning 28, Mbapp\xE9 already played alongside Messi, Neymar, Ramos, Modri\u0107, Bellingham, Vin\xEDcius Jr, Benzema, and Monaco\u2019s 2016\u201317 title heroes.",
+    validationRule: {
+      id: "teammate_kylian_mbappe",
+      label: "Roster Overlap: AS Monaco \xB7 PSG \xB7 Real Madrid \xB7 France",
+      tags: ["teammate", "played-with", "kylian-mbappe"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "AS Monaco (2015\u20132017)",
+        description: "2016\u201317 Ligue 1 champions & UCL semi-finalists",
+        answers: [
+          ["Bernardo Silva", 30, "AS Monaco (2015\u20132017)", ["bernardo"]],
+          ["Radamel Falcao", 38, "AS Monaco (2016\u20132017)", ["falcao"]],
+          ["Fabinho", 40, "AS Monaco (2015\u20132017)", ["fabinho"]],
+          ["Jo\xE3o Moutinho", 48, "AS Monaco (2015\u20132017)", ["moutinho"]],
+          ["Kamil Glik", 68, "AS Monaco (2016\u20132017)", ["glik"]],
+          ["Val\xE8re Germain", 74, "AS Monaco (2016\u20132017)", ["germain"]],
+          ["J\xE9r\xE9my Toulalan", 100, "AS Monaco (2015\u20132016)", ["toulalan"]]
+        ]
+      },
+      {
+        label: "Paris Saint-Germain (2017\u20132024)",
+        description: "Club all-time top scorer era in Paris",
+        answers: [
+          ["Lionel Messi", 10, "PSG (2021\u20132023)", ["messi"]],
+          ["Neymar", 12, "PSG (2017\u20132023)", ["neymar jr"]],
+          ["Sergio Ramos", 22, "PSG (2021\u20132023)", ["ramos"]],
+          ["Edinson Cavani", 28, "PSG (2017\u20132020)", ["cavani"]],
+          ["\xC1ngel Di Mar\xEDa", 26, "PSG (2017\u20132022)", ["di maria"]],
+          ["Achraf Hakimi", 24, "PSG (2021\u20132024)", ["hakimi"]],
+          ["Gianluigi Buffon", 30, "PSG (2018\u20132019)", ["buffon"]],
+          ["Ousmane Demb\xE9l\xE9", 20, "PSG (2023\u20132024) & France", ["dembele"]]
+        ]
+      },
+      {
+        label: "Real Madrid (2024\u2013)",
+        description: "Santiago Bernab\xE9u Gal\xE1ctico chapter",
+        answers: [
+          ["Vin\xEDcius Jr", 14, "Real Madrid (2024\u2013)", ["vinicius", "vini jr"]],
+          ["Jude Bellingham", 16, "Real Madrid (2024\u2013)", ["bellingham"]],
+          ["Luka Modri\u0107", 20, "Real Madrid (2024\u20132025)", ["modric"]],
+          ["Rodrygo", 22, "Real Madrid (2024\u2013)"],
+          ["Federico Valverde", 24, "Real Madrid (2024\u2013)", ["valverde"]],
+          ["Thibaut Courtois", 26, "Real Madrid (2024\u2013)", ["courtois"]],
+          ["Arda G\xFCler", 28, "Real Madrid (2024\u2013)", ["guler", "arda guler"]]
+        ]
+      },
+      {
+        label: "France (2017\u2013)",
+        description: "2018 World Cup winners & 2022 finalists",
+        answers: [
+          ["Antoine Griezmann", 18, "France (2017\u20132024)", ["griezmann"]],
+          ["Karim Benzema", 20, "France (2021\u20132022)", ["benzema"]],
+          ["Paul Pogba", 22, "France (2017\u20132022)", ["pogba"]],
+          ["N\u2019Golo Kant\xE9", 26, "France (2017\u2013)", ["kante"]],
+          ["Olivier Giroud", 28, "France (2017\u20132024)", ["giroud"]],
+          ["Hugo Lloris", 30, "France (2017\u20132022)", ["lloris"]]
+        ]
+      }
+    ]
+  },
+  // #6 — Played with Neymar
+  {
+    id: "cur-rare-137",
+    topic: "Played with Neymar",
+    prompt: "Name a player who played alongside Neymar at club or international level.",
+    criteria: "Shared a senior squad with Neymar at Santos, Barcelona, Paris Saint-Germain, Al-Hilal, or Brazil (excluding Neymar himself).",
+    hint: "From Messi, Su\xE1rez, and Mbapp\xE9 to Al-Hilal signings (Mitrovi\u0107, Koulibaly, Bounou) and Santos 2009\u201313 stars like Ganso, Elano, Edu Dracena, and Arouca.",
+    difficulty: 1,
+    note: "Validated via Santos / Barcelona / PSG / Al-Hilal / Brazil roster overlap + historical registry.",
+    explanation: "Neymar bridged the MSN era at Barcelona, Paris\u2019s superstar project, Saudi Pro League\u2019s Al-Hilal, two spells at Santos, and over a decade as Brazil\u2019s talisman.",
+    validationRule: {
+      id: "teammate_neymar",
+      label: "Roster Overlap: Santos \xB7 Barcelona \xB7 PSG \xB7 Al-Hilal \xB7 Brazil",
+      tags: ["teammate", "played-with", "neymar"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Santos (2009\u201313 & 2025\u2013)",
+        description: "Vila Belmiro breakout & Libertadores triumph",
+        answers: [
+          ["Paulo Henrique Ganso", 44, "Santos (2009\u20132012) & Brazil", ["ganso"]],
+          ["Alex Sandro", 42, "Santos (2010\u20132011) & Brazil", ["alex sandro"]],
+          ["Danilo", 38, "Santos (2011) & Brazil", ["danilo"]],
+          ["Elano", 56, "Santos (2011\u20132012) & Brazil"],
+          ["Robinho", 48, "Santos (2010) & Brazil"],
+          ["Edu Dracena", 74, "Santos (2009\u20132013)"],
+          ["Arouca", 78, "Santos (2010\u20132013)"],
+          ["Rafael Cabral", 100, "Santos (2010\u20132013)", ["rafael cabral"]]
+        ]
+      },
+      {
+        label: "Barcelona (2013\u20132017)",
+        description: "The MSN treble years",
+        answers: [
+          ["Lionel Messi", 10, "Barcelona (2013\u20132017) & PSG (2021\u20132023)", ["messi"]],
+          ["Luis Su\xE1rez", 14, "Barcelona (2014\u20132017)", ["suarez"]],
+          ["Andr\xE9s Iniesta", 20, "Barcelona (2013\u20132017)", ["iniesta"]],
+          ["Xavi Hern\xE1ndez", 22, "Barcelona (2013\u20132015)", ["xavi"]],
+          ["Sergio Busquets", 24, "Barcelona (2013\u20132017)", ["busquets"]],
+          ["Ivan Rakiti\u0107", 32, "Barcelona (2014\u20132017)", ["rakitic"]],
+          ["Jordi Alba", 28, "Barcelona (2013\u20132017)", ["alba"]]
+        ]
+      },
+      {
+        label: "Paris Saint-Germain (2017\u20132023)",
+        description: "World-record \u20AC222m Paris chapter",
+        answers: [
+          ["Kylian Mbapp\xE9", 12, "PSG (2017\u20132023)", ["mbappe", "kylian mbappe"]],
+          ["Sergio Ramos", 26, "PSG (2021\u20132023)", ["ramos"]],
+          ["Edinson Cavani", 30, "PSG (2017\u20132020)", ["cavani"]],
+          ["Marco Verratti", 32, "PSG (2017\u20132023)", ["verratti"]],
+          ["Thiago Silva", 26, "PSG (2017\u20132020) & Brazil", ["thiago silva"]],
+          ["Marquinhos", 28, "PSG (2017\u20132023) & Brazil", ["marquinhos"]]
+        ]
+      },
+      {
+        label: "Al-Hilal (2023\u20132025)",
+        description: "Riyadh spell alongside European imports",
+        answers: [
+          ["Kalidou Koulibaly", 44, "Al-Hilal (2023\u20132025)", ["koulibaly"]],
+          ["Aleksandar Mitrovi\u0107", 46, "Al-Hilal (2023\u20132025)", ["mitrovic"]],
+          ["Yassine Bounou", 48, "Al-Hilal (2023\u20132025)", ["bono", "bounou"]],
+          ["R\xFAben Neves", 46, "Al-Hilal (2023\u20132025)", ["ruben neves"]],
+          ["Malcom", 50, "Al-Hilal (2023\u20132025)"],
+          ["Salem Al-Dawsari", 64, "Al-Hilal (2023\u20132025)", ["al dawsari"]]
+        ]
+      },
+      {
+        label: "Brazil (2010\u2013)",
+        description: "Sele\xE7\xE3o all-time top scorer era",
+        answers: [
+          ["Vin\xEDcius Jr", 20, "Brazil (2019\u2013)", ["vinicius", "vini jr"]],
+          ["Rodrygo", 26, "Brazil (2019\u2013)"],
+          ["Alisson", 28, "Brazil (2015\u2013)", ["alisson becker"]],
+          ["Casemiro", 26, "Brazil (2011\u2013)"],
+          ["Philippe Coutinho", 28, "Brazil (2010\u20132022)", ["coutinho"]],
+          ["Richarlison", 36, "Brazil (2018\u2013)"]
+        ]
+      }
+    ]
+  },
+  // #7 — Played with Zinédine Zidane
+  {
+    id: "cur-rare-138",
+    topic: "Played with Zin\xE9dine Zidane",
+    prompt: "Name a player who played alongside Zin\xE9dine Zidane at club or international level.",
+    criteria: "Shared a senior squad with Zin\xE9dine Zidane at AS Cannes, Bordeaux, Juventus, Real Madrid, or France (excluding Zidane himself).",
+    hint: "Think Gal\xE1cticos (R9, Beckham, Figo, Ramos), Juventus icons (Del Piero, Davids, Inzaghi), France \u201998/\u201906 stars, or AS Cannes deep cuts like Franck Durix.",
+    difficulty: 2,
+    note: "Validated via Cannes / Bordeaux / Juventus / Real Madrid / France roster overlap + historical registry.",
+    explanation: "Zidane\u2019s playing timeline connects late-80s French Riviera club AS Cannes to Bordeaux\u2019s UEFA Cup finalists, Lippi\u2019s Juventus, Real Madrid\u2019s Gal\xE1cticos, and France\u2019s golden era.",
+    validationRule: {
+      id: "teammate_zinedine_zidane",
+      label: "Roster Overlap: Cannes \xB7 Bordeaux \xB7 Juventus \xB7 Real Madrid \xB7 France",
+      tags: ["teammate", "played-with", "zinedine-zidane"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "AS Cannes (1989\u20131992)",
+        description: "Zidane\u2019s first senior club on the C\xF4te d\u2019Azur",
+        answers: [
+          ["Luis Fern\xE1ndez", 74, "AS Cannes (1989\u20131992)", ["luis fernandez"]],
+          ["Aljo\u0161a Asanovi\u0107", 90, "AS Cannes (1991\u20131992)", ["asanovic"]],
+          ["Franck Durix", 96, "AS Cannes (1989\u20131992)", ["durix"]],
+          ["Jean-Luc Sassus", 100, "AS Cannes (1989\u20131992)", ["sassus"]]
+        ]
+      },
+      {
+        label: "Bordeaux (1992\u20131996)",
+        description: "Run to the 1996 UEFA Cup Final",
+        answers: [
+          ["Bixente Lizarazu", 42, "Bordeaux (1992\u20131996) & France", ["lizarazu"]],
+          ["Christophe Dugarry", 48, "Bordeaux (1992\u20131996) & France", ["dugarry"]],
+          ["Sylvain Wiltord", 52, "Bordeaux & France (1999\u20132006)", ["wiltord"]],
+          ["Richard Witschge", 80, "Bordeaux (1993\u20131996)", ["witschge"]],
+          ["Ga\xEBtan Huard", 86, "Bordeaux (1992\u20131996)", ["huard"]]
+        ]
+      },
+      {
+        label: "Juventus (1996\u20132001)",
+        description: "Two Serie A titles & two UCL finals in Turin",
+        answers: [
+          ["Alessandro Del Piero", 26, "Juventus (1996\u20132001)", ["del piero"]],
+          ["Edgar Davids", 34, "Juventus (1997\u20132001)", ["davids"]],
+          ["Filippo Inzaghi", 36, "Juventus (1997\u20132001)", ["inzaghi"]],
+          ["Didier Deschamps", 34, "Juventus (1996\u20131999) & France", ["deschamps"]],
+          ["David Trezeguet", 32, "Juventus (2000\u20132001) & France", ["trezeguet"]],
+          ["Edwin van der Sar", 38, "Juventus (1999\u20132001)", ["van der sar"]],
+          ["Antonio Conte", 42, "Juventus (1996\u20132001)", ["conte"]]
+        ]
+      },
+      {
+        label: "Real Madrid (2001\u20132006)",
+        description: "The original Gal\xE1cticos era",
+        answers: [
+          ["Ronaldo Naz\xE1rio", 14, "Real Madrid (2002\u20132006)", ["r9", "ronaldo nazario"]],
+          ["David Beckham", 18, "Real Madrid (2003\u20132006)", ["beckham"]],
+          ["Lu\xEDs Figo", 20, "Real Madrid (2001\u20132005)", ["figo"]],
+          ["Roberto Carlos", 22, "Real Madrid (2001\u20132006)", ["roberto carlos"]],
+          ["Ra\xFAl", 24, "Real Madrid (2001\u20132006)", ["raul"]],
+          ["Iker Casillas", 24, "Real Madrid (2001\u20132006)", ["casillas"]],
+          ["Sergio Ramos", 26, "Real Madrid (2005\u20132006)", ["ramos"]]
+        ]
+      },
+      {
+        label: "France (1994\u20132006)",
+        description: "1998 World Cup, Euro 2000 & 2006 Final",
+        answers: [
+          ["Thierry Henry", 16, "France (1997\u20132006)", ["henry"]],
+          ["Patrick Vieira", 28, "France (1997\u20132006)", ["vieira"]],
+          ["Lilian Thuram", 30, "France (1994\u20132006)", ["thuram"]],
+          ["Franck Rib\xE9ry", 32, "France (2006)", ["ribery"]],
+          ["Fabien Barthez", 36, "France (1994\u20132006)", ["barthez"]],
+          ["Claude Mak\xE9l\xE9l\xE9", 34, "Real Madrid & France", ["makelele"]]
+        ]
+      }
+    ]
+  },
+  // #8 — Played with Zlatan Ibrahimović
+  {
+    id: "cur-rare-139",
+    topic: "Played with Zlatan Ibrahimovi\u0107",
+    prompt: "Name a player who played alongside Zlatan Ibrahimovi\u0107 at club or international level.",
+    criteria: "Shared a senior squad with Zlatan Ibrahimovi\u0107 at Malm\xF6 FF, Ajax, Juventus, Inter Milan, Barcelona, AC Milan, PSG, Man Utd, LA Galaxy, or Sweden (excluding Zlatan himself).",
+    hint: "One of the widest teammate webs in football history\u2014from Messi, Beckham, Rooney, and Buffon to Maxwell (4 clubs together!), Ashley Cole at LA Galaxy, and Malm\xF6 1999\u20132001 veterans.",
+    difficulty: 1,
+    note: "Validated via Malm\xF6 / Ajax / Juventus / Inter / Barcelona / AC Milan / PSG / Man Utd / LA Galaxy / Sweden overlap + historical registry.",
+    explanation: "Ten teams across seven countries means Zlatan played with icons in virtually every major league\u2014including sharing four separate clubs with Brazilian full-back Maxwell.",
+    validationRule: {
+      id: "teammate_zlatan_ibrahimovic",
+      label: "Roster Overlap: Malm\xF6 \xB7 Ajax \xB7 Juventus \xB7 Inter \xB7 Bar\xE7a \xB7 Milan \xB7 PSG \xB7 Man Utd \xB7 LA Galaxy \xB7 Sweden",
+      tags: ["teammate", "played-with", "zlatan-ibrahimovic"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Malm\xF6 FF & Ajax (1999\u20132004)",
+        description: "Early breakout in Sweden and Amsterdam",
+        answers: [
+          ["Jonnie Fedel", 100, "Malm\xF6 FF (1999\u20132001)", ["fedel"]],
+          ["Daniel Majstorovi\u0107", 86, "Malm\xF6 FF (2000\u20132001) & Sweden", ["majstorovic"]],
+          ["Niklas Skoog", 90, "Malm\xF6 FF (2001)", ["skoog"]],
+          ["Wesley Sneijder", 36, "Ajax (2002\u20132004)", ["sneijder"]],
+          ["Rafael van der Vaart", 42, "Ajax (2001\u20132004)", ["van der vaart"]],
+          ["Jari Litmanen", 56, "Ajax (2002\u20132004)", ["litmanen"]]
+        ]
+      },
+      {
+        label: "Juventus & Inter Milan (2004\u20132009)",
+        description: "Five dominant Serie A years",
+        answers: [
+          ["Gianluigi Buffon", 28, "Juventus (2004\u20132006)", ["buffon"]],
+          ["Alessandro Del Piero", 28, "Juventus (2004\u20132006)", ["del piero"]],
+          ["Fabio Cannavaro", 34, "Juventus (2004\u20132006)", ["cannavaro"]],
+          ["Javier Zanetti", 34, "Inter Milan (2006\u20132009)", ["zanetti"]],
+          ["Lu\xEDs Figo", 34, "Inter Milan (2006\u20132009)", ["figo"]],
+          ["Mario Balotelli", 34, "Inter Milan (2007\u20132009)", ["balotelli"]],
+          ["Maxwell", 42, "Ajax, Inter, Barcelona & PSG", ["maxwell"]]
+        ]
+      },
+      {
+        label: "Barcelona (2009\u20132010)",
+        description: "Single La Liga-winning season at Camp Nou",
+        answers: [
+          ["Lionel Messi", 10, "Barcelona (2009\u20132010)", ["messi"]],
+          ["Xavi Hern\xE1ndez", 20, "Barcelona (2009\u20132010)", ["xavi"]],
+          ["Andr\xE9s Iniesta", 20, "Barcelona (2009\u20132010)", ["iniesta"]],
+          ["Thierry Henry", 22, "Barcelona (2009\u20132010)", ["henry"]],
+          ["Sergio Busquets", 24, "Barcelona (2009\u20132010)", ["busquets"]]
+        ]
+      },
+      {
+        label: "AC Milan (2010\u201312 & 2020\u201323)",
+        description: "Two Scudetto-winning spells with the Rossoneri",
+        answers: [
+          ["Ronaldinho", 22, "AC Milan (2010)", ["ronaldinho gaucho"]],
+          ["Andrea Pirlo", 26, "AC Milan (2010\u20132011)", ["pirlo"]],
+          ["Olivier Giroud", 28, "AC Milan (2021\u20132023)", ["giroud"]],
+          ["Rafael Le\xE3o", 24, "AC Milan (2020\u20132023)", ["leao", "rafael leao"]],
+          ["Theo Hern\xE1ndez", 30, "AC Milan (2020\u20132023)", ["theo"]],
+          ["Sandro Tonali", 36, "AC Milan (2020\u20132023)", ["tonali"]]
+        ]
+      },
+      {
+        label: "PSG (2012\u20132016)",
+        description: "Four consecutive Ligue 1 crowns",
+        answers: [
+          ["Thiago Silva", 24, "AC Milan (2010\u20132012) & PSG (2012\u20132016)", ["thiago silva"]],
+          ["David Beckham", 24, "PSG (2013)", ["beckham"]],
+          ["Edinson Cavani", 26, "PSG (2013\u20132016)", ["cavani"]],
+          ["\xC1ngel Di Mar\xEDa", 26, "PSG (2015\u20132016)", ["di maria"]],
+          ["Marco Verratti", 30, "PSG (2012\u20132016)", ["verratti"]]
+        ]
+      },
+      {
+        label: "Man Utd (2016\u201318), LA Galaxy (2018\u201319) & Sweden",
+        description: "Old Trafford, MLS & international legend",
+        answers: [
+          ["Paul Pogba", 20, "Man Utd (2016\u20132018)", ["pogba"]],
+          ["Wayne Rooney", 22, "Man Utd (2016\u20132017)", ["rooney"]],
+          ["Marcus Rashford", 28, "Man Utd (2016\u20132018)", ["rashford"]],
+          ["Ashley Cole", 42, "LA Galaxy (2018)", ["ashley cole"]],
+          ["Giovani dos Santos", 54, "LA Galaxy (2018)", ["dos santos"]],
+          ["Romain Alessandrini", 74, "LA Galaxy (2018\u20132019)", ["alessandrini"]],
+          ["Henrik Larsson", 44, "Sweden (2001\u20132009)", ["larsson"]],
+          ["Freddie Ljungberg", 46, "Sweden (2001\u20132008)", ["ljungberg"]]
+        ]
+      }
+    ]
+  },
+  // #9 — Played with Sergio Ramos
+  {
+    id: "cur-rare-140",
+    topic: "Played with Sergio Ramos",
+    prompt: "Name a player who played alongside Sergio Ramos at club or international level.",
+    criteria: "Shared a senior squad with Sergio Ramos at Sevilla, Real Madrid, Paris Saint-Germain, or Spain (excluding Ramos himself).",
+    hint: "Unique perk: Ramos played with Ronaldo, Messi, Zidane, Neymar, AND Mbapp\xE9! Dig deep with Sevilla 2004\u201305 teammates like Pablo Alfaro, Javi Navarro, or Renato.",
+    difficulty: 2,
+    note: "Validated via Sevilla / Real Madrid / PSG / Spain roster overlap + historical registry.",
+    explanation: "Few defenders ever share a pitch with Cristiano Ronaldo, Lionel Messi, Zin\xE9dine Zidane, Neymar, Kylian Mbapp\xE9, Xavi, and Iniesta\u2014plus two separate spells at boyhood club Sevilla.",
+    validationRule: {
+      id: "teammate_sergio_ramos",
+      label: "Roster Overlap: Sevilla \xB7 Real Madrid \xB7 PSG \xB7 Spain",
+      tags: ["teammate", "played-with", "sergio-ramos"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "Sevilla (2004\u201305 & 2023\u201324)",
+        description: "Boyhood breakthrough & emotional return",
+        answers: [
+          ["Jes\xFAs Navas", 40, "Sevilla (2004\u201305, 2023\u201324) & Spain", ["jesus navas"]],
+          ["Dani Alves", 36, "Sevilla (2004\u20132005)", ["alves"]],
+          ["Ivan Rakiti\u0107", 44, "Sevilla (2023\u20132024)", ["rakitic"]],
+          ["Julio Baptista", 58, "Sevilla (2004\u20132005) & Real Madrid", ["baptista"]],
+          ["Renato", 84, "Sevilla (2004\u20132005)"],
+          ["Javi Navarro", 88, "Sevilla (2004\u20132005)", ["javi navarro"]],
+          ["Pablo Alfaro", 100, "Sevilla (2004\u20132005)", ["alfaro"]]
+        ]
+      },
+      {
+        label: "Real Madrid (2005\u20132021)",
+        description: "16 seasons & 4 Champions League trophies",
+        answers: [
+          ["Cristiano Ronaldo", 10, "Real Madrid (2009\u20132018)", ["cr7", "ronaldo"]],
+          ["Karim Benzema", 16, "Real Madrid (2009\u20132021)", ["benzema"]],
+          ["Luka Modri\u0107", 18, "Real Madrid (2012\u20132021)", ["modric"]],
+          ["Toni Kroos", 20, "Real Madrid (2014\u20132021)", ["kroos"]],
+          ["Zin\xE9dine Zidane", 22, "Real Madrid (2005\u20132006)", ["zidane"]],
+          ["Marcelo", 22, "Real Madrid (2007\u20132021)", ["marcelo"]],
+          ["Iker Casillas", 20, "Real Madrid (2005\u20132015) & Spain", ["casillas"]],
+          ["David Beckham", 28, "Real Madrid (2005\u20132007)", ["beckham"]]
+        ]
+      },
+      {
+        label: "Paris Saint-Germain (2021\u20132023)",
+        description: "Two Ligue 1 titles alongside MNM",
+        answers: [
+          ["Lionel Messi", 12, "PSG (2021\u20132023)", ["messi"]],
+          ["Neymar", 16, "PSG (2021\u20132023)", ["neymar jr"]],
+          ["Kylian Mbapp\xE9", 18, "PSG (2021\u20132023)", ["mbappe"]],
+          ["Achraf Hakimi", 28, "PSG (2021\u20132023)", ["hakimi"]],
+          ["Gianluigi Donnarumma", 30, "PSG (2021\u20132023)", ["donnarumma"]]
+        ]
+      },
+      {
+        label: "Spain (2005\u20132021)",
+        description: "2010 World Cup & back-to-back Euro winners",
+        answers: [
+          ["Xavi Hern\xE1ndez", 20, "Spain (2005\u20132014)", ["xavi"]],
+          ["Andr\xE9s Iniesta", 20, "Spain (2006\u20132018)", ["iniesta"]],
+          ["Gerard Piqu\xE9", 20, "Spain (2009\u20132018)", ["pique"]],
+          ["Sergio Busquets", 24, "Spain (2009\u20132021)", ["busquets"]],
+          ["Fernando Torres", 28, "Spain (2005\u20132014)", ["torres"]],
+          ["David Villa", 30, "Spain (2005\u20132017)", ["villa"]]
+        ]
+      }
+    ]
+  },
+  // #10 — Played with Virgil van Dijk
+  {
+    id: "cur-rare-141",
+    topic: "Played with Virgil van Dijk",
+    prompt: "Name a player who played alongside Virgil van Dijk at club or international level.",
+    criteria: "Shared a senior squad with Virgil van Dijk at FC Groningen, Celtic, Southampton, Liverpool, or the Netherlands (excluding van Dijk himself).",
+    hint: "From Salah, Man\xE9, Alisson, and Robben to Southampton (Ward-Prowse, Pell\xE8, Tadi\u0107), Celtic (Scott Brown, Samaras, Wanyama), and Groningen (Tadi\u0107, Kosti\u0107, Luciano).",
+    difficulty: 2,
+    note: "Validated via Groningen / Celtic / Southampton / Liverpool / Netherlands roster overlap + historical registry.",
+    explanation: "Van Dijk\u2019s steady climb from Eredivisie side Groningen through Celtic and Southampton to Anfield captaincy connects cult favorites in Scotland and the south coast with Premier League champions.",
+    validationRule: {
+      id: "teammate_virgil_van_dijk",
+      label: "Roster Overlap: Groningen \xB7 Celtic \xB7 Southampton \xB7 Liverpool \xB7 Netherlands",
+      tags: ["teammate", "played-with", "virgil-van-dijk"]
+    },
+    acceptedAnswers: [],
+    groups: [
+      {
+        label: "FC Groningen (2011\u20132013)",
+        description: "Early Eredivisie years in the north",
+        answers: [
+          ["Du\u0161an Tadi\u0107", 46, "Groningen (2011\u20132012) & Southampton (2015\u20132018)", ["tadic", "dusan tadic"]],
+          ["Filip Kosti\u0107", 68, "Groningen (2012\u20132013)", ["kostic"]],
+          ["Leandro Bacuna", 82, "Groningen (2011\u20132013)", ["bacuna"]],
+          ["Tim Matav\u017E", 88, "Groningen (2011)", ["matavz"]],
+          ["Luciano", 100, "Groningen (2011\u20132013)"]
+        ]
+      },
+      {
+        label: "Celtic (2013\u20132015)",
+        description: "Two Scottish Premiership titles at Parkhead",
+        answers: [
+          ["Scott Brown", 58, "Celtic (2013\u20132015)"],
+          ["Georgios Samaras", 68, "Celtic (2013\u20132014)", ["samaras"]],
+          ["Leigh Griffiths", 72, "Celtic (2014\u20132015)", ["griffiths"]],
+          ["Kris Commons", 74, "Celtic (2013\u20132015)", ["commons"]],
+          ["Jason Denayer", 74, "Celtic (2014\u20132015)", ["denayer"]],
+          ["Fraser Forster", 62, "Celtic (2013\u20132014) & Southampton", ["forster"]]
+        ]
+      },
+      {
+        label: "Southampton (2015\u20132018)",
+        description: "Breakout Premier League years on the south coast",
+        answers: [
+          ["Sadio Man\xE9", 16, "Southampton (2015\u20132016) & Liverpool (2018\u20132022)", ["mane"]],
+          ["James Ward-Prowse", 48, "Southampton (2015\u20132018)", ["ward prowse", "jwp"]],
+          ["Pierre-Emile H\xF8jbjerg", 52, "Southampton (2016\u20132018)", ["hojbjerg"]],
+          ["Jos\xE9 Fonte", 54, "Southampton (2015\u20132017)", ["fonte"]],
+          ["Victor Wanyama", 56, "Celtic & Southampton (2015\u20132016)", ["wanyama"]],
+          ["Graziano Pell\xE8", 62, "Southampton (2015\u20132016)", ["pelle"]]
+        ]
+      },
+      {
+        label: "Liverpool (2018\u2013)",
+        description: "Champions League & Premier League captaincy",
+        answers: [
+          ["Mohamed Salah", 10, "Liverpool (2018\u2013)", ["salah", "mo salah"]],
+          ["Alisson", 18, "Liverpool (2018\u2013)", ["alisson becker"]],
+          ["Trent Alexander-Arnold", 16, "Liverpool (2018\u20132025)", ["trent", "taa"]],
+          ["Roberto Firmino", 22, "Liverpool (2018\u20132023)", ["firmino"]],
+          ["Jordan Henderson", 26, "Liverpool (2018\u20132023)", ["henderson"]],
+          ["Andrew Robertson", 24, "Liverpool (2018\u2013)", ["robertson", "robbo"]],
+          ["Alexis Mac Allister", 26, "Liverpool (2023\u2013)", ["mac allister"]]
+        ]
+      },
+      {
+        label: "Netherlands (2015\u2013)",
+        description: "Oranje captain across Euros & World Cups",
+        answers: [
+          ["Frenkie de Jong", 24, "Netherlands (2018\u2013)", ["de jong"]],
+          ["Memphis Depay", 28, "Netherlands (2015\u2013)", ["depay", "memphis"]],
+          ["Cody Gakpo", 22, "Liverpool (2023\u2013) & Netherlands", ["gakpo"]],
+          ["Arjen Robben", 32, "Netherlands (2015\u20132017)", ["robben"]],
+          ["Wesley Sneijder", 34, "Netherlands (2015\u20132018)", ["sneijder"]],
+          ["Robin van Persie", 36, "Netherlands (2015)", ["van persie", "rvp"]]
+        ]
+      }
+    ]
+  }
+];
+
 // src/data/rareCallBank.ts
-var RARE_CALL_BANK_ENTRIES = [
+function normalizePromptDedupKey(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function dedupeRareCallByIdAndPrompt(items) {
+  const seenIds = /* @__PURE__ */ new Set();
+  const seenPrompts = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const item of items) {
+    const idKey = item.id.trim().toLowerCase();
+    const promptKey = normalizePromptDedupKey(item.prompt);
+    if (!idKey || seenIds.has(idKey) || promptKey && seenPrompts.has(promptKey)) {
+      continue;
+    }
+    seenIds.add(idKey);
+    if (promptKey) seenPrompts.add(promptKey);
+    result.push(item);
+  }
+  return result;
+}
+var RARE_CALL_BANK_ENTRIES = dedupeRareCallByIdAndPrompt([
   ...RARE_CALL_ENTRIES_PART_1,
   ...RARE_CALL_ENTRIES_PART_2,
-  ...RARE_CALL_ENTRIES_PART_3
-];
-var RARE_CALL_BANK = RARE_CALL_BANK_ENTRIES.map(buildRareCallQuestion);
+  ...RARE_CALL_ENTRIES_PART_3,
+  ...RARE_CALL_RULE_ENTRIES,
+  ...RARE_CALL_TEAMMATE_ENTRIES
+]);
+var RARE_CALL_BANK = dedupeRareCallByIdAndPrompt(
+  RARE_CALL_BANK_ENTRIES.map(buildRareCallQuestion)
+);
 
 // src/data/trueFalseBank.ts
 var EXTRA_TRUE_FALSE_BANK = [
@@ -19011,6 +20501,13 @@ var RAW_CLUB_LOGOS = {
     shortCode: "CHA",
     primaryColor: "#111827",
     accentColor: "#FFFFFF"
+  },
+  "club-brugge": {
+    displayName: "Club Brugge",
+    logoUrl: null,
+    shortCode: "BRU",
+    primaryColor: "#0056A3",
+    accentColor: "#111827"
   },
   genk: {
     displayName: "Genk",
@@ -20667,6 +22164,556 @@ function pickBatchFromCycle(sortedItems, batchSize, scope, dateKey, idOf) {
   return currentBatch;
 }
 
+// src/utils/sound.ts
+var DEFAULT_AUDIO_MIXER_SETTINGS = {
+  masterVolume: 100,
+  sfxVolume: 100,
+  ambienceVolume: 100,
+  masterMuted: false,
+  sfxMuted: false,
+  ambienceMuted: false
+};
+function clampVolume(value) {
+  if (!Number.isFinite(value)) return 100;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+function sanitizeAudioMixerSettings(raw) {
+  return {
+    masterVolume: typeof raw?.masterVolume === "number" ? clampVolume(raw.masterVolume) : DEFAULT_AUDIO_MIXER_SETTINGS.masterVolume,
+    sfxVolume: typeof raw?.sfxVolume === "number" ? clampVolume(raw.sfxVolume) : DEFAULT_AUDIO_MIXER_SETTINGS.sfxVolume,
+    ambienceVolume: typeof raw?.ambienceVolume === "number" ? clampVolume(raw.ambienceVolume) : DEFAULT_AUDIO_MIXER_SETTINGS.ambienceVolume,
+    masterMuted: Boolean(raw?.masterMuted),
+    sfxMuted: Boolean(raw?.sfxMuted),
+    ambienceMuted: Boolean(raw?.ambienceMuted)
+  };
+}
+function isMasterEffectivelyMuted(settings) {
+  return settings.masterMuted || settings.masterVolume <= 0;
+}
+function getEffectiveChannelGain(settings, channel) {
+  if (isMasterEffectivelyMuted(settings)) return 0;
+  const master = clampVolume(settings.masterVolume) / 100;
+  if (channel === "sfx") {
+    if (settings.sfxMuted || settings.sfxVolume <= 0) return 0;
+    return master * (clampVolume(settings.sfxVolume) / 100);
+  }
+  if (settings.ambienceMuted || settings.ambienceVolume <= 0) return 0;
+  return master * (clampVolume(settings.ambienceVolume) / 100);
+}
+var SoundEffects = class {
+  constructor() {
+    this.ctx = null;
+    this.sfxBus = null;
+    this.ambienceBus = null;
+    this.settings = { ...DEFAULT_AUDIO_MIXER_SETTINGS };
+    this.ambienceNodes = null;
+    this.ambienceWanted = false;
+  }
+  getSettings() {
+    return { ...this.settings };
+  }
+  setSettings(next) {
+    this.settings = sanitizeAudioMixerSettings(next);
+    this.syncChannelBusGains();
+    const ambienceGain = getEffectiveChannelGain(this.settings, "ambience");
+    if (ambienceGain <= 0) {
+      this.stopAmbienceOnly();
+    } else if (this.ambienceWanted && !this.ambienceNodes) {
+      this.startStadiumAmbience();
+    }
+  }
+  /** Legacy compatibility helper mapped to the master mute toggle. */
+  setEnabled(value) {
+    this.setSettings({
+      ...this.settings,
+      masterMuted: !value
+    });
+  }
+  syncChannelBusGains() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sfxGain = getEffectiveChannelGain(this.settings, "sfx");
+    const ambienceGain = getEffectiveChannelGain(this.settings, "ambience");
+    if (this.sfxBus) {
+      this.sfxBus.gain.cancelScheduledValues(now);
+      this.sfxBus.gain.setTargetAtTime(sfxGain, now, 0.02);
+    }
+    if (this.ambienceBus) {
+      this.ambienceBus.gain.cancelScheduledValues(now);
+      this.ambienceBus.gain.setTargetAtTime(ambienceGain, now, 0.03);
+    }
+  }
+  ensureContext() {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (!this.sfxBus) {
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.setValueAtTime(
+        getEffectiveChannelGain(this.settings, "sfx"),
+        this.ctx.currentTime
+      );
+      this.sfxBus.connect(this.ctx.destination);
+    }
+    if (!this.ambienceBus) {
+      this.ambienceBus = this.ctx.createGain();
+      this.ambienceBus.gain.setValueAtTime(
+        getEffectiveChannelGain(this.settings, "ambience"),
+        this.ctx.currentTime
+      );
+      this.ambienceBus.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") {
+      void this.ctx.resume();
+    }
+    return { ctx: this.ctx, sfxBus: this.sfxBus, ambienceBus: this.ambienceBus };
+  }
+  getChannelOutput(channel) {
+    if (getEffectiveChannelGain(this.settings, channel) <= 0) return null;
+    const graph = this.ensureContext();
+    if (!graph) return null;
+    return {
+      ctx: graph.ctx,
+      output: channel === "sfx" ? graph.sfxBus : graph.ambienceBus
+    };
+  }
+  createNoiseBuffer(ctx, seconds, warm = false) {
+    const sampleRate = ctx.sampleRate;
+    const length = Math.floor(sampleRate * seconds);
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      if (warm) {
+        lastOut = (lastOut + 0.024 * white) / 1.024;
+        data[i] = lastOut * 2.8;
+      } else {
+        data[i] = white;
+      }
+    }
+    if (warm && length > 4096) {
+      const fadeSamples = Math.min(2048, Math.floor(length * 0.08));
+      for (let i = 0; i < fadeSamples; i++) {
+        const t = i / fadeSamples;
+        const startVal = data[i];
+        const endVal = data[length - fadeSamples + i];
+        data[i] = startVal * t + endVal * (1 - t);
+      }
+    }
+    return buffer;
+  }
+  /** Channel: ambience — continuous evening stadium wind/breeze loop. */
+  startStadiumAmbience() {
+    this.ambienceWanted = true;
+    const channel = this.getChannelOutput("ambience");
+    if (!channel || this.ambienceNodes) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    const windBuffer = this.createNoiseBuffer(ctx, 6, true);
+    const source = ctx.createBufferSource();
+    source.buffer = windBuffer;
+    source.loop = true;
+    const windBandpass = ctx.createBiquadFilter();
+    windBandpass.type = "bandpass";
+    windBandpass.frequency.setValueAtTime(175, now);
+    windBandpass.Q.setValueAtTime(0.85, now);
+    const windLowpass = ctx.createBiquadFilter();
+    windLowpass.type = "lowpass";
+    windLowpass.frequency.setValueAtTime(340, now);
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(1e-4, now);
+    masterGain.gain.linearRampToValueAtTime(0.032, now + 1.1);
+    const filterLfo = ctx.createOscillator();
+    filterLfo.type = "sine";
+    filterLfo.frequency.setValueAtTime(0.11, now);
+    const filterLfoDepth = ctx.createGain();
+    filterLfoDepth.gain.setValueAtTime(68, now);
+    filterLfo.connect(filterLfoDepth);
+    filterLfoDepth.connect(windBandpass.frequency);
+    const ampLfo = ctx.createOscillator();
+    ampLfo.type = "sine";
+    ampLfo.frequency.setValueAtTime(0.075, now);
+    const ampLfoDepth = ctx.createGain();
+    ampLfoDepth.gain.setValueAtTime(0.011, now);
+    ampLfo.connect(ampLfoDepth);
+    ampLfoDepth.connect(masterGain.gain);
+    source.connect(windBandpass);
+    windBandpass.connect(windLowpass);
+    windLowpass.connect(masterGain);
+    masterGain.connect(output);
+    source.start(now);
+    filterLfo.start(now);
+    ampLfo.start(now);
+    this.ambienceNodes = { source, filterLfo, ampLfo, masterGain };
+  }
+  stopAmbienceOnly() {
+    if (!this.ambienceNodes || !this.ctx) {
+      this.ambienceNodes = null;
+      return;
+    }
+    const { source, filterLfo, ampLfo, masterGain } = this.ambienceNodes;
+    this.ambienceNodes = null;
+    try {
+      const now = this.ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(Math.max(1e-4, masterGain.gain.value), now);
+      masterGain.gain.exponentialRampToValueAtTime(1e-4, now + 0.28);
+      source.stop(now + 0.31);
+      filterLfo.stop(now + 0.31);
+      ampLfo.stop(now + 0.31);
+    } catch {
+    }
+  }
+  stopStadiumAmbience() {
+    this.ambienceWanted = false;
+    this.stopAmbienceOnly();
+  }
+  /**
+   * Kick impact, ball flight whoosh/shimmer, and landing chime route to `sfx`.
+   * Stadium touchdown crowd swell routes to `ambience`.
+   */
+  playKickAndFlight(distanceMeters, totalDurationMs = 2400, impactDelayMs = 624) {
+    const hasSfx = getEffectiveChannelGain(this.settings, "sfx") > 0;
+    const hasAmbience = getEffectiveChannelGain(this.settings, "ambience") > 0;
+    if (!hasSfx && !hasAmbience) return;
+    const graph = this.ensureContext();
+    if (!graph) return;
+    const { ctx, sfxBus, ambienceBus } = graph;
+    const now = ctx.currentTime;
+    const totalSec = Math.max(1, totalDurationMs / 1e3);
+    const impactDelaySec = Math.min(totalSec * 0.5, Math.max(0, impactDelayMs / 1e3));
+    const impactTime = now + impactDelaySec;
+    const flightSec = Math.max(0.7, totalSec - impactDelaySec);
+    const powerRatio = Math.min(1, Math.max(0.1, distanceMeters / 100));
+    const landTime = now + totalSec * 0.94;
+    if (hasSfx) {
+      if (impactDelaySec > 0.15) {
+        const stepTime = now + impactDelaySec * 0.35;
+        const stepBuf = this.createNoiseBuffer(ctx, 0.08, true);
+        const stepSrc = ctx.createBufferSource();
+        stepSrc.buffer = stepBuf;
+        const stepFilter = ctx.createBiquadFilter();
+        stepFilter.type = "lowpass";
+        stepFilter.frequency.setValueAtTime(620, stepTime);
+        const stepGain = ctx.createGain();
+        stepGain.gain.setValueAtTime(1e-4, stepTime);
+        stepGain.gain.linearRampToValueAtTime(0.055, stepTime + 0.015);
+        stepGain.gain.exponentialRampToValueAtTime(1e-3, stepTime + 0.075);
+        stepSrc.connect(stepFilter);
+        stepFilter.connect(stepGain);
+        stepGain.connect(sfxBus);
+        stepSrc.start(stepTime);
+        stepSrc.stop(stepTime + 0.08);
+      }
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = "sine";
+      subOsc.frequency.setValueAtTime(126 + powerRatio * 18, impactTime);
+      subOsc.frequency.exponentialRampToValueAtTime(34, impactTime + 0.16);
+      subGain.gain.setValueAtTime(1e-4, impactTime);
+      subGain.gain.linearRampToValueAtTime(0.28 + powerRatio * 0.06, impactTime + 6e-3);
+      subGain.gain.exponentialRampToValueAtTime(1e-3, impactTime + 0.18);
+      subOsc.connect(subGain);
+      subGain.connect(sfxBus);
+      subOsc.start(impactTime);
+      subOsc.stop(impactTime + 0.19);
+      const bodyOsc = ctx.createOscillator();
+      const bodyFilter = ctx.createBiquadFilter();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = "triangle";
+      bodyOsc.frequency.setValueAtTime(215 + powerRatio * 35, impactTime);
+      bodyOsc.frequency.exponentialRampToValueAtTime(66, impactTime + 0.1);
+      bodyFilter.type = "lowpass";
+      bodyFilter.frequency.setValueAtTime(360, impactTime);
+      bodyGain.gain.setValueAtTime(1e-4, impactTime);
+      bodyGain.gain.linearRampToValueAtTime(0.15, impactTime + 5e-3);
+      bodyGain.gain.exponentialRampToValueAtTime(1e-3, impactTime + 0.11);
+      bodyOsc.connect(bodyFilter);
+      bodyFilter.connect(bodyGain);
+      bodyGain.connect(sfxBus);
+      bodyOsc.start(impactTime);
+      bodyOsc.stop(impactTime + 0.12);
+      const snapBuf = this.createNoiseBuffer(ctx, 0.045, false);
+      const snapSrc = ctx.createBufferSource();
+      snapSrc.buffer = snapBuf;
+      const snapFilter = ctx.createBiquadFilter();
+      snapFilter.type = "bandpass";
+      snapFilter.frequency.setValueAtTime(1750 + powerRatio * 450, impactTime);
+      snapFilter.Q.setValueAtTime(1.7, impactTime);
+      const snapGain = ctx.createGain();
+      snapGain.gain.setValueAtTime(0.16 + powerRatio * 0.05, impactTime);
+      snapGain.gain.exponentialRampToValueAtTime(1e-3, impactTime + 0.038);
+      snapSrc.connect(snapFilter);
+      snapFilter.connect(snapGain);
+      snapGain.connect(sfxBus);
+      snapSrc.start(impactTime);
+      snapSrc.stop(impactTime + 0.045);
+      const whooshStart = impactTime + 0.015;
+      const whooshBuf = this.createNoiseBuffer(ctx, flightSec + 0.12, false);
+      const whooshSrc = ctx.createBufferSource();
+      whooshSrc.buffer = whooshBuf;
+      const whooshFilter = ctx.createBiquadFilter();
+      whooshFilter.type = "bandpass";
+      whooshFilter.Q.setValueAtTime(2.2, whooshStart);
+      const peakWhooshFreq = 660 + powerRatio * 1240;
+      const apexTime = whooshStart + flightSec * 0.42;
+      whooshFilter.frequency.setValueAtTime(240, whooshStart);
+      whooshFilter.frequency.exponentialRampToValueAtTime(peakWhooshFreq, apexTime);
+      whooshFilter.frequency.exponentialRampToValueAtTime(320, whooshStart + flightSec);
+      const whooshGain = ctx.createGain();
+      const peakWhooshGain = 0.032 + powerRatio * 0.052;
+      whooshGain.gain.setValueAtTime(1e-4, whooshStart);
+      whooshGain.gain.linearRampToValueAtTime(peakWhooshGain, whooshStart + flightSec * 0.24);
+      whooshGain.gain.exponentialRampToValueAtTime(1e-3, whooshStart + flightSec);
+      whooshSrc.connect(whooshFilter);
+      whooshFilter.connect(whooshGain);
+      whooshGain.connect(sfxBus);
+      whooshSrc.start(whooshStart);
+      whooshSrc.stop(whooshStart + flightSec + 0.05);
+      const shimmerOsc = ctx.createOscillator();
+      const shimmerFilter = ctx.createBiquadFilter();
+      const shimmerGain = ctx.createGain();
+      shimmerOsc.type = "sine";
+      const shimmerStartFreq = 260 + powerRatio * 60;
+      const shimmerPeakFreq = 410 + powerRatio * 520;
+      shimmerOsc.frequency.setValueAtTime(shimmerStartFreq, whooshStart);
+      shimmerOsc.frequency.exponentialRampToValueAtTime(
+        shimmerPeakFreq,
+        whooshStart + flightSec * 0.72
+      );
+      shimmerOsc.frequency.exponentialRampToValueAtTime(
+        shimmerPeakFreq * 0.86,
+        whooshStart + flightSec
+      );
+      shimmerFilter.type = "lowpass";
+      shimmerFilter.frequency.setValueAtTime(1200, whooshStart);
+      shimmerGain.gain.setValueAtTime(1e-4, whooshStart);
+      shimmerGain.gain.linearRampToValueAtTime(
+        0.016 + powerRatio * 0.022,
+        whooshStart + flightSec * 0.35
+      );
+      shimmerGain.gain.exponentialRampToValueAtTime(8e-4, whooshStart + flightSec);
+      shimmerOsc.connect(shimmerFilter);
+      shimmerFilter.connect(shimmerGain);
+      shimmerGain.connect(sfxBus);
+      shimmerOsc.start(whooshStart);
+      shimmerOsc.stop(whooshStart + flightSec + 0.04);
+      const notes = distanceMeters >= 99 ? [523.25, 659.25, 783.99, 1174.66] : distanceMeters >= 80 ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, landTime + idx * 0.045);
+        gain.gain.setValueAtTime(0.052, landTime + idx * 0.045);
+        gain.gain.exponentialRampToValueAtTime(1e-3, landTime + idx * 0.045 + 0.28);
+        osc.connect(gain);
+        gain.connect(sfxBus);
+        osc.start(landTime + idx * 0.045);
+        osc.stop(landTime + idx * 0.045 + 0.3);
+      });
+    }
+    if (hasAmbience) {
+      const swellStart = impactTime + flightSec * 0.55;
+      const swellDur = 1.25;
+      const swellBuf = this.createNoiseBuffer(ctx, swellDur, true);
+      const swellSrc = ctx.createBufferSource();
+      swellSrc.buffer = swellBuf;
+      const swellFilter = ctx.createBiquadFilter();
+      swellFilter.type = "bandpass";
+      swellFilter.Q.setValueAtTime(0.75, swellStart);
+      swellFilter.frequency.setValueAtTime(340, swellStart);
+      swellFilter.frequency.linearRampToValueAtTime(520 + powerRatio * 340, landTime);
+      swellFilter.frequency.linearRampToValueAtTime(360, swellStart + swellDur);
+      const swellGain = ctx.createGain();
+      const peakSwellGain = 0.03 + powerRatio * 0.06;
+      swellGain.gain.setValueAtTime(1e-4, swellStart);
+      swellGain.gain.linearRampToValueAtTime(peakSwellGain, landTime + 0.05);
+      swellGain.gain.exponentialRampToValueAtTime(8e-4, swellStart + swellDur);
+      swellSrc.connect(swellFilter);
+      swellFilter.connect(swellGain);
+      swellGain.connect(ambienceBus);
+      swellSrc.start(swellStart);
+      swellSrc.stop(swellStart + swellDur + 0.02);
+    }
+  }
+  /** Channel: sfx — UI clicks, button taps, and slot interactions. */
+  playTap() {
+    const channel = this.getChannelOutput("sfx");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(1e-3, ctx.currentTime + 0.055);
+    osc.connect(gain);
+    gain.connect(output);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.06);
+  }
+  /** Channel: sfx — correct answer cue. */
+  playCorrect() {
+    const channel = this.getChannelOutput("sfx");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+      gain.gain.setValueAtTime(0.07, now + idx * 0.055);
+      gain.gain.exponentialRampToValueAtTime(1e-3, now + idx * 0.055 + 0.2);
+      osc.connect(gain);
+      gain.connect(output);
+      osc.start(now + idx * 0.055);
+      osc.stop(now + idx * 0.055 + 0.21);
+    });
+  }
+  /** Channel: sfx — wrong answer cue. */
+  playWrong() {
+    const channel = this.getChannelOutput("sfx");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.18);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(1e-3, now + 0.2);
+    osc.connect(gain);
+    gain.connect(output);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+  scheduleWhistleBlast(ctx, output, startTime, durationSec, peakGain = 0.048) {
+    const endTime = startTime + durationSec;
+    const blastBus = ctx.createGain();
+    blastBus.gain.setValueAtTime(1e-4, startTime);
+    blastBus.gain.linearRampToValueAtTime(peakGain, startTime + 0.02);
+    blastBus.gain.setValueAtTime(peakGain * 0.92, Math.max(startTime + 0.024, endTime - 0.04));
+    blastBus.gain.exponentialRampToValueAtTime(6e-4, endTime);
+    const oscA = ctx.createOscillator();
+    oscA.type = "sine";
+    oscA.frequency.setValueAtTime(2520, startTime);
+    oscA.frequency.exponentialRampToValueAtTime(2710, startTime + 0.024);
+    oscA.frequency.setValueAtTime(2710, Math.max(startTime + 0.028, endTime - 0.045));
+    oscA.frequency.exponentialRampToValueAtTime(2580, endTime);
+    const oscB = ctx.createOscillator();
+    oscB.type = "triangle";
+    oscB.frequency.setValueAtTime(2760, startTime);
+    oscB.frequency.exponentialRampToValueAtTime(2950, startTime + 0.024);
+    oscB.frequency.setValueAtTime(2950, Math.max(startTime + 0.028, endTime - 0.045));
+    oscB.frequency.exponentialRampToValueAtTime(2820, endTime);
+    const oscBGain = ctx.createGain();
+    oscBGain.gain.setValueAtTime(0.48, startTime);
+    const peaLfo = ctx.createOscillator();
+    peaLfo.type = "sine";
+    peaLfo.frequency.setValueAtTime(41, startTime);
+    const pitchTrillDepth = ctx.createGain();
+    pitchTrillDepth.gain.setValueAtTime(72, startTime);
+    peaLfo.connect(pitchTrillDepth);
+    pitchTrillDepth.connect(oscA.frequency);
+    pitchTrillDepth.connect(oscB.frequency);
+    const ampTrillDepth = ctx.createGain();
+    ampTrillDepth.gain.setValueAtTime(peakGain * 0.22, startTime);
+    peaLfo.connect(ampTrillDepth);
+    ampTrillDepth.connect(blastBus.gain);
+    const toneFilter = ctx.createBiquadFilter();
+    toneFilter.type = "lowpass";
+    toneFilter.frequency.setValueAtTime(4400, startTime);
+    oscA.connect(toneFilter);
+    oscB.connect(oscBGain);
+    oscBGain.connect(toneFilter);
+    toneFilter.connect(blastBus);
+    const airBuf = this.createNoiseBuffer(ctx, durationSec + 0.04, false);
+    const airSrc = ctx.createBufferSource();
+    airSrc.buffer = airBuf;
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = "bandpass";
+    airFilter.frequency.setValueAtTime(2800, startTime);
+    airFilter.Q.setValueAtTime(1.8, startTime);
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.24, startTime);
+    airSrc.connect(airFilter);
+    airFilter.connect(airGain);
+    airGain.connect(blastBus);
+    blastBus.connect(output);
+    const echoes = [
+      [0.09, 1650, 0.2],
+      [0.21, 1100, 0.11],
+      [0.35, 780, 0.05]
+    ];
+    echoes.forEach(([delaySec, cutoffHz, echoGainVal]) => {
+      const delay = ctx.createDelay(0.5);
+      delay.delayTime.setValueAtTime(delaySec, startTime);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(cutoffHz, startTime);
+      const eg = ctx.createGain();
+      eg.gain.setValueAtTime(echoGainVal, startTime);
+      blastBus.connect(delay);
+      delay.connect(lp);
+      lp.connect(eg);
+      eg.connect(output);
+    });
+    oscA.start(startTime);
+    oscB.start(startTime);
+    peaLfo.start(startTime);
+    airSrc.start(startTime);
+    oscA.stop(endTime + 0.02);
+    oscB.stop(endTime + 0.02);
+    peaLfo.stop(endTime + 0.02);
+    airSrc.stop(endTime + 0.02);
+  }
+  /** Channel: ambience — referee kickoff whistle with stadium grandstand echo. */
+  playKickoffWhistle() {
+    const channel = this.getChannelOutput("ambience");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    this.scheduleWhistleBlast(ctx, output, now + 0.02, 0.44, 0.048);
+  }
+  /** Channel: ambience — triple full-time referee whistle with stadium echo. */
+  playFullTimeWhistle() {
+    const channel = this.getChannelOutput("ambience");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    this.scheduleWhistleBlast(ctx, output, now + 0.03, 0.16, 0.045);
+    this.scheduleWhistleBlast(ctx, output, now + 0.29, 0.16, 0.045);
+    this.scheduleWhistleBlast(ctx, output, now + 0.56, 0.54, 0.052);
+  }
+  /** Channel: sfx — celebratory full-time chord. */
+  playFullTime() {
+    const channel = this.getChannelOutput("sfx");
+    if (!channel) return;
+    const { ctx, output } = channel;
+    const now = ctx.currentTime;
+    [587.33, 739.99, 880, 1174.66].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+      gain.gain.setValueAtTime(0.06, now + idx * 0.07);
+      gain.gain.exponentialRampToValueAtTime(1e-3, now + idx * 0.07 + 0.28);
+      osc.connect(gain);
+      gain.connect(output);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 0.3);
+    });
+  }
+};
+var soundFX = new SoundEffects();
+
 // src/utils/storage.ts
 var EMPTY_MODE_BEST = {
   bestScore: 0,
@@ -20681,10 +22728,27 @@ var DEFAULT_MODE_BESTS = {
   club_trail: { ...EMPTY_MODE_BEST },
   career_trail: { ...EMPTY_MODE_BEST }
 };
+function getCryptoRandomInt(maxExclusive) {
+  if (!Number.isFinite(maxExclusive) || maxExclusive <= 1) return 0;
+  const upper = Math.floor(maxExclusive);
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+    const buffer = new Uint32Array(1);
+    const maxUint32PlusOne = 4294967296;
+    const limit = Math.floor(maxUint32PlusOne / upper) * upper;
+    let value = 0;
+    do {
+      cryptoApi.getRandomValues(buffer);
+      value = buffer[0];
+    } while (value >= limit);
+    return value % upper;
+  }
+  return Math.floor(Math.random() * upper);
+}
 function fisherYatesShuffle(items) {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = getCryptoRandomInt(i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -20694,9 +22758,24 @@ var GUEST_SEEN_IDS_PREFIX = "goalline_guest_seen_ids_v1_";
 function normalizeSeenModeKey(modeKey) {
   return modeKey.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
 }
-function loadSeenQuestionIds(modeKey) {
+function loadSeenQuestionIds(modeKey, options) {
   const cleanKey = normalizeSeenModeKey(modeKey);
+  const persistLocalForGuest = Boolean(options?.persistLocalForGuest);
   if (isGuestOrUnauthenticated()) {
+    if (persistLocalForGuest) {
+      try {
+        if (typeof localStorage !== "undefined") {
+          const rawLocal = localStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
+          if (rawLocal) {
+            const parsed = JSON.parse(rawLocal);
+            if (Array.isArray(parsed)) {
+              return parsed.filter((x) => typeof x === "string");
+            }
+          }
+        }
+      } catch {
+      }
+    }
     try {
       if (typeof sessionStorage !== "undefined") {
         const raw = sessionStorage.getItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`);
@@ -20722,11 +22801,20 @@ function loadSeenQuestionIds(modeKey) {
     return [];
   }
 }
-function saveSeenQuestionIds(modeKey, ids) {
+function saveSeenQuestionIds(modeKey, ids, options) {
   const cleanKey = normalizeSeenModeKey(modeKey);
+  const persistLocalForGuest = Boolean(options?.persistLocalForGuest);
   const deduped = Array.from(new Set(ids.filter((id) => typeof id === "string" && id.length > 0)));
   if (isGuestOrUnauthenticated()) {
     setGuestMemoryValue(`guest_seen_${cleanKey}`, deduped);
+    if (persistLocalForGuest) {
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
+        }
+      } catch {
+      }
+    }
     try {
       if (typeof sessionStorage !== "undefined") {
         sessionStorage.setItem(`${GUEST_SEEN_IDS_PREFIX}${cleanKey}`, JSON.stringify(deduped));
@@ -20744,10 +22832,24 @@ function saveSeenQuestionIds(modeKey, ids) {
   }
 }
 function pickUnseenWithCycle(params) {
-  const { items, count, modeKey, getId } = params;
+  const {
+    items,
+    count,
+    modeKey,
+    getId,
+    recentWindowRatio,
+    persistLocalForGuest = false
+  } = params;
   if (items.length === 0 || count <= 0) return [];
   const targetCount = Math.min(count, items.length);
-  const seenSet = new Set(loadSeenQuestionIds(modeKey));
+  const validIdSet = new Set(items.map(getId));
+  const rawSeen = loadSeenQuestionIds(modeKey, { persistLocalForGuest }).filter(
+    (id) => validIdSet.has(id)
+  );
+  const hasRollingWindow = typeof recentWindowRatio === "number" && recentWindowRatio > 0 && recentWindowRatio < 1;
+  const maxRecentQueue = hasRollingWindow ? Math.max(targetCount * 2, Math.min(items.length - targetCount, Math.round(items.length * recentWindowRatio))) : Infinity;
+  const trimmedSeen = hasRollingWindow && maxRecentQueue > 0 && rawSeen.length > maxRecentQueue ? rawSeen.slice(-maxRecentQueue) : rawSeen;
+  const seenSet = new Set(trimmedSeen);
   const unseen = [];
   const seen = [];
   for (const item of items) {
@@ -20759,14 +22861,19 @@ function pickUnseenWithCycle(params) {
   }
   if (unseen.length >= targetCount) {
     const picked2 = fisherYatesShuffle(unseen).slice(0, targetCount);
-    saveSeenQuestionIds(modeKey, [...seenSet, ...picked2.map(getId)]);
+    const mergedQueue = Array.from(/* @__PURE__ */ new Set([...trimmedSeen, ...picked2.map(getId)]));
+    const nextQueue = hasRollingWindow && maxRecentQueue > 0 && mergedQueue.length > maxRecentQueue ? mergedQueue.slice(-maxRecentQueue) : mergedQueue;
+    saveSeenQuestionIds(modeKey, nextQueue, { persistLocalForGuest });
     return picked2;
   }
   const pickedUnseen = fisherYatesShuffle(unseen);
   const needed = targetCount - pickedUnseen.length;
-  const overflow = fisherYatesShuffle(seen).slice(0, needed);
+  const immediatePrevSet = new Set(rawSeen.slice(-targetCount));
+  const olderSeen = seen.filter((item) => !immediatePrevSet.has(getId(item)));
+  const fallbackPool = olderSeen.length >= needed ? olderSeen : seen;
+  const overflow = fisherYatesShuffle(fallbackPool).slice(0, needed);
   const picked = fisherYatesShuffle([...pickedUnseen, ...overflow]);
-  saveSeenQuestionIds(modeKey, picked.map(getId));
+  saveSeenQuestionIds(modeKey, picked.map(getId), { persistLocalForGuest });
   return picked;
 }
 
@@ -21229,7 +23336,7 @@ var LEGACY_CURATED_RARE_CALL = [
     explanation: "Real Madrid and Liverpool are tap-ins, while Feyenoord (1970), Hamburger SV (1983), Steaua Bucharest (1986), and Red Star Belgrade (1991) are elite deep shouts."
   }
 ];
-var CURATED_RARE_CALL = [
+var CURATED_RARE_CALL = dedupeRareCallByIdAndPrompt([
   ...LEGACY_CURATED_RARE_CALL.map((q) => ({
     ...q,
     validAnswers: q.validAnswers.map((ans) => ({
@@ -21240,7 +23347,7 @@ var CURATED_RARE_CALL = [
   })),
   ...RARE_CALL_BANK,
   ...buildSharedPoolRareCallQuestions()
-].map(syncRareCallWithSharedPlayers);
+]).map(syncRareCallWithSharedPlayers);
 var LEGACY_CURATED_TRUE_FALSE = [
   {
     id: "cur-tf-1",
@@ -21676,7 +23783,14 @@ function buildCuratedMatch(mode, recentPrompts = []) {
     return pickFresh(CURATED_CHRONOLOGY, 5, "chronology").map(shuffleChronologyItems);
   }
   if (mode === "rare_call") {
-    return pickFresh(CURATED_RARE_CALL, 5, "rare_call");
+    return pickUnseenWithCycle({
+      items: CURATED_RARE_CALL,
+      count: 5,
+      modeKey: "rare_call",
+      getId: (q) => q.id,
+      recentWindowRatio: 0.4,
+      persistLocalForGuest: true
+    });
   }
   if (mode === "true_false") {
     return pickFresh(CURATED_TRUE_FALSE, 10, "true_false");
@@ -21687,7 +23801,14 @@ function buildCuratedMatch(mode, recentPrompts = []) {
   if (mode === "career_trail") {
     return buildDailyCareerTrailMatch();
   }
-  return pickFresh(CURATED_RARE_CALL, 5, "rare_call");
+  return pickUnseenWithCycle({
+    items: CURATED_RARE_CALL,
+    count: 5,
+    modeKey: "rare_call",
+    getId: (q) => q.id,
+    recentWindowRatio: 0.4,
+    persistLocalForGuest: true
+  });
 }
 function buildDailyClubTrailMatch(dateKey = getCurrentCetDateKey()) {
   const sortedPool = [...CURATED_CLUB_TRAIL].sort((a, b) => a.id.localeCompare(b.id));
@@ -22279,6 +24400,33 @@ var VALID_MODES = [
 var VALID_FEEDBACK_TYPES = ["bug", "suggestion", "question"];
 var FEEDBACK_COOLDOWN_MS = 2e4;
 var feedbackCooldownByIp = /* @__PURE__ */ new Map();
+var AI_RATE_WINDOW_MS = 6e4;
+var MATCH_GEN_MAX_PER_WINDOW = 12;
+var PLAYER_LOOKUP_MAX_PER_WINDOW = 20;
+var rateBuckets = /* @__PURE__ */ new Map();
+function isRateLimited(key, maxRequests, windowMs) {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const recent = (rateBuckets.get(key) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= maxRequests) {
+    rateBuckets.set(key, recent);
+    const oldest = recent[0] ?? now;
+    return Math.max(1, Math.ceil((oldest + windowMs - now) / 1e3));
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+  if (rateBuckets.size > 1e3) {
+    for (const [bucketKey, timestamps] of rateBuckets.entries()) {
+      const active = timestamps.filter((ts) => ts > cutoff);
+      if (active.length === 0) {
+        rateBuckets.delete(bucketKey);
+      } else {
+        rateBuckets.set(bucketKey, active);
+      }
+    }
+  }
+  return null;
+}
 var FEEDBACK_TYPE_TITLES = {
   bug: "Bug Report",
   suggestion: "Feature / UX Suggestion",
@@ -22305,16 +24453,36 @@ function sanitizeSingleLine(value, maxLen) {
 }
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "1mb" }));
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    next();
+  });
+  app.use(express.json({ limit: "100kb" }));
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, service: "goalline" });
   });
   app.post("/api/match/generate", async (req, res) => {
     try {
+      const clientIp = req.ip || "unknown";
+      const retryAfter = isRateLimited(
+        `match:${clientIp}`,
+        MATCH_GEN_MAX_PER_WINDOW,
+        AI_RATE_WINDOW_MS
+      );
+      if (retryAfter !== null) {
+        res.setHeader("Retry-After", String(retryAfter));
+        return res.status(429).json({
+          error: `Too many match requests. Please wait ${retryAfter}s and try again.`,
+          retryAfterSeconds: retryAfter
+        });
+      }
       const requestedMode = req.body?.mode;
       const mode = VALID_MODES.includes(requestedMode) ? requestedMode : "rare_call";
-      const recentPrompts = Array.isArray(req.body?.recentPrompts) ? req.body.recentPrompts.filter((p) => typeof p === "string") : [];
+      const recentPrompts = Array.isArray(req.body?.recentPrompts) ? req.body.recentPrompts.filter((p) => typeof p === "string").map((p) => sanitizeSingleLine(p, 160)).filter(Boolean).slice(-15) : [];
       const result = await generateMatchQuestions(mode, recentPrompts);
       res.json({
         matchId: `match-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -22324,12 +24492,26 @@ async function startServer() {
         rateLimitedUntil: result.rateLimitedUntil
       });
     } catch (error) {
-      console.error("Error generating match:", error);
+      console.error("Error generating match:", error instanceof Error ? error.message : "Unknown error");
       res.status(500).json({ error: "Unable to prepare matchday questions right now." });
     }
   });
   app.post("/api/player/lookup", async (req, res) => {
     try {
+      const clientIp = req.ip || "unknown";
+      const retryAfter = isRateLimited(
+        `player:${clientIp}`,
+        PLAYER_LOOKUP_MAX_PER_WINDOW,
+        AI_RATE_WINDOW_MS
+      );
+      if (retryAfter !== null) {
+        res.setHeader("Retry-After", String(retryAfter));
+        return res.status(429).json({
+          ok: false,
+          fallback: true,
+          error: `Rate limit reached. Please wait ${retryAfter}s.`
+        });
+      }
       const playerName = sanitizeSingleLine(req.body?.playerName, 80);
       const rawYear = Number(req.body?.year);
       const year = Number.isInteger(rawYear) && rawYear >= 2024 && rawYear <= 2030 ? rawYear : 2026;
@@ -22380,8 +24562,8 @@ async function startServer() {
           }
         }
       }
-      const botToken = (process.env.TELEGRAM_BOT_TOKEN || process.env.VITE_TELEGRAM_BOT_TOKEN || "").trim();
-      const chatId = (process.env.TELEGRAM_CHAT_ID || process.env.VITE_TELEGRAM_CHAT_ID || "").trim();
+      const botToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+      const chatId = (process.env.TELEGRAM_CHAT_ID || "").trim();
       if (!botToken || !chatId) {
         return res.status(503).json({
           error: "Feedback delivery is not configured yet. Please use Email directly or try again later."
