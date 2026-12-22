@@ -3,7 +3,7 @@ name: Sync Players from API-Football
 on:
   schedule:
     - cron: '0 4 * * *' # каждый день в 04:00 UTC
-  workflow_dispatch: # можно запускать вручную кнопкой
+  workflow_dispatch:
 
 jobs:
   sync:
@@ -13,10 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm install @supabase/supabase-js
+      - name: Install Supabase client in temp dir
+        run: npm --prefix /tmp/sync-deps install --no-save @supabase/supabase-js
       - name: Run sync script
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          NODE_PATH: /tmp/sync-deps/node_modules
         run: node scripts/sync-players.mjs
