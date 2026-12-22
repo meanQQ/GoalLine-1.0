@@ -10,6 +10,28 @@
 
 BEGIN;
 
+-- Safely add any missing columns without touching existing data or RLS policies:
+ALTER TABLE public.players
+  ADD COLUMN IF NOT EXISTS name text,
+  ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT ARRAY[]::text[],
+  ADD COLUMN IF NOT EXISTS birth_date date,
+  ADD COLUMN IF NOT EXISTS current_club text,
+  ADD COLUMN IF NOT EXISTS team text,
+  ADD COLUMN IF NOT EXISTS team_country text,
+  ADD COLUMN IF NOT EXISTS team_continent text,
+  ADD COLUMN IF NOT EXISTS country text,
+  ADD COLUMN IF NOT EXISTS country_continent text,
+  ADD COLUMN IF NOT EXISTS shirt_number integer,
+  ADD COLUMN IF NOT EXISTS market_value_millions numeric,
+  ADD COLUMN IF NOT EXISTS career_goals integer,
+  ADD COLUMN IF NOT EXISTS career_assists integer,
+  ADD COLUMN IF NOT EXISTS position text,
+  ADD COLUMN IF NOT EXISTS position_group text,
+  ADD COLUMN IF NOT EXISTS trophies integer,
+  ADD COLUMN IF NOT EXISTS ballon_dor_top30 integer,
+  ADD COLUMN IF NOT EXISTS instagram_followers_millions numeric,
+  ADD COLUMN IF NOT EXISTS career_clubs jsonb;
+
 -- Optional cleanup if removed players already exist in your table:
 -- DELETE FROM public.players WHERE id IN ('alex-meret', 'samuele-ricci', 'antonio-silva');
 
