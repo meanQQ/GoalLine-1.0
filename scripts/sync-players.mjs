@@ -97,4 +97,7 @@ async function main() {
   console.log(`Done. Updated ${updated}/${players.length} players.`);
 }
 
-main();
+main().catch((err) => {
+  console.error('FATAL:', err?.message || err?.code || JSON.stringify(err, null, 2) || err);
+  process.exit(1);
+});
