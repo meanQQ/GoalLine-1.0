@@ -1,4 +1,4 @@
-import { SHARED_PLAYERS_POOL } from '../data/players';
+import { getActivePlayersPool } from '../services/playersData';
 import type { CareerPathStep, SharedPlayerRaw } from '../types/mysteryPlayer';
 import {
   createDateSeededPrng,
@@ -45,7 +45,7 @@ export function countDistinctCareerClubs(steps: CareerPathStep[] | undefined): n
 export function getTransferChainEligiblePool(): Array<
   SharedPlayerRaw & { careerPath: CareerPathStep[] }
 > {
-  return SHARED_PLAYERS_POOL.filter(
+  return getActivePlayersPool().filter(
     (player): player is SharedPlayerRaw & { careerPath: CareerPathStep[] } =>
       Array.isArray(player.careerPath) && countDistinctCareerClubs(player.careerPath) >= 2,
   );
@@ -113,7 +113,7 @@ export function searchTransferChainPlayers(
   excludeIds: Set<string> = new Set(),
   limit = 9,
 ): SharedPlayerRaw[] {
-  const pool = SHARED_PLAYERS_POOL.filter((p) => !excludeIds.has(p.id));
+  const pool = getActivePlayersPool().filter((p) => !excludeIds.has(p.id));
   const normQuery = normalizeName(query);
   if (!normQuery) {
     return [];

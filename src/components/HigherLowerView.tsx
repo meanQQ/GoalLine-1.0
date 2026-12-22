@@ -12,7 +12,10 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { SHARED_PLAYERS_POOL } from '../data/players';
+import {
+  getActivePlayersPool,
+  subscribePlayersPoolUpdated,
+} from '../services/playersData';
 import type { HigherLowerVariant, MatchHistoryEntry } from '../types/game';
 import {
   type HigherLowerChoice,
@@ -81,13 +84,16 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
     debugMeta?: ShareCopyDebugMeta;
   }>({ open: false, text: '', errorReason: null });
 
-  const poolCount = useMemo(() => SHARED_PLAYERS_POOL.length, []);
+  const [poolVersion, setPoolVersion] = useState(0);
+  useEffect(() => subscribePlayersPoolUpdated(() => setPoolVersion((v) => v + 1)), []);
+
+  const poolCount = useMemo(() => getActivePlayersPool().length, [poolVersion]);
   const verifiedIgCount = useMemo(
     () =>
-      SHARED_PLAYERS_POOL.filter(
+      getActivePlayersPool().filter(
         (p) => typeof p.instagramFollowersMillions === 'number' && p.instagramFollowersMillions > 0,
       ).length,
-    [],
+    [poolVersion],
   );
 
   const variantMeta = useMemo(() => getHigherLowerVariantMeta(activeVariant), [activeVariant]);

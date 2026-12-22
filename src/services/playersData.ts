@@ -16,10 +16,20 @@ import {
 } from './llmPlayerLookup';
 
 const PUBLIC_PLAYERS_EXTENDED_SELECT =
-  'id, name, aliases, birth_date, current_club, team, team_country, team_continent, country, country_continent, shirt_number, market_value_millions, career_goals, career_assists, position, position_group, trophies, ballon_dor_top30, instagram_followers_millions, career_clubs';
+  'id, slug, name, aliases, birth_date, current_club, team, team_country, team_continent, nationality, country, country_continent, shirt_number, market_value_eur, market_value_millions, career_goals, career_assists, position, position_group, trophies, ballon_dor_top30, ig_followers, instagram_followers_millions, career_clubs';
 
 const PUBLIC_PLAYERS_CORE_SELECT =
-  'id, name, birth_date, current_club, country, position, market_value_millions, career_goals, career_assists, trophies, career_clubs';
+  'id, slug, name, birth_date, current_club, nationality, position, market_value_eur, ig_followers, career_goals, career_assists, trophies, career_clubs';
+
+export const PLAYERS_CACHE_KEY = 'goalline_players_cache_v1';
+export const PLAYERS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface CachedPlayersPayload {
+  version: 1;
+  fetchedAt: number;
+  source: 'supabase';
+  players: SharedPlayerRaw[];
+}
 
 export interface SupabaseCareerClubEntry {
   club?: string | null;
@@ -36,6 +46,7 @@ export interface SupabaseCareerClubEntry {
 
 export interface SupabasePlayerRow {
   id: string;
+  slug?: string | null;
   name: string;
   aliases?: string[] | null;
   birth_date?: string | null;
@@ -43,23 +54,27 @@ export interface SupabasePlayerRow {
   team?: string | null;
   team_country?: string | null;
   team_continent?: string | null;
+  nationality?: string | null;
   country?: string | null;
   country_continent?: string | null;
-  shirt_number?: number | null;
-  market_value_millions?: number | null;
-  career_goals?: number | null;
-  career_assists?: number | null;
+  shirt_number?: number | string | null;
+  market_value_eur?: number | string | null;
+  market_value_millions?: number | string | null;
+  career_goals?: number | string | null;
+  career_assists?: number | string | null;
   position?: string | null;
   position_group?: string | null;
-  trophies?: number | null;
-  ballon_dor_top30?: number | null;
-  instagram_followers_millions?: number | null;
+  trophies?: number | string | null;
+  ballon_dor_top30?: number | string | null;
+  ig_followers?: number | string | null;
+  instagram_followers_millions?: number | string | null;
   career_clubs?: unknown;
 }
 
 export interface PlayersFetchResult {
   players: SharedPlayerRaw[];
   source: 'supabase' | 'local_fallback';
+  fromCache?: boolean;
   error?: string;
 }
 
@@ -111,7 +126,100 @@ const BASELINE_BY_ID = new Map<string, SharedPlayerRaw>(
 
 let cachedPlayersPool: SharedPlayerRaw[] | null = null;
 let cachedSource: 'supabase' | 'local_fallback' = 'local_fallback';
+let cachedFetchedAt: number | null = null;
+let cacheBootstrapped = false;
 let inFlightHydration: Promise<PlayersFetchResult> | null = null;
+const poolListeners = new Set<() => void>();
+
+function notifyPlayersPoolUpdated(): void {
+  for (const listener of poolListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+export function subscribePlayersPoolUpdated(listener: () => void): () => void {
+  poolListeners.add(listener);
+  return () => {
+    poolListeners.delete(listener);
+  };
+}
+
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function loadPlayersCacheFromStorage(): CachedPlayersPayload | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(PLAYERS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedPlayersPayload>;
+    if (
+      parsed.version !== 1 ||
+      parsed.source !== 'supabase' ||
+      typeof parsed.fetchedAt !== 'number' ||
+      !Number.isFinite(parsed.fetchedAt) ||
+      !Array.isArray(parsed.players) ||
+      parsed.players.length === 0
+    ) {
+      return null;
+    }
+    const validPlayers = parsed.players.filter(
+      (p): p is SharedPlayerRaw =>
+        Boolean(p && typeof p === 'object' && typeof p.id === 'string' && typeof p.name === 'string'),
+    );
+    if (validPlayers.length === 0) return null;
+    return {
+      version: 1,
+      fetchedAt: parsed.fetchedAt,
+      source: 'supabase',
+      players: validPlayers,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isPlayersCacheFresh(cache: CachedPlayersPayload | null, now = Date.now()): boolean {
+  if (!cache) return false;
+  const ageMs = now - cache.fetchedAt;
+  return ageMs >= 0 && ageMs < PLAYERS_CACHE_TTL_MS;
+}
+
+function savePlayersCacheToStorage(players: SharedPlayerRaw[], fetchedAt = Date.now()): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: CachedPlayersPayload = {
+      version: 1,
+      fetchedAt,
+      source: 'supabase',
+      players,
+    };
+    localStorage.setItem(PLAYERS_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function bootstrapMemoryFromCache(): void {
+  if (cacheBootstrapped) return;
+  cacheBootstrapped = true;
+  const stored = loadPlayersCacheFromStorage();
+  if (stored) {
+    cachedPlayersPool = stored.players;
+    cachedSource = 'supabase';
+    cachedFetchedAt = stored.fetchedAt;
+  }
+}
 
 /**
  * Dynamically computes a player's age strictly from birth_date (YYYY-MM-DD).
@@ -208,12 +316,12 @@ function isMissingColumnError(err: { code?: string | null; message?: string | nu
 }
 
 function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null {
-  const id = String(row.id ?? '').trim();
+  const id = (row.slug ?? '').trim() || String(row.id ?? '').trim();
   const name = String(row.name ?? '').trim();
   if (!id || !name) return null;
 
   const baseline = BASELINE_BY_ID.get(id);
-  const birthDate = (row.birth_date ?? '').trim() || baseline?.birthDate || '1999-01-01';
+  const birthDate = String(row.birth_date ?? '').trim().slice(0, 10) || baseline?.birthDate || '1999-01-01';
   const rawPos = (row.position ?? '').trim().toUpperCase() as FifaPosition;
   const position: FifaPosition = VALID_POSITIONS.has(rawPos)
     ? rawPos
@@ -241,7 +349,11 @@ function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null 
         ? (rawTeamContinent as Continent)
         : inferContinentFromCountry(teamCountry, baseline?.teamContinent ?? 'Europe');
 
-  const country = (row.country ?? '').trim() || baseline?.country || 'Unknown';
+  const country =
+    (row.country ?? '').trim() ||
+    (row.nationality ?? '').trim() ||
+    baseline?.country ||
+    'Unknown';
   const rawCountryContinent = (row.country_continent ?? '').trim();
   const countryContinent: Continent = VALID_CONTINENTS.has(rawCountryContinent as Continent)
     ? (rawCountryContinent as Continent)
@@ -253,41 +365,32 @@ function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null 
     ? row.aliases.map((a) => String(a).trim()).filter(Boolean)
     : (baseline?.aliases ?? []);
 
-  const shirtNumber =
-    typeof row.shirt_number === 'number' && Number.isFinite(row.shirt_number)
-      ? row.shirt_number
-      : (baseline?.shirtNumber ?? 0);
+  const shirtNumber = toFiniteNumber(row.shirt_number) ?? baseline?.shirtNumber ?? 0;
 
+  const mvEur = toFiniteNumber(row.market_value_eur);
+  const mvMillionsCol = toFiniteNumber(row.market_value_millions);
   const marketValueMillions =
-    typeof row.market_value_millions === 'number' && Number.isFinite(row.market_value_millions)
-      ? row.market_value_millions
-      : (baseline?.marketValueMillions ?? 0);
+    mvEur !== null && mvEur > 0
+      ? Math.round((mvEur / 1_000_000) * 100) / 100
+      : mvMillionsCol !== null && mvMillionsCol >= 0
+        ? mvMillionsCol
+        : mvEur === 0
+          ? 0
+          : (baseline?.marketValueMillions ?? 0);
 
-  const careerGoals =
-    typeof row.career_goals === 'number' && Number.isFinite(row.career_goals)
-      ? row.career_goals
-      : (baseline?.careerGoals ?? 0);
+  const careerGoals = toFiniteNumber(row.career_goals) ?? baseline?.careerGoals ?? 0;
+  const careerAssists = toFiniteNumber(row.career_assists) ?? baseline?.careerAssists ?? 0;
+  const trophies = toFiniteNumber(row.trophies) ?? baseline?.trophies ?? 0;
+  const ballonDorTop30 = toFiniteNumber(row.ballon_dor_top30) ?? baseline?.ballonDorTop30 ?? 0;
 
-  const careerAssists =
-    typeof row.career_assists === 'number' && Number.isFinite(row.career_assists)
-      ? row.career_assists
-      : (baseline?.careerAssists ?? 0);
-
-  const trophies =
-    typeof row.trophies === 'number' && Number.isFinite(row.trophies)
-      ? row.trophies
-      : (baseline?.trophies ?? 0);
-
-  const ballonDorTop30 =
-    typeof row.ballon_dor_top30 === 'number' && Number.isFinite(row.ballon_dor_top30)
-      ? row.ballon_dor_top30
-      : (baseline?.ballonDorTop30 ?? 0);
-
+  const igRaw = toFiniteNumber(row.ig_followers);
+  const igMillionsCol = toFiniteNumber(row.instagram_followers_millions);
   const instagramFollowersMillions =
-    typeof row.instagram_followers_millions === 'number' &&
-    Number.isFinite(row.instagram_followers_millions)
-      ? row.instagram_followers_millions
-      : baseline?.instagramFollowersMillions;
+    igRaw !== null && igRaw > 0
+      ? Math.round((igRaw / 1_000_000) * 100) / 100
+      : igMillionsCol !== null && igMillionsCol > 0
+        ? igMillionsCol
+        : baseline?.instagramFollowersMillions;
 
   const careerPath = mapCareerClubsToPath(row.career_clubs, baseline?.careerPath);
 
@@ -315,17 +418,33 @@ function mapSupabaseRowToPlayer(row: SupabasePlayerRow): SharedPlayerRaw | null 
 }
 
 /**
- * Fetches players from Supabase `public.players` (selecting public fields only),
- * gracefully falling back to the local static dataset if Supabase is unavailable,
- * errors, or returns an empty table.
+ * Fetches players from Supabase `public.players` using a read-only SELECT,
+ * caches valid results in `localStorage` for 24h, and falls back to the stale
+ * cache or local static dataset if Supabase is unreachable, errors, or returns empty.
  */
 export async function fetchPlayersFromSupabase(): Promise<PlayersFetchResult> {
-  if (!supabase) {
+  const staleCache = loadPlayersCacheFromStorage();
+  const getFallback = (error?: string): PlayersFetchResult => {
+    if (staleCache && staleCache.players.length > 0) {
+      cachedPlayersPool = staleCache.players;
+      cachedSource = 'supabase';
+      cachedFetchedAt = staleCache.fetchedAt;
+      return {
+        players: staleCache.players,
+        source: 'supabase',
+        fromCache: true,
+        ...(error ? { error } : {}),
+      };
+    }
     return {
       players: SHARED_PLAYERS_POOL,
       source: 'local_fallback',
-      error: 'Supabase client is not configured.',
+      ...(error ? { error } : {}),
     };
+  };
+
+  if (!supabase) {
+    return getFallback('Supabase client is not configured.');
   }
 
   try {
@@ -340,70 +459,87 @@ export async function fetchPlayersFromSupabase(): Promise<PlayersFetchResult> {
     }
 
     if (queryResult.error) {
-      console.warn('[GoalLine:Players] Falling back to static pool:', {
+      console.warn('[GoalLine:Players] Falling back from Supabase:', {
         code: queryResult.error.code,
         message: queryResult.error.message,
       });
-      return {
-        players: SHARED_PLAYERS_POOL,
-        source: 'local_fallback',
-        error: queryResult.error.message,
-      };
+      return getFallback(queryResult.error.message);
     }
 
     const rows = (queryResult.data ?? []) as unknown as SupabasePlayerRow[];
     if (!Array.isArray(rows) || rows.length === 0) {
-      return {
-        players: SHARED_PLAYERS_POOL,
-        source: 'local_fallback',
-      };
+      return getFallback();
     }
 
-    const mapped = rows
-      .map(mapSupabaseRowToPlayer)
-      .filter((p): p is SharedPlayerRaw => p !== null);
-
-    if (mapped.length === 0) {
-      return {
-        players: SHARED_PLAYERS_POOL,
-        source: 'local_fallback',
-      };
+    const byId = new Map<string, SharedPlayerRaw>();
+    for (const row of rows) {
+      const mappedPlayer = mapSupabaseRowToPlayer(row);
+      if (mappedPlayer) {
+        byId.set(mappedPlayer.id, mappedPlayer);
+      }
     }
 
-    // Merge remote rows over the local baseline so partial remote updates preserve complete rosters.
-    const byId = new Map<string, SharedPlayerRaw>(
-      SHARED_PLAYERS_POOL.map((p) => [p.id, p]),
-    );
-    for (const remotePlayer of mapped) {
-      byId.set(remotePlayer.id, remotePlayer);
+    const remotePlayers = Array.from(byId.values());
+    if (remotePlayers.length === 0) {
+      return getFallback();
     }
 
-    const merged = Array.from(byId.values());
-    cachedPlayersPool = merged;
+    const now = Date.now();
+    cachedPlayersPool = remotePlayers;
     cachedSource = 'supabase';
+    cachedFetchedAt = now;
+    cacheBootstrapped = true;
+    savePlayersCacheToStorage(remotePlayers, now);
+    notifyPlayersPoolUpdated();
 
     return {
-      players: merged,
+      players: remotePlayers,
       source: 'supabase',
+      fromCache: false,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error fetching players.';
-    console.warn('[GoalLine:Players] Exception; falling back to static pool:', message);
-    return {
-      players: SHARED_PLAYERS_POOL,
-      source: 'local_fallback',
-      error: message,
-    };
+    console.warn('[GoalLine:Players] Exception; using fallback pool:', message);
+    return getFallback(message);
   }
 }
 
 /**
  * Triggers a single non-blocking background hydration from Supabase `public.players`.
+ * Reuses the `localStorage` cache when fresh (< 24h) so Supabase is not hit on every page load.
  */
-export function hydratePlayersFromSupabase(): Promise<PlayersFetchResult> {
-  if (cachedSource === 'supabase' && cachedPlayersPool) {
-    return Promise.resolve({ players: cachedPlayersPool, source: 'supabase' });
+export function hydratePlayersFromSupabase(
+  options?: { forceRefresh?: boolean },
+): Promise<PlayersFetchResult> {
+  bootstrapMemoryFromCache();
+  const forceRefresh = Boolean(options?.forceRefresh);
+
+  if (!forceRefresh) {
+    const stored = loadPlayersCacheFromStorage();
+    if (isPlayersCacheFresh(stored)) {
+      cachedPlayersPool = stored!.players;
+      cachedSource = 'supabase';
+      cachedFetchedAt = stored!.fetchedAt;
+      return Promise.resolve({
+        players: stored!.players,
+        source: 'supabase',
+        fromCache: true,
+      });
+    }
+    if (
+      cachedSource === 'supabase' &&
+      cachedPlayersPool &&
+      cachedFetchedAt !== null &&
+      Date.now() - cachedFetchedAt < PLAYERS_CACHE_TTL_MS
+    ) {
+      return Promise.resolve({
+        players: cachedPlayersPool,
+        source: 'supabase',
+        fromCache: true,
+      });
+    }
   }
+
   if (inFlightHydration) return inFlightHydration;
   inFlightHydration = fetchPlayersFromSupabase().finally(() => {
     inFlightHydration = null;
@@ -412,10 +548,11 @@ export function hydratePlayersFromSupabase(): Promise<PlayersFetchResult> {
 }
 
 /**
- * Synchronous accessor returning the hydrated Supabase-backed pool if loaded,
- * or the local static baseline pool otherwise.
+ * Synchronous accessor returning the hydrated/cached Supabase pool when available,
+ * or the local static dataset strictly as a fallback.
  */
 export function getActivePlayersPool(): SharedPlayerRaw[] {
+  bootstrapMemoryFromCache();
   return cachedPlayersPool ?? SHARED_PLAYERS_POOL;
 }
 

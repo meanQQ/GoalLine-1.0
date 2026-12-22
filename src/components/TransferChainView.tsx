@@ -16,7 +16,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { SHARED_PLAYERS_POOL } from '../data/players';
+import { getActivePlayersPool } from '../services/playersData';
 import type { MatchHistoryEntry } from '../types/game';
 import type { CareerPathStep, SharedPlayerRaw } from '../types/mysteryPlayer';
 import {
@@ -236,12 +236,13 @@ function resolveTransferChainStateForDate(dateKey: string): {
     const restoredResults: TransferChainRoundResult[] = savedRounds.map(
       (item, idx) => {
         const roundFallback = rounds[idx];
+        const activePool = getActivePlayersPool();
         const targetPlayer =
-          SHARED_PLAYERS_POOL.find((p) => p.id === item.playerId) ??
+          activePool.find((p) => p.id === item.playerId) ??
           roundFallback?.player ??
-          SHARED_PLAYERS_POOL[0];
+          activePool[0];
         const guessedPlayer =
-          SHARED_PLAYERS_POOL.find((p) => p.name === item.guessedPlayerName) ??
+          activePool.find((p) => p.name === item.guessedPlayerName) ??
           targetPlayer;
         return {
           roundNumber: item.roundNumber,
