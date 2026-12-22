@@ -98,6 +98,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('FATAL:', err?.message || err?.code || JSON.stringify(err, null, 2) || err);
+  console.error('FATAL:', err?.message || err, 'CAUSE:', err?.cause || '');
   process.exit(1);
 });
