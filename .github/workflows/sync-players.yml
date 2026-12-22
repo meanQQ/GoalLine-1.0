@@ -13,11 +13,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Install Supabase client temporarily
-        run: npm install --no-save --no-package-lock --ignore-scripts @supabase/supabase-js
+      - name: Install Supabase client in isolated folder
+        run: |
+          mkdir -p /tmp/sync
+          npm --prefix /tmp/sync install --no-save @supabase/supabase-js
       - name: Run sync script
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
-        run: node scripts/sync-players.mjs
+        run: |
+          node -e "
+            import fs from 'fs';
+            const code = fs.readFileSync('scripts/sync-players.mjs', 'utf8')
+              .replace('@supabase/supabase-js', '/tmp/sync/node_modules/@supabase/supabase-js/dist/index.mjs');
+            fs.writeFileSync('/tmp/sync/run.mjs', code);
+          "
+          node /tmp/sync/run.mjs
