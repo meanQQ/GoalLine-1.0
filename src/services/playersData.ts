@@ -22,7 +22,7 @@ const PUBLIC_PLAYERS_CORE_SELECT =
   'id, slug, name, birth_date, current_club, nationality, position, market_value_eur, ig_followers, career_goals, career_assists, trophies, career_clubs';
 
 export const PLAYERS_CACHE_KEY = 'goalline_players_cache_v1';
-export const PLAYERS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+export const PLAYERS_CACHE_TTL_MS = 60 * 1000;
 
 interface CachedPlayersPayload {
   version: 1;
