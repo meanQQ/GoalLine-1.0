@@ -24,7 +24,13 @@ import {
   saveDailyArchiveCompletion,
 } from '../utils/dailyArchive';
 import { soundFX } from '../utils/sound';
-import { computeRankTitle, saveMatchToHistory } from '../utils/storage';
+import {
+  clearTransferChainRoundState,
+  computeRankTitle,
+  loadTransferChainRoundState,
+  saveMatchToHistory,
+  saveTransferChainRoundState,
+} from '../utils/storage';
 import {
   TRANSFER_CHAIN_HINT_MAX_POINTS,
   TRANSFER_CHAIN_HINT_PENALTY,
@@ -57,6 +63,7 @@ interface TransferChainViewProps {
   initialDateKey?: string;
   countdownStr?: string;
   onHistoryUpdated?: (nextHistory: MatchHistoryEntry[]) => void;
+  onActiveDateChange?: (dateKey: string) => void;
   onBackToModes: () => void;
   onBackToHub: () => void;
 }
@@ -226,17 +233,19 @@ export const TransferChainGraph: React.FC<ChainGraphProps> = ({ steps, showDetai
 
 function resolveTransferChainStateForDate(dateKey: string): {
   rounds: TransferChainRound[];
+  currentIndex: number;
   results: TransferChainRoundResult[];
+  hintUsed: boolean;
   isCompleted: boolean;
 } {
   const rounds = generateDailyTransferChainMatch(dateKey);
   const saved = loadDailyArchiveEntry('transfer_chain', dateKey);
   const savedRounds = saved?.transferChainSummary?.rounds;
   if (Array.isArray(savedRounds) && savedRounds.length > 0) {
+    const activePool = getActivePlayersPool();
     const restoredResults: TransferChainRoundResult[] = savedRounds.map(
       (item, idx) => {
         const roundFallback = rounds[idx];
-        const activePool = getActivePlayersPool();
         const targetPlayer =
           activePool.find((p) => p.id === item.playerId) ??
           roundFallback?.player ??
@@ -256,15 +265,51 @@ function resolveTransferChainStateForDate(dateKey: string): {
         };
       },
     );
+    clearTransferChainRoundState();
     return {
       rounds,
+      currentIndex: 0,
       results: restoredResults,
+      hintUsed: false,
       isCompleted: true,
     };
   }
+
+  const snapshot = loadTransferChainRoundState({
+    dateKey,
+    expectedRoundPlayerIds: rounds.map((r) => r.player.id),
+  });
+  if (snapshot) {
+    const activePool = getActivePlayersPool();
+    const restoredResults: TransferChainRoundResult[] = snapshot.results.map((r, idx) => {
+      const round = rounds[idx];
+      const guessedPlayer =
+        activePool.find((p) => p.id === r.guessedPlayerId) ?? round.player;
+      return {
+        roundNumber: round.roundNumber,
+        player: round.player,
+        careerPath: round.careerPath,
+        guessedPlayer,
+        usedHint: r.usedHint,
+        isCorrect: r.isCorrect,
+        pointsEarned: r.pointsEarned,
+        maxPoints: r.maxPoints,
+      };
+    });
+    return {
+      rounds,
+      currentIndex: snapshot.currentIndex,
+      results: restoredResults,
+      hintUsed: snapshot.hintUsed,
+      isCompleted: false,
+    };
+  }
+
   return {
     rounds,
+    currentIndex: 0,
     results: [],
+    hintUsed: false,
     isCompleted: false,
   };
 }
@@ -274,6 +319,7 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
   initialDateKey,
   countdownStr,
   onHistoryUpdated,
+  onActiveDateChange,
   onBackToModes,
   onBackToHub,
 }) => {
@@ -284,10 +330,10 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
     [],
   );
   const [rounds, setRounds] = useState<TransferChainRound[]>(initialState.rounds);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(initialState.currentIndex);
   const [results, setResults] = useState<TransferChainRoundResult[]>(initialState.results);
   const [activeResult, setActiveResult] = useState<TransferChainRoundResult | null>(null);
-  const [hintUsed, setHintUsed] = useState(false);
+  const [hintUsed, setHintUsed] = useState(initialState.hintUsed);
   const [isCompleted, setIsCompleted] = useState(initialState.isCompleted);
   const [reportOpen, setReportOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -309,27 +355,31 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
   const prevCetDateRef = useRef<string>(cetDateKey);
   const prevInitialDateRef = useRef<string | undefined>(initialDateKey);
 
-  const loadDateChallenge = useCallback((dateKey: string) => {
-    const nextState = resolveTransferChainStateForDate(dateKey);
-    setActiveDateKey(dateKey);
-    setRounds(nextState.rounds);
-    setCurrentIndex(0);
-    setResults(nextState.results);
-    setActiveResult(null);
-    setHintUsed(false);
-    setQuery('');
-    setDropdownOpen(false);
-    setHighlightedIndex(0);
-    setIsCompleted(nextState.isCompleted);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    if (
-      !nextState.isCompleted &&
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(pointer: fine)').matches
-    ) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, []);
+  const loadDateChallenge = useCallback(
+    (dateKey: string) => {
+      const nextState = resolveTransferChainStateForDate(dateKey);
+      setActiveDateKey(dateKey);
+      onActiveDateChange?.(dateKey);
+      setRounds(nextState.rounds);
+      setCurrentIndex(nextState.currentIndex);
+      setResults(nextState.results);
+      setActiveResult(null);
+      setHintUsed(nextState.hintUsed);
+      setQuery('');
+      setDropdownOpen(false);
+      setHighlightedIndex(0);
+      setIsCompleted(nextState.isCompleted);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (
+        !nextState.isCompleted &&
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(pointer: fine)').matches
+      ) {
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    },
+    [onActiveDateChange],
+  );
 
   // Re-sync only when initialDateKey prop changes or CET midnight rolls over while viewing today
   useEffect(() => {
@@ -388,10 +438,33 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
     [loadDateChallenge],
   );
 
+  const persistTransferChainProgress = useCallback(
+    (nextIndex: number, nextResults: TransferChainRoundResult[], nextHintUsed: boolean) => {
+      if (rounds.length === 0) return;
+      saveTransferChainRoundState({
+        dateKey: activeDateKey,
+        roundPlayerIds: rounds.map((r) => r.player.id),
+        currentIndex: nextIndex,
+        results: nextResults.map((r) => ({
+          roundNumber: r.roundNumber,
+          playerId: r.player.id,
+          guessedPlayerId: r.guessedPlayer.id,
+          usedHint: r.usedHint,
+          isCorrect: r.isCorrect,
+          pointsEarned: r.pointsEarned,
+          maxPoints: r.maxPoints,
+        })),
+        hintUsed: nextHintUsed,
+      });
+    },
+    [activeDateKey, rounds],
+  );
+
   const handleRevealHint = () => {
     if (hintUsed || activeResult || isCompleted) return;
     soundFX.playTap();
     setHintUsed(true);
+    persistTransferChainProgress(currentIndex, results, true);
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
       requestAnimationFrame(() => inputRef.current?.focus());
     }
@@ -401,8 +474,10 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
     (player: SharedPlayerRaw) => {
       if (!activeRound || activeResult || isCompleted) return;
       const evaluated = evaluateTransferChainGuess(activeRound, player, hintUsed);
+      const nextResults = [...results, evaluated];
       setActiveResult(evaluated);
-      setResults((prev) => [...prev, evaluated]);
+      setResults(nextResults);
+      persistTransferChainProgress(currentIndex, nextResults, hintUsed);
       setQuery('');
       setDropdownOpen(false);
       inputRef.current?.blur();
@@ -413,16 +488,18 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
         soundFX.playWrong();
       }
     },
-    [activeRound, activeResult, hintUsed, isCompleted],
+    [activeRound, activeResult, currentIndex, hintUsed, isCompleted, persistTransferChainProgress, results],
   );
 
   const handleNextRound = useCallback(() => {
     if (!activeResult) return;
     if (currentIndex < rounds.length - 1) {
+      const nextIdx = currentIndex + 1;
       soundFX.playTap();
-      setCurrentIndex((prev) => prev + 1);
+      setCurrentIndex(nextIdx);
       setActiveResult(null);
       setHintUsed(false);
+      persistTransferChainProgress(nextIdx, results, false);
       setQuery('');
       setDropdownOpen(false);
       setHighlightedIndex(0);
@@ -466,6 +543,8 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
       transferChainSummary: summaryPayload,
     });
 
+    clearTransferChainRoundState();
+
     const nextHistory = saveMatchToHistory({
       id: `hist-tc-${activeDateKey}-${Date.now()}`,
       completedAt: new Date().toISOString(),
@@ -482,7 +561,7 @@ export const TransferChainView: React.FC<TransferChainViewProps> = ({
     soundFX.playFullTimeWhistle();
     setIsCompleted(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [activeDateKey, activeResult, cetDateKey, currentIndex, onHistoryUpdated, results, rounds.length]);
+  }, [activeDateKey, activeResult, cetDateKey, currentIndex, onHistoryUpdated, persistTransferChainProgress, results, rounds.length]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (activeResult || isCompleted) return;

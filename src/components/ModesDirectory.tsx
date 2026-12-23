@@ -5,17 +5,17 @@ import {
   ArrowRight,
   Check,
   Lock,
-  Search,
   Timer,
-  X,
 } from 'lucide-react';
+import { CATEGORY_ICONS } from '../data/modesCatalog';
 import {
-  CATEGORY_ICONS,
-  MODE_CATEGORIES,
-  MODES_CATALOG,
-  type ModeCategory,
-} from '../data/modesCatalog';
-import { SHARED_PLAYERS_POOL } from '../data/players';
+  MODE_PACKS,
+  TOTAL_PACK_MODES,
+  type ModePackDefinition,
+  type PackId,
+  type PackModeEntry,
+  type PackModeKey,
+} from '../data/modesPacks';
 import type { DailyModeId, GameMode, HigherLowerVariant, PlayerStats } from '../types/game';
 import { loadDailyArchiveEntry } from '../utils/dailyArchive';
 import {
@@ -23,9 +23,12 @@ import {
   loadMysteryPlayerProgress,
 } from '../utils/mysteryPlayerEngine';
 import { AdSlot } from './AdSlot';
+import { ModeAvatarIcon } from './ModeAvatarIcon';
 
 interface ModesDirectoryProps {
   selectedMode: GameMode;
+  activePackId?: PackId | null;
+  onChangeActivePack?: (packId: PackId | null) => void;
   isGuest: boolean;
   stats: PlayerStats;
   cetDateKey: string;
@@ -40,8 +43,29 @@ interface ModesDirectoryProps {
   onBackHome: () => void;
 }
 
+const CATALOG_MODE_IDS = new Set<string>([
+  'rare_call',
+  'chronology',
+  'club_trail',
+  'career_trail',
+  'true_false',
+]);
+
+function isGameModeKey(key: PackModeKey): key is GameMode {
+  return CATALOG_MODE_IDS.has(key);
+}
+
+function getHigherLowerVariant(key: PackModeKey): HigherLowerVariant | null {
+  if (key === 'higher_lower_stats') return 'stats';
+  if (key === 'higher_lower_off_pitch') return 'off_pitch';
+  if (key === 'higher_lower_transfers') return 'transfers';
+  return null;
+}
+
 export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   selectedMode,
+  activePackId: controlledPackId,
+  onChangeActivePack,
   isGuest,
   stats,
   cetDateKey,
@@ -55,79 +79,24 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   onRequireAuth,
   onBackHome,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<ModeCategory>('All');
-  const [query, setQuery] = useState('');
-  const [revealedMode, setRevealedMode] = useState<
-    | GameMode
-    | 'mystery_player'
-    | 'transfer_chain'
-    | 'higher_lower_stats'
-    | 'higher_lower_off_pitch'
-    | 'higher_lower_transfers'
-    | null
-  >(null);
+  const [internalPackId, setInternalPackId] = useState<PackId | null>(null);
+  const [focusedModeKey, setFocusedModeKey] = useState<PackModeKey | null>(null);
+  const [failedImages, setFailedImages] = useState<Partial<Record<PackId, boolean>>>({});
 
-  const filteredModes = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return MODES_CATALOG.filter((mode) => {
-      if (activeCategory !== 'All' && mode.category !== activeCategory) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        mode.title.toLowerCase().includes(q) ||
-        mode.subtitle.toLowerCase().includes(q) ||
-        mode.category.toLowerCase().includes(q) ||
-        mode.mechanicTag.toLowerCase().includes(q) ||
-        mode.keywords.some((kw) => kw.includes(q))
-      );
-    });
-  }, [activeCategory, query]);
+  const activePackId = controlledPackId !== undefined ? controlledPackId : internalPackId;
+  const activePack = useMemo(
+    () => (activePackId ? MODE_PACKS.find((pack) => pack.id === activePackId) ?? null : null),
+    [activePackId],
+  );
 
-  const showMysteryPlayerCard = useMemo(() => {
-    if (activeCategory !== 'All' && activeCategory !== 'Mystery') return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    const hay =
-      'mystery player table grid active free agents shirt number market value goals trophies ballon dor';
-    return hay.includes(q);
-  }, [activeCategory, query]);
-
-  const showTransferChainCard = useMemo(() => {
-    if (activeCategory !== 'All' && activeCategory !== 'Mystery') return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    const hay =
-      'transfer chain clubs crests logos career path graph years fees hint 5 rounds players';
-    return hay.includes(q);
-  }, [activeCategory, query]);
-
-  const showHigherLowerStatsCard = useMemo(() => {
-    if (activeCategory !== 'All' && activeCategory !== 'Higher or Lower') return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    const hay =
-      'higher or lower stats goals assists g+a duel 10 rounds compare career';
-    return hay.includes(q);
-  }, [activeCategory, query]);
-
-  const showHigherLowerOffPitchCard = useMemo(() => {
-    if (activeCategory !== 'All' && activeCategory !== 'Higher or Lower') return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    const hay =
-      'higher or lower off-pitch off pitch age instagram followers ig duel 10 rounds social';
-    return hay.includes(q);
-  }, [activeCategory, query]);
-
-  const showHigherLowerTransfersCard = useMemo(() => {
-    if (activeCategory !== 'All' && activeCategory !== 'Higher or Lower') return false;
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    const hay =
-      'higher or lower transfers transfer fee market value euros eur millions duel 10 rounds';
-    return hay.includes(q);
-  }, [activeCategory, query]);
+  const navigatePack = (packId: PackId | null) => {
+    setFocusedModeKey(null);
+    if (onChangeActivePack) {
+      onChangeActivePack(packId);
+    } else {
+      setInternalPackId(packId);
+    }
+  };
 
   const mysteryProgress = useMemo(
     () => (isGuest ? null : loadMysteryPlayerProgress(cetDateKey)),
@@ -150,925 +119,479 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     [cetDateKey, isGuest],
   );
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<ModeCategory, number> = {
-      All: MODES_CATALOG.length + 5,
-      Recall: 0,
-      'Logic & Timeline': 0,
-      Mystery: 2,
-      'Higher or Lower': 3,
-    };
-    for (const mode of MODES_CATALOG) {
-      counts[mode.category] += 1;
-    }
-    return counts;
-  }, []);
-
-  const totalVisibleModes =
-    filteredModes.length +
-    (showMysteryPlayerCard ? 1 : 0) +
-    (showTransferChainCard ? 1 : 0) +
-    (showHigherLowerStatsCard ? 1 : 0) +
-    (showHigherLowerOffPitchCard ? 1 : 0) +
-    (showHigherLowerTransfersCard ? 1 : 0);
-
-  const ActiveCategoryIcon = CATEGORY_ICONS[activeCategory];
-
-  const handleSelectCard = (modeId: GameMode, isDailyLocked: boolean, title: string) => {
-    if (isDailyLocked) {
-      onRequireAuth(`Sign up or log in to unlock ${title} and all daily challenges.`);
-      return;
-    }
-    setRevealedMode(modeId);
-    onSelectOnly(modeId);
+  const getDailyArchiveForMode = (key: PackModeKey) => {
+    if (isGuest) return null;
+    if (key === 'mystery_player') return mysteryTodayArchive;
+    if (key === 'transfer_chain') return transferTodayArchive;
+    if (key === 'club_trail') return clubTrailTodayArchive;
+    if (key === 'career_trail') return careerTrailTodayArchive;
+    return null;
   };
 
-  return (
-    <main className="mx-auto max-w-[1060px] 2xl:max-w-[1220px] px-4 pb-16 pt-5 sm:px-8 sm:pb-20 sm:pt-9 space-y-5 sm:space-y-6">
-      {/* Directory Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-        <div className="space-y-1">
-          <button
-            type="button"
-            onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
+  const isModeCompletedToday = (key: PackModeKey): boolean => {
+    if (isGuest) return false;
+    if (key === 'mystery_player') {
+      return (
+        Boolean(mysteryTodayArchive) ||
+        mysteryProgress?.status === 'won' ||
+        mysteryProgress?.status === 'lost'
+      );
+    }
+    return Boolean(getDailyArchiveForMode(key));
+  };
+
+  const getPackStatus = (pack: ModePackDefinition) => {
+    const dailyModes = pack.modes.filter((m) => m.schedule === 'daily');
+    const isAllDaily = dailyModes.length > 0 && dailyModes.length === pack.modes.length;
+
+    if (isAllDaily && isGuest) {
+      return {
+        label: 'Locked',
+        tone: 'locked' as const,
+      };
+    }
+
+    if (dailyModes.length > 0 && !isGuest) {
+      const doneCount = dailyModes.filter((m) => isModeCompletedToday(m.key)).length;
+      if (doneCount === dailyModes.length) {
+        return {
+          label: 'Done Today',
+          tone: 'done' as const,
+        };
+      }
+      if (doneCount > 0) {
+        return {
+          label: `${doneCount}/${dailyModes.length} Done`,
+          tone: 'progress' as const,
+        };
+      }
+      return {
+        label: 'Daily',
+        tone: 'daily' as const,
+      };
+    }
+
+    return {
+      label: 'Unlimited',
+      tone: 'unlimited' as const,
+    };
+  };
+
+  const handleSelectModeCard = (mode: PackModeEntry) => {
+    const isDailyLocked = isGuest && mode.schedule === 'daily';
+    if (isDailyLocked) {
+      onRequireAuth(`Sign up or log in to unlock ${mode.title} and all daily challenges.`);
+      return;
+    }
+    setFocusedModeKey(mode.key);
+    if (isGameModeKey(mode.key)) {
+      onSelectOnly(mode.key);
+    }
+  };
+
+  const handleLaunchMode = (mode: PackModeEntry) => {
+    const isDailyLocked = isGuest && mode.schedule === 'daily';
+    if (isDailyLocked) {
+      onRequireAuth(`Sign up or log in to unlock ${mode.title} and all daily challenges.`);
+      return;
+    }
+    if (mode.key === 'mystery_player') {
+      onLaunchMysteryPlayer(cetDateKey);
+      return;
+    }
+    if (mode.key === 'transfer_chain') {
+      onLaunchTransferChain(cetDateKey);
+      return;
+    }
+    const hlVariant = getHigherLowerVariant(mode.key);
+    if (hlVariant) {
+      onLaunchHigherLower(hlVariant);
+      return;
+    }
+    if (isGameModeKey(mode.key)) {
+      onSelectAndLaunch(mode.key);
+    }
+  };
+
+  const getModeMetaLine = (mode: PackModeEntry, isDailyLocked: boolean, isDoneToday: boolean) => {
+    if (isDailyLocked) {
+      return { text: 'Free account required', tone: 'locked' as const };
+    }
+    const archiveEntry = getDailyArchiveForMode(mode.key);
+    if (archiveEntry) {
+      return { text: `Done · ${archiveEntry.compactSummary}`, tone: 'done' as const };
+    }
+    if (mode.key === 'mystery_player' && !isGuest && mysteryProgress) {
+      if (mysteryProgress.status === 'won') {
+        return {
+          text: `Solved ${mysteryProgress.guessIds.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS}`,
+          tone: 'done' as const,
+        };
+      }
+      if (mysteryProgress.status === 'lost') {
+        return {
+          text: `Missed ${MAX_MYSTERY_PLAYER_ATTEMPTS}/${MAX_MYSTERY_PLAYER_ATTEMPTS}`,
+          tone: 'muted' as const,
+        };
+      }
+      if (mysteryProgress.guessIds.length > 0) {
+        return {
+          text: `${mysteryProgress.guessIds.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS} guesses used`,
+          tone: 'active' as const,
+        };
+      }
+    }
+    if (isGameModeKey(mode.key)) {
+      const bestRecord = stats.modeBests?.[mode.key];
+      if (bestRecord && bestRecord.matchesPlayed > 0) {
+        return {
+          text: `Best ${bestRecord.bestScore} / 1,000`,
+          tone: 'best' as const,
+        };
+      }
+    }
+    if (isDoneToday) {
+      return { text: 'Completed today', tone: 'done' as const };
+    }
+    return { text: mode.metaLabel, tone: 'muted' as const };
+  };
+
+  const renderStatusBadge = (pack: ModePackDefinition) => {
+    const status = getPackStatus(pack);
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium backdrop-blur-sm ${
+          status.tone === 'locked'
+            ? 'border-[rgba(251,191,36,0.4)] bg-[#0B0F17]/80 text-amber-200'
+            : status.tone === 'done'
+              ? 'border-[rgba(52,211,153,0.4)] bg-[#0B0F17]/80 text-emerald-300'
+              : status.tone === 'progress'
+                ? 'border-[rgba(163,230,53,0.45)] bg-[#0B0F17]/80 text-[#D9F99D]'
+                : status.tone === 'daily'
+                  ? 'border-[rgba(148,163,184,0.3)] bg-[#0B0F17]/80 text-[#F1F5F9]'
+                  : 'border-[rgba(148,163,184,0.28)] bg-[#0B0F17]/75 text-[#E2E8F0]'
+        }`}
+      >
+        {status.tone === 'locked' ? (
+          <Lock className="h-3 w-3 shrink-0" />
+        ) : status.tone === 'done' ? (
+          <Check className="h-3 w-3 shrink-0" />
+        ) : status.tone === 'daily' ? (
+          <Timer className="h-3 w-3 shrink-0 text-[#CBD5E1]" />
+        ) : null}
+        <span>{status.label}</span>
+      </span>
+    );
+  };
+
+  const renderPackBanner = (pack: ModePackDefinition, zoomOnHover: boolean) => {
+    const hasImgError = Boolean(failedImages[pack.id]);
+    const FallbackIcon = CATEGORY_ICONS[pack.category];
+
+    return (
+      <div className="relative aspect-[16/7] sm:aspect-[21/9] w-full overflow-hidden bg-[#0B0F17]">
+        {hasImgError ? (
+          <div
+            className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br ${pack.fallbackGradient}`}
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Matchday Hub</span>
-          </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
-            Game Modes Directory
-          </h1>
-          <p className="text-sm text-[#94A3B8]">
-            Filter by style or search, then select a mode card to reveal Kick Off.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-2 rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#131A26] px-3 py-1.5 font-mono text-xs text-[#94A3B8] tabular-nums">
-          <ActiveCategoryIcon className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
-          <span>
-            {activeCategory} · {totalVisibleModes} of {MODES_CATALOG.length + 5} modes
-          </span>
-        </div>
-      </div>
-
-      {/* Category Filter Tabs + Search Input */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#131A26] p-3.5 sm:p-4">
-        <div
-          role="tablist"
-          aria-label="Game mode categories"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {MODE_CATEGORIES.map((category) => {
-            const isActive = activeCategory === category;
-            const CategoryIcon = CATEGORY_ICONS[category];
-            return (
-              <button
-                key={category}
-                role="tab"
-                type="button"
-                aria-selected={isActive}
-                onClick={() => setActiveCategory(category)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap min-h-[44px] ${
-                  isActive
-                    ? 'bg-[#A3E635] text-[#0B0F17] font-bold'
-                    : 'bg-[#0B0F17] text-[#94A3B8] border border-[rgba(148,163,184,0.16)] hover:text-[#F8FAFC] hover:border-[rgba(148,163,184,0.34)]'
-                }`}
-              >
-                <CategoryIcon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isActive ? 'text-[#0B0F17]' : 'text-[#A3E635]'
-                  }`}
-                />
-                <span>{category}</span>
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    isActive ? 'text-[#0B0F17]/75' : 'text-[#64748B]'
-                  }`}
-                >
-                  {categoryCounts[category]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full md:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
-          <label htmlFor="modes-search-input" className="sr-only">
-            Search game modes
-          </label>
-          <input
-            id="modes-search-input"
-            type="text"
-            inputMode="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search modes or mechanics..."
-            className="w-full rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] py-2 pl-9 pr-11 text-base sm:text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
+            <FallbackIcon className="h-10 w-10 text-[#94A3B8]/35" />
+          </div>
+        ) : (
+          <img
+            src={pack.headerImage}
+            alt={pack.headerAlt}
+            referrerPolicy="no-referrer"
+            onError={() =>
+              setFailedImages((prev) => ({
+                ...prev,
+                [pack.id]: true,
+              }))
+            }
+            className={`h-full w-full object-cover ${
+              zoomOnHover ? 'transition-transform duration-300 ease-out group-hover:scale-[1.02]' : ''
+            }`}
           />
-          {query && (
+        )}
+
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111824] via-[#0B0F17]/25 to-transparent"
+          aria-hidden="true"
+        />
+
+        <div className="absolute left-4 top-4">{renderStatusBadge(pack)}</div>
+      </div>
+    );
+  };
+
+  const renderModeCard = (mode: PackModeEntry) => {
+    const isDailyLocked = isGuest && mode.schedule === 'daily';
+    const isDoneToday = isModeCompletedToday(mode.key);
+    const isSelected =
+      !isDailyLocked &&
+      (focusedModeKey === mode.key ||
+        (focusedModeKey === null && isGameModeKey(mode.key) && selectedMode === mode.key));
+    const meta = getModeMetaLine(mode, isDailyLocked, isDoneToday);
+
+    return (
+      <div
+        key={mode.key}
+        role="button"
+        tabIndex={0}
+        aria-pressed={isSelected}
+        onClick={() => handleSelectModeCard(mode)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleSelectModeCard(mode);
+          }
+        }}
+        className={`group flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
+          isDailyLocked
+            ? 'border-[rgba(148,163,184,0.16)] bg-[#111824]/80 hover:border-[rgba(251,191,36,0.35)]'
+            : isSelected
+              ? 'border-[rgba(163,230,53,0.5)] bg-[#141E2B]'
+              : 'border-[rgba(148,163,184,0.18)] bg-[#111824] hover:border-[rgba(148,163,184,0.36)] hover:bg-[#131C28]'
+        }`}
+      >
+        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+          <ModeAvatarIcon
+            modeKey={mode.key}
+            isLocked={isDailyLocked}
+            isActive={isSelected}
+          />
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#F8FAFC] leading-tight truncate">
+                {mode.title}
+              </h2>
+              {isDailyLocked ? (
+                <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" aria-label="Locked" />
+              ) : isSelected ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A3E635] shrink-0">
+                  <Check className="h-3 w-3" />
+                  <span>Active</span>
+                </span>
+              ) : null}
+            </div>
+
+            <p className="text-sm leading-snug text-[#94A3B8]">{mode.oneLineRule}</p>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono tabular-nums">
+              <span
+                className={
+                  meta.tone === 'locked'
+                    ? 'text-amber-200/85'
+                    : meta.tone === 'done'
+                      ? 'text-emerald-300'
+                      : meta.tone === 'best'
+                        ? 'text-[#A3E635]'
+                        : meta.tone === 'active'
+                          ? 'text-lime-200'
+                          : 'text-[#64748B]'
+                }
+              >
+                {meta.text}
+              </span>
+              {mode.schedule === 'daily' && !isGuest && (
+                <>
+                  <span className="text-[#334155]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#64748B]">
+                    <Timer className="h-3 w-3" />
+                    <span>{countdownStr}</span>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 pl-[62px] sm:pl-0">
+          {isDailyLocked ? (
             <button
               type="button"
-              onClick={() => setQuery('')}
-              aria-label="Clear mode search"
-              className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-[#64748B] hover:text-[#F8FAFC] cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequireAuth(
+                  `Sign up or log in to unlock ${mode.title} and all daily challenges.`,
+                );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(251,191,36,0.32)] bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-amber-200 hover:border-[rgba(251,191,36,0.55)] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap shrink-0"
             >
-              <X className="h-4 w-4" />
+              <Lock className="h-3.5 w-3.5" />
+              <span>Sign Up</span>
             </button>
+          ) : (
+            <>
+              {mode.hasArchive && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenArchive(mode.key as DailyModeId);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3.5 py-2 text-xs font-medium text-[#CBD5E1] hover:border-[rgba(148,163,184,0.45)] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap shrink-0"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  <span>Archive</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLaunchMode(mode);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-4 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap shrink-0"
+              >
+                <span>{isDoneToday ? 'View Result' : 'Kick Off'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </>
           )}
         </div>
       </div>
+    );
+  };
 
-      {/* Compact Uniform Modes Grid */}
-      {totalVisibleModes === 0 ? (
-        <div className="rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#131A26] p-8 sm:p-10 text-center space-y-3">
-          <p className="text-sm text-[#94A3B8]">
-            No modes matched “{query}” in {activeCategory}.
-          </p>
+  /* Dedicated Pack Page View */
+  if (activePack) {
+    return (
+      <main className="mx-auto max-w-[780px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-9 space-y-6">
+        <div className="space-y-4">
           <button
             type="button"
-            onClick={() => {
-              setActiveCategory('All');
-              setQuery('');
-            }}
-            className="inline-flex items-center justify-center rounded-lg border border-[rgba(148,163,184,0.24)] bg-[#192232] px-4 py-2 text-xs font-semibold text-[#F8FAFC] hover:border-[#A3E635]/50 cursor-pointer min-h-[44px]"
+            onClick={() => navigatePack(null)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px]"
           >
-            Reset Filters
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Packs</span>
           </button>
+
+          <article className="overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.18)] bg-[#111824]">
+            {renderPackBanner(activePack, false)}
+
+            <div className="px-5 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 space-y-2">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+                {activePack.title}
+              </h1>
+              <p className="text-sm leading-relaxed text-[#94A3B8] max-w-[62ch]">
+                {activePack.subtitle}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-2 text-xs font-mono tabular-nums text-[#94A3B8]">
+                <span className="text-[#F8FAFC] font-medium">
+                  {activePack.modes.length} {activePack.modes.length === 1 ? 'mode' : 'modes'}
+                </span>
+                <span className="text-[#334155]" aria-hidden="true">·</span>
+                <span>{activePack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
+                {activePack.schedule === 'daily' && !isGuest && (
+                  <>
+                    <span className="text-[#334155]" aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
+                      <Timer className="h-3 w-3 text-[#94A3B8]" />
+                      <span>{countdownStr}</span>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </article>
         </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {showMysteryPlayerCard && (() => {
-            const isRevealed = !isGuest && revealedMode === 'mystery_player';
-            const MysteryIcon = CATEGORY_ICONS.Mystery;
-            const isTodayDone =
-              !isGuest &&
-              (Boolean(mysteryTodayArchive) ||
-                mysteryProgress?.status === 'won' ||
-                mysteryProgress?.status === 'lost');
-            const statusText = isGuest
-              ? 'Free account required to play'
-              : mysteryTodayArchive
-                ? `Done · ${mysteryTodayArchive.compactSummary}`
-                : mysteryProgress?.status === 'won'
-                  ? `Solved ${mysteryProgress.guessIds.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS}`
-                  : mysteryProgress?.status === 'lost'
-                    ? `Missed ${MAX_MYSTERY_PLAYER_ATTEMPTS}/${MAX_MYSTERY_PLAYER_ATTEMPTS}`
-                    : mysteryProgress && mysteryProgress.guessIds.length > 0
-                      ? `${mysteryProgress.guessIds.length}/${MAX_MYSTERY_PLAYER_ATTEMPTS} guesses used`
-                      : 'Daily · 8 Attempts';
 
-            return (
-              <div
-                key="mystery_player"
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => {
-                  if (isGuest) {
-                    onRequireAuth(
-                      'Sign up or log in to unlock Mystery Player and all daily challenges.',
-                    );
-                    return;
-                  }
-                  setRevealedMode('mystery_player');
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (isGuest) {
-                      onRequireAuth(
-                        'Sign up or log in to unlock Mystery Player and all daily challenges.',
-                      );
-                      return;
-                    }
-                    setRevealedMode('mystery_player');
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isGuest
-                    ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
-                    : isRevealed
-                      ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                      : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isRevealed
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <MysteryIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        Mystery · Daily
-                      </span>
-                    </div>
+        <section aria-label={`${activePack.title} modes`} className="space-y-3.5">
+          {activePack.modes.map(renderModeCard)}
+        </section>
 
-                    <div className="flex items-center gap-2">
-                      {isGuest ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
-                          <Lock className="h-3 w-3" />
-                          <span>Locked</span>
-                        </span>
-                      ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] px-2 py-0.5 font-mono text-[11px] text-[#CBD5E1] tabular-nums">
-                            <Timer className="h-3 w-3 text-[#A3E635]" />
-                            <span>{countdownStr}</span>
-                          </span>
-                          {isRevealed ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Selected</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                              Select
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
+        <AdSlot placement="modes_directory" format="banner" />
+      </main>
+    );
+  }
 
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      Mystery Player
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      Identify one daily player or free agent in up to 8 guesses using club,
-                      nation, shirt number, market value, and career stats.
-                    </p>
-                  </div>
-                </div>
+  /* Packs Index View (Single-Column Vertical Stack) */
+  return (
+    <main className="mx-auto max-w-[780px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-9 space-y-6 sm:space-y-7">
+      <header className="space-y-1.5">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to Matchday Hub</span>
+        </button>
 
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div
-                    className={`text-xs font-mono tabular-nums min-w-0 truncate ${
-                      isGuest
-                        ? 'text-amber-300/90'
-                        : isTodayDone
-                          ? 'text-emerald-300'
-                          : 'text-[#94A3B8]'
-                    }`}
-                  >
-                    {statusText}
-                  </div>
-
-                  {isGuest ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRequireAuth(
-                          'Sign up or log in to unlock Mystery Player and all daily challenges.',
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-amber-200 hover:border-[#A3E635]/60 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Sign Up</span>
-                    </button>
-                  ) : (
-                    (isRevealed || isTodayDone) && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenArchive('mystery_player');
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <Archive className="h-3.5 w-3.5" />
-                          <span>Archive</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onLaunchMysteryPlayer(cetDateKey);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <span>{isTodayDone ? 'View Result' : 'Kick Off'}</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {showTransferChainCard && (() => {
-            const isRevealed = !isGuest && revealedMode === 'transfer_chain';
-            const MysteryIcon = CATEGORY_ICONS.Mystery;
-            const isTodayDone = !isGuest && Boolean(transferTodayArchive);
-            return (
-              <div
-                key="transfer_chain"
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => {
-                  if (isGuest) {
-                    onRequireAuth(
-                      'Sign up or log in to unlock Transfer Chain and all daily challenges.',
-                    );
-                    return;
-                  }
-                  setRevealedMode('transfer_chain');
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    if (isGuest) {
-                      onRequireAuth(
-                        'Sign up or log in to unlock Transfer Chain and all daily challenges.',
-                      );
-                      return;
-                    }
-                    setRevealedMode('transfer_chain');
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isGuest
-                    ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
-                    : isRevealed
-                      ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                      : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isRevealed
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <MysteryIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        Mystery · Daily
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isGuest ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
-                          <Lock className="h-3 w-3" />
-                          <span>Locked</span>
-                        </span>
-                      ) : (
-                        <>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] px-2 py-0.5 font-mono text-[11px] text-[#CBD5E1] tabular-nums">
-                            <Timer className="h-3 w-3 text-[#A3E635]" />
-                            <span>{countdownStr}</span>
-                          </span>
-                          {isRevealed ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Selected</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                              Select
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      Transfer Chain
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      Trace 5 daily players&apos; chronological senior clubs and crests from debut
-                      to 2026/27—use the years &amp; fees hint only if you need it.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div
-                    className={`text-xs font-mono tabular-nums min-w-0 truncate ${
-                      isGuest
-                        ? 'text-amber-300/90'
-                        : isTodayDone
-                          ? 'text-emerald-300'
-                          : 'text-[#94A3B8]'
-                    }`}
-                  >
-                    {isGuest
-                      ? 'Free account required to play'
-                      : transferTodayArchive
-                        ? `Done · ${transferTodayArchive.compactSummary}`
-                        : 'Daily · 5 Rounds · 1,000 pts'}
-                  </div>
-
-                  {isGuest ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRequireAuth(
-                          'Sign up or log in to unlock Transfer Chain and all daily challenges.',
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-amber-200 hover:border-[#A3E635]/60 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Sign Up</span>
-                    </button>
-                  ) : (
-                    (isRevealed || isTodayDone) && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenArchive('transfer_chain');
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <Archive className="h-3.5 w-3.5" />
-                          <span>Archive</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onLaunchTransferChain(cetDateKey);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <span>{isTodayDone ? 'View Result' : 'Kick Off'}</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {showHigherLowerStatsCard && (() => {
-            const isRevealed = revealedMode === 'higher_lower_stats';
-            const HigherLowerIcon = CATEGORY_ICONS['Higher or Lower'];
-            return (
-              <div
-                key="higher_lower_stats"
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => setRevealedMode('higher_lower_stats')}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setRevealedMode('higher_lower_stats');
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isRevealed
-                    ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                    : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isRevealed
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <HigherLowerIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        Higher or Lower · Unlimited
-                      </span>
-                    </div>
-
-                    {isRevealed ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Selected</span>
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                        Select
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      Higher or Lower: Stats
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      Compare two active players across 10 rounds of career Goals (G), Assists (A),
-                      or Total G+A from our {SHARED_PLAYERS_POOL.length}-player pool.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div className="text-xs font-mono text-[#94A3B8] tabular-nums">
-                    Unlimited · 10 Rounds · G / A / G+A
-                  </div>
-
-                  {isRevealed && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onLaunchHigherLower('stats');
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <span>Kick Off</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {showHigherLowerOffPitchCard && (() => {
-            const isRevealed = revealedMode === 'higher_lower_off_pitch';
-            const HigherLowerIcon = CATEGORY_ICONS['Higher or Lower'];
-            return (
-              <div
-                key="higher_lower_off_pitch"
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => setRevealedMode('higher_lower_off_pitch')}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setRevealedMode('higher_lower_off_pitch');
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isRevealed
-                    ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                    : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isRevealed
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <HigherLowerIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        Higher or Lower · Unlimited
-                      </span>
-                    </div>
-
-                    {isRevealed ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Selected</span>
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                        Select
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      Higher or Lower: Off-Pitch
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      Compare two active players across 10 rounds using live Age and verified
-                      public Instagram follower counts.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div className="text-xs font-mono text-[#94A3B8] tabular-nums">
-                    Unlimited · 10 Rounds · Age / IG
-                  </div>
-
-                  {isRevealed && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onLaunchHigherLower('off_pitch');
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <span>Kick Off</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {showHigherLowerTransfersCard && (() => {
-            const isRevealed = revealedMode === 'higher_lower_transfers';
-            const HigherLowerIcon = CATEGORY_ICONS['Higher or Lower'];
-            return (
-              <div
-                key="higher_lower_transfers"
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => setRevealedMode('higher_lower_transfers')}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setRevealedMode('higher_lower_transfers');
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isRevealed
-                    ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                    : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isRevealed
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <HigherLowerIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        Higher or Lower · Unlimited
-                      </span>
-                    </div>
-
-                    {isRevealed ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Selected</span>
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                        Select
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      Higher or Lower: Transfers
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      Compare two active players across 10 rounds on verified transfer market
-                      valuation (€M) from our {SHARED_PLAYERS_POOL.length}-player pool.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div className="text-xs font-mono text-[#94A3B8] tabular-nums">
-                    Unlimited · 10 Rounds · Value (€M)
-                  </div>
-
-                  {isRevealed && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onLaunchHigherLower('transfers');
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <span>Kick Off</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-          {filteredModes.map((mode) => {
-            const CategoryIcon = CATEGORY_ICONS[mode.category];
-            const isDaily = mode.schedule === 'daily';
-            const isDailyLocked = isGuest && isDaily;
-            const isRevealed = !isDailyLocked && revealedMode === mode.id;
-            const isActive =
-              !isDailyLocked &&
-              (isRevealed || (revealedMode === null && selectedMode === mode.id));
-            const bestRecord = stats.modeBests?.[mode.id];
-            const hasPlayed = Boolean(bestRecord && bestRecord.matchesPlayed > 0);
-            const dailyEntry =
-              !isGuest && mode.id === 'club_trail'
-                ? clubTrailTodayArchive
-                : !isGuest && mode.id === 'career_trail'
-                  ? careerTrailTodayArchive
-                  : null;
-            const isDailyDone = Boolean(dailyEntry);
-
-            return (
-              <div
-                key={mode.id}
-                role="button"
-                tabIndex={0}
-                aria-pressed={isRevealed}
-                onClick={() => handleSelectCard(mode.id, isDailyLocked, mode.title)}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleSelectCard(mode.id, isDailyLocked, mode.title);
-                  }
-                }}
-                className={`group flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
-                  isDailyLocked
-                    ? 'border-[rgba(148,163,184,0.16)] bg-[#131A26]/75 hover:border-amber-400/45'
-                    : isRevealed
-                      ? 'border-[#A3E635]/85 bg-gradient-to-br from-[#192232] to-[#13201B] shadow-[0_10px_28px_-14px_rgba(163,230,53,0.35)]'
-                      : isActive
-                        ? 'border-[#A3E635]/55 bg-[#151E2C]'
-                        : 'border-[rgba(148,163,184,0.16)] bg-[#131A26] hover:border-[#A3E635]/40 hover:bg-[#192232]/85'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border ${
-                          isActive
-                            ? 'border-[#A3E635]/40 bg-[#A3E635]/10 text-[#A3E635]'
-                            : 'border-[rgba(148,163,184,0.16)] bg-[#0B0F17] text-[#94A3B8]'
-                        }`}
-                      >
-                        <CategoryIcon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
-                        {mode.category} · {isDaily ? 'Daily' : 'Unlimited'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isDailyLocked ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
-                          <Lock className="h-3 w-3" />
-                          <span>Locked</span>
-                        </span>
-                      ) : (
-                        <>
-                          {isDaily && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[rgba(148,163,184,0.2)] bg-[#0B0F17] px-2 py-0.5 font-mono text-[11px] text-[#CBD5E1] tabular-nums">
-                              <Timer className="h-3 w-3 text-[#A3E635]" />
-                              <span>{countdownStr}</span>
-                            </span>
-                          )}
-                          {isActive ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#A3E635]">
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Active</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-medium text-[#64748B] group-hover:text-[#CBD5E1] transition-colors">
-                              Select
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h2 className="font-display text-lg font-bold text-[#F8FAFC]">
-                      {mode.title}
-                    </h2>
-                    <p className="mt-1 text-sm leading-relaxed text-[#94A3B8]">
-                      {mode.subtitle}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 pt-3.5 border-t border-[rgba(148,163,184,0.12)] flex flex-wrap items-center justify-between gap-2.5 min-h-[54px]">
-                  <div
-                    className={`text-xs font-mono tabular-nums min-w-0 truncate ${
-                      isDailyLocked
-                        ? 'text-amber-300/90'
-                        : isDailyDone
-                          ? 'text-emerald-300'
-                          : 'text-[#94A3B8]'
-                    }`}
-                  >
-                    {isDailyLocked ? (
-                      <span>Free account required to play</span>
-                    ) : dailyEntry ? (
-                      <span>Done · {dailyEntry.compactSummary}</span>
-                    ) : hasPlayed ? (
-                      <span>
-                        Best <span className="text-[#A3E635] font-semibold">{bestRecord.bestScore}</span>
-                        <span className="text-[#64748B]"> / 1,000</span>
-                      </span>
-                    ) : (
-                      <span>{mode.mechanicTag}</span>
-                    )}
-                  </div>
-
-                  {isDailyLocked ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRequireAuth(
-                          `Sign up or log in to unlock ${mode.title} and all daily challenges.`,
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-[#0B0F17] px-3.5 py-2 text-xs font-semibold text-amber-200 hover:border-[#A3E635]/60 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Sign Up</span>
-                    </button>
-                  ) : isDaily && (mode.id === 'club_trail' || mode.id === 'career_trail') ? (
-                    (isRevealed || isDailyDone) && (
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenArchive(mode.id as DailyModeId);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17] px-3 py-2 text-xs font-medium text-[#CBD5E1] hover:border-[#A3E635]/55 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <Archive className="h-3.5 w-3.5" />
-                          <span>Archive</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectAndLaunch(mode.id);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap"
-                        >
-                          <span>{isDailyDone ? 'View Result' : 'Kick Off'}</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )
-                  ) : (
-                    isRevealed && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectAndLaunch(mode.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-3.5 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] shrink-0 whitespace-nowrap"
-                      >
-                        <span>Kick Off</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
+            Game Modes
+          </h1>
+          <span className="font-mono text-xs text-[#64748B] tabular-nums whitespace-nowrap shrink-0">
+            {MODE_PACKS.length} packs · {TOTAL_PACK_MODES} modes
+          </span>
         </div>
-      )}
+
+        <p className="text-sm text-[#94A3B8] max-w-[60ch]">
+          Choose a pack to view its modes and kick off a round.
+        </p>
+      </header>
+
+      <section aria-label="Game mode packs" className="flex flex-col gap-5 sm:gap-6">
+        {MODE_PACKS.map((pack) => (
+          <article
+            key={pack.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => navigatePack(pack.id)}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigatePack(pack.id);
+              }
+            }}
+            className="group overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.18)] bg-[#111824] hover:border-[rgba(148,163,184,0.36)] transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635]"
+          >
+            {renderPackBanner(pack, true)}
+
+            <div className="px-5 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-4 space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC] leading-snug">
+                  {pack.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-[#94A3B8] max-w-[62ch]">
+                  {pack.subtitle}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[rgba(148,163,184,0.12)]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono tabular-nums text-[#94A3B8]">
+                  <span className="text-[#F8FAFC] font-medium">
+                    {pack.modes.length} {pack.modes.length === 1 ? 'mode' : 'modes'}
+                  </span>
+                  <span className="text-[#334155]" aria-hidden="true">·</span>
+                  <span>{pack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
+                  {pack.schedule === 'daily' && !isGuest && (
+                    <>
+                      <span className="text-[#334155]" aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
+                        <Timer className="h-3 w-3 text-[#94A3B8]" />
+                        <span>{countdownStr}</span>
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(148,163,184,0.24)] bg-[#0B0F17] px-4 py-2 text-xs font-semibold text-[#F1F5F9] group-hover:border-[#A3E635]/60 group-hover:text-[#A3E635] transition-colors duration-150 min-h-[44px] whitespace-nowrap shrink-0">
+                  <span>Open Pack</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </div>
+          </article>
+        ))}
+      </section>
 
       <AdSlot placement="modes_directory" format="banner" />
     </main>

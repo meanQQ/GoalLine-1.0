@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   getActivePlayersPool,
+  resolvePlayerWithLiveAge,
   subscribePlayersPoolUpdated,
 } from '../services/playersData';
 import type { HigherLowerVariant, MatchHistoryEntry } from '../types/game';
@@ -27,9 +28,16 @@ import {
   generateHigherLowerMatch,
   getHigherLowerMetricMeta,
   getHigherLowerVariantMeta,
+  getPlayerStatForMetric,
 } from '../utils/higherLowerEngine';
 import { soundFX } from '../utils/sound';
-import { computeRankTitle, saveMatchToHistory } from '../utils/storage';
+import {
+  clearHigherLowerRoundState,
+  computeRankTitle,
+  loadHigherLowerRoundState,
+  saveHigherLowerRoundState,
+  saveMatchToHistory,
+} from '../utils/storage';
 import { getActiveUserId, isGuestOrUnauthenticated } from '../utils/auth';
 import {
   type ShareCopyDebugMeta,
@@ -55,6 +63,53 @@ interface HigherLowerViewProps {
   onBackToHub: () => void;
 }
 
+function resolveInitialHigherLowerState(variant: HigherLowerVariant): {
+  rounds: HigherLowerRound[];
+  currentIndex: number;
+  results: HigherLowerRoundResult[];
+  currentStreak: number;
+  bestStreak: number;
+} {
+  const pool = getActivePlayersPool();
+  const byId = new Map(pool.map((p) => [p.id, p]));
+  const saved = loadHigherLowerRoundState({
+    variant,
+    hasPlayerId: (id) => byId.has(id),
+  });
+  if (saved) {
+    const reconstructedRounds: HigherLowerRound[] = saved.roundSpecs.map((spec) => {
+      const playerA = resolvePlayerWithLiveAge(byId.get(spec.playerAId)!);
+      const playerB = resolvePlayerWithLiveAge(byId.get(spec.playerBId)!);
+      return {
+        roundNumber: spec.roundNumber,
+        variant,
+        metric: spec.metric,
+        playerA,
+        playerB,
+        statA: getPlayerStatForMetric(playerA, spec.metric),
+        statB: getPlayerStatForMetric(playerB, spec.metric),
+      };
+    });
+    const reconstructedResults: HigherLowerRoundResult[] = saved.results.map((r, idx) =>
+      evaluateHigherLowerPick(reconstructedRounds[idx], r.choice),
+    );
+    return {
+      rounds: reconstructedRounds,
+      currentIndex: saved.currentIndex,
+      results: reconstructedResults,
+      currentStreak: saved.currentStreak,
+      bestStreak: saved.bestStreak,
+    };
+  }
+  return {
+    rounds: generateHigherLowerMatch(variant),
+    currentIndex: 0,
+    results: [],
+    currentStreak: 0,
+    bestStreak: 0,
+  };
+}
+
 export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
   cetDateKey,
   variant = 'stats',
@@ -62,13 +117,18 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
   onBackToModes,
   onBackToHub,
 }) => {
+  const initialHigherLowerState = useMemo(
+    () => resolveInitialHigherLowerState(variant),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const [activeVariant, setActiveVariant] = useState<HigherLowerVariant>(variant);
-  const [rounds, setRounds] = useState<HigherLowerRound[]>(() => generateHigherLowerMatch(variant));
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [results, setResults] = useState<HigherLowerRoundResult[]>([]);
+  const [rounds, setRounds] = useState<HigherLowerRound[]>(initialHigherLowerState.rounds);
+  const [currentIndex, setCurrentIndex] = useState(initialHigherLowerState.currentIndex);
+  const [results, setResults] = useState<HigherLowerRoundResult[]>(initialHigherLowerState.results);
   const [activeResult, setActiveResult] = useState<HigherLowerRoundResult | null>(null);
-  const [currentStreak, setCurrentStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
+  const [currentStreak, setCurrentStreak] = useState(initialHigherLowerState.currentStreak);
+  const [bestStreak, setBestStreak] = useState(initialHigherLowerState.bestStreak);
   const [isCompleted, setIsCompleted] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [dataReportTarget, setDataReportTarget] = useState<{
@@ -100,7 +160,31 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
   const activeRound = rounds[currentIndex];
   const scoreCount = useMemo(() => results.filter((r) => r.isCorrect).length, [results]);
 
+  useEffect(() => {
+    if (isCompleted || rounds.length === 0) return;
+    saveHigherLowerRoundState({
+      variant: activeVariant,
+      roundSpecs: rounds.map((r) => ({
+        roundNumber: r.roundNumber,
+        metric: r.metric,
+        playerAId: r.playerA.id,
+        playerBId: r.playerB.id,
+      })),
+      currentIndex,
+      results: results.map((r) => ({
+        roundNumber: r.roundNumber,
+        metric: r.metric,
+        playerAId: r.playerA.id,
+        playerBId: r.playerB.id,
+        choice: r.choice,
+      })),
+      currentStreak,
+      bestStreak,
+    });
+  }, [activeVariant, bestStreak, currentIndex, currentStreak, isCompleted, results, rounds]);
+
   const startMatchForVariant = useCallback((nextVariant: HigherLowerVariant) => {
+    clearHigherLowerRoundState();
     setActiveVariant(nextVariant);
     setRounds(generateHigherLowerMatch(nextVariant));
     setCurrentIndex(0);
@@ -154,6 +238,8 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+
+    clearHigherLowerRoundState();
 
     const totalCorrect = results.filter((r) => r.isCorrect).length;
     const rank = computeRankTitle(totalCorrect, rounds.length);

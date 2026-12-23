@@ -78,7 +78,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 1) {
       setMatchedPlayers([]);
       setSearchingPlayers(false);
       return;
@@ -92,6 +92,11 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
         .then((players) => {
           if (!cancelled) {
             setMatchedPlayers(players);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setMatchedPlayers([]);
           }
         })
         .finally(() => {
@@ -332,7 +337,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             ))
           )}
 
-          {searchingPlayers && query.trim().length >= 2 && (
+          {searchingPlayers && query.trim().length >= 1 && (
             <div className="flex items-center gap-2 px-3 py-2 text-xs font-mono text-[#94A3B8]">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[#A3E635]" />
               <span>Searching players...</span>

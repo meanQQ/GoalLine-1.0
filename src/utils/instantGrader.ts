@@ -59,7 +59,41 @@ const CLUB_ABBREVIATION_MAP: Record<string, string> = {
   'atletico': 'atletico madrid',
   'real': 'real madrid',
   'notts forest': 'nottingham forest',
+  'european cup': 'uefa champions league',
+  'european champion clubs cup': 'uefa champions league',
+  'champions league': 'uefa champions league',
+  'ucl': 'uefa champions league',
+  'cl': 'uefa champions league',
 };
+
+export const COMPETITION_ALIAS_GROUPS: Record<string, string[]> = {
+  'uefa champions league': [
+    'uefa champions league',
+    'champions league',
+    'european cup',
+    'european champion clubs cup',
+    'ucl',
+    'cl',
+    'лига чемпионов',
+    'лига чемпионов уефа',
+    'лч',
+  ],
+};
+
+export function normalizeCompetitionAlias(value: string): string {
+  const cleaned = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const [canonical, aliases] of Object.entries(COMPETITION_ALIAS_GROUPS)) {
+    if (aliases.includes(cleaned)) return canonical;
+  }
+  return cleaned;
+}
 
 const NAME_PARTICLES = new Set([
   'van',

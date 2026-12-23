@@ -23,7 +23,12 @@ import {
   saveDailyArchiveCompletion,
 } from '../utils/dailyArchive';
 import { soundFX } from '../utils/sound';
-import { computeRankTitle, saveMatchToHistory } from '../utils/storage';
+import {
+  computeRankTitle,
+  loadMysteryRoundState,
+  saveMatchToHistory,
+  saveMysteryRoundState,
+} from '../utils/storage';
 import {
   MAX_MYSTERY_PLAYER_ATTEMPTS,
   buildMysteryPlayerShareText,
@@ -58,6 +63,7 @@ interface MysteryPlayerViewProps {
   initialDateKey?: string;
   countdownStr: string;
   onHistoryUpdated?: (nextHistory: MatchHistoryEntry[]) => void;
+  onActiveDateChange?: (dateKey: string) => void;
   onBackToModes: () => void;
 }
 
@@ -98,12 +104,30 @@ function formatShirtNumber(num: number): string {
 }
 
 function loadSavedGuessesForDate(dateKey: string): string[] {
+  const expectedTargetId = getDailyMysteryPlayer(dateKey).id;
+  const roundSnapshot = loadMysteryRoundState({
+    dateKey,
+    targetPlayerId: expectedTargetId,
+    isValidPlayerId: (id) => getMysteryPlayerById(id) !== null,
+  });
+  if (roundSnapshot && roundSnapshot.guessIds.length > 0) {
+    return roundSnapshot.guessIds;
+  }
   const progress = loadMysteryPlayerProgress(dateKey);
-  const archiveIds = loadDailyArchiveEntry('mystery_player', dateKey)?.mysteryProgress?.guessIds;
-  const rawIds =
-    Array.isArray(progress?.guessIds) && progress.guessIds.length > 0
-      ? progress.guessIds
-      : archiveIds;
+  const progressMatchesTarget =
+    progress &&
+    (!progress.targetPlayerId || progress.targetPlayerId === expectedTargetId) &&
+    Array.isArray(progress.guessIds) &&
+    progress.guessIds.length > 0;
+  const archiveEntry = loadDailyArchiveEntry('mystery_player', dateKey);
+  const archiveMatchesTarget =
+    !archiveEntry?.mysteryProgress?.targetPlayerId ||
+    archiveEntry.mysteryProgress.targetPlayerId === expectedTargetId;
+  const rawIds = progressMatchesTarget
+    ? progress!.guessIds
+    : archiveMatchesTarget
+      ? archiveEntry?.mysteryProgress?.guessIds
+      : undefined;
   if (!Array.isArray(rawIds)) return [];
   return rawIds.filter((id): id is string => typeof id === 'string' && getMysteryPlayerById(id) !== null);
 }
@@ -113,6 +137,7 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
   initialDateKey,
   countdownStr,
   onHistoryUpdated,
+  onActiveDateChange,
   onBackToModes,
 }) => {
   const [dataRevision, setDataRevision] = useState(0);
@@ -158,6 +183,7 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
 
     if (nextDate && nextDate !== activeDateKey) {
       setActiveDateKey(nextDate);
+      onActiveDateChange?.(nextDate);
       setGuessIds(loadSavedGuessesForDate(nextDate));
       setQuery('');
       setDropdownOpen(false);
@@ -165,7 +191,7 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
       setActiveTooltip(null);
       hydratedIdsRef.current.clear();
     }
-  }, [cetDateKey, initialDateKey, activeDateKey]);
+  }, [cetDateKey, initialDateKey, activeDateKey, onActiveDateChange]);
 
   const targetPlayer: MysteryPlayer = useMemo(() => {
     return getDailyMysteryPlayer(activeDateKey);
@@ -258,11 +284,18 @@ export const MysteryPlayerView: React.FC<MysteryPlayerViewProps> = ({
       setActiveTooltip(null);
       inputRef.current?.blur();
 
+      const nextStatus = wonNow ? 'won' : lostNow ? 'lost' : 'playing';
+      saveMysteryRoundState({
+        dateKey: activeDateKey,
+        targetPlayerId: targetPlayer.id,
+        guessIds: nextGuessIds,
+        status: nextStatus,
+      });
       saveMysteryPlayerProgress({
         dateKey: activeDateKey,
         targetPlayerId: targetPlayer.id,
         guessIds: nextGuessIds,
-        status: wonNow ? 'won' : lostNow ? 'lost' : 'playing',
+        status: nextStatus,
         completedAt: wonNow || lostNow ? new Date().toISOString() : undefined,
       });
 

@@ -50,6 +50,9 @@ interface MatchdayHubProps {
   onOpenHistory: () => void;
   onRequireAuth: (reason?: string) => void;
   dailyResult: DailyQuizResult | null;
+  dailyInProgress?: boolean;
+  dailyProgressLabel?: string;
+  dailyCompletedCount?: number;
   cetDateKey: string;
   countdownStr: string;
   stats: PlayerStats;
@@ -89,6 +92,9 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   onOpenHistory,
   onRequireAuth,
   dailyResult,
+  dailyInProgress = false,
+  dailyProgressLabel,
+  dailyCompletedCount = 0,
   cetDateKey,
   countdownStr,
   stats,
@@ -386,8 +392,22 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                     <span aria-hidden="true" className="text-[#64748B]">
                       ·
                     </span>
-                    <span className={dailyResult ? 'text-emerald-400' : 'text-[#F8FAFC]'}>
-                      {dailyResult ? 'Completed' : 'Daily Edition'}
+                    <span
+                      className={
+                        dailyResult
+                          ? 'text-emerald-400'
+                          : dailyInProgress
+                            ? 'text-[#A3E635]'
+                            : 'text-[#F8FAFC]'
+                      }
+                    >
+                      {dailyResult
+                        ? 'Completed'
+                        : dailyInProgress
+                          ? dailyProgressLabel
+                            ? `In Progress · ${dailyProgressLabel}`
+                            : 'In Progress'
+                          : 'Daily Edition'}
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1 font-mono text-xs text-[#94A3B8] tabular-nums">
@@ -413,6 +433,12 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                           idx < dailyResult.correctCount
                             ? 'bg-emerald-400 shadow-[0_0_10px_-2px_rgba(52,211,153,0.7)]'
                             : 'bg-red-500/75';
+                      }
+                    } else if (dailyInProgress) {
+                      if (idx < dailyCompletedCount) {
+                        segClass = 'bg-emerald-400/85';
+                      } else if (idx === dailyCompletedCount) {
+                        segClass = 'bg-[#A3E635]/65 border border-[#A3E635]/80';
                       }
                     } else if (idx === 0) {
                       segClass = 'bg-[#A3E635]/45 border border-[#A3E635]/60';
@@ -447,7 +473,7 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                         onClick={onStartDailyQuiz}
                         className="mt-0.5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer min-h-[46px]"
                       >
-                        <span>Play Daily Quiz</span>
+                        <span>{dailyInProgress ? 'Resume Daily Quiz' : 'Play Daily Quiz'}</span>
                         <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
@@ -489,7 +515,7 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
                           onClick={onViewDailyResult}
                           className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.24)] bg-[#192232] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#F8FAFC] hover:border-[#A3E635]/60 hover:text-[#A3E635] transition-colors cursor-pointer min-h-[44px]"
                         >
-                          <span>View Breakdown &amp; Curve</span>
+                          <span>View Match Breakdown</span>
                           <ArrowRight className="h-4 w-4" />
                         </button>
                       )}

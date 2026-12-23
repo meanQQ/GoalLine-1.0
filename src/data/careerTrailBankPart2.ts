@@ -680,7 +680,7 @@ export const CAREER_TRAIL_ENTRIES_PART_2: CompactCareerTrailInput[] = [
     aliases: ['hristo stoichkov', 'stoichkov'],
     clues: [
       'Fiery left-footed Bulgarian forward signed from CSKA Sofia by Johan Cruyff in 1990.',
-      'Partnered Romario up front to power Barcelona’s Dream Team to four straight La Liga titles and the 1992 European Cup.',
+      'Partnered Romario up front to power Barcelona’s Dream Team to four straight La Liga titles and the 1992 UEFA Champions League.',
       'Led Bulgaria to an unforgettable fourth-place run at USA 1994, sharing the World Cup Golden Boot.',
       'Won the 1994 Ballon d’Or and also spent a season in Italy with Parma.',
     ],
@@ -708,12 +708,12 @@ export const CAREER_TRAIL_ENTRIES_PART_2: CompactCareerTrailInput[] = [
     aliases: ['johan cruyff', 'cruyff'],
     clues: [
       'Dutch forward who embodied Total Football under Rinus Michels and made the number 14 shirt iconic.',
-      'Won three consecutive European Cups from 1971 to 1973 with Ajax before heading to Spain.',
+      'Won three consecutive UEFA Champions League titles from 1971 to 1973 with Ajax before heading to Spain.',
       'Led the Netherlands to the 1974 World Cup final and later won a league-and-cup double back at Feyenoord.',
-      'Won three Ballons d’Or before coaching Barcelona to their first European Cup in 1992.',
+      'Won three Ballons d’Or before coaching Barcelona to their first UEFA Champions League in 1992.',
     ],
     difficulty: 2,
-    note: 'Johan Cruyff won three Ballons d’Or and three straight European Cups as Ajax’s Total Football pioneer.',
+    note: 'Johan Cruyff won three Ballons d’Or and three straight UEFA Champions League titles as Ajax’s Total Football pioneer.',
   },
   {
     id: 'cur-career-104',
@@ -751,7 +751,7 @@ export const CAREER_TRAIL_ENTRIES_PART_2: CompactCareerTrailInput[] = [
     clues: [
       'Graceful Dutch striker who scored 128 goals in 133 league games for Ajax before moving to Italy in 1987.',
       'Struck an unforgettable acute-angle volley in Munich to win the Euro 1988 final.',
-      'Won two European Cups with AC Milan under Arrigo Sacchi before ankle injuries ended his career at 28.',
+      'Won two UEFA Champions League titles with AC Milan under Arrigo Sacchi before ankle injuries ended his career at 28.',
       'Collected three Ballon d’Or awards in 1988, 1989, and 1992.',
     ],
     difficulty: 3,

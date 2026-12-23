@@ -416,10 +416,10 @@ export const CAREER_TRAIL_ENTRIES_PART_1: CompactCareerTrailInput[] = [
       'Italian defender who spent all 25 seasons of his senior career at a single club, following his father’s footsteps.',
       'Transitioned seamlessly from world-class left-back into an imperious central defender in his thirties.',
       'Played 902 official matches for AC Milan and had his number 3 shirt retired.',
-      'Lifted five European Cup / Champions League trophies across three different decades (1989 to 2007).',
+      'Lifted five UEFA Champions League trophies across three different decades (1989 to 2007).',
     ],
     difficulty: 1,
-    note: 'Paolo Maldini spent 25 seasons at AC Milan, winning seven Serie A titles and five European Cups.',
+    note: 'Paolo Maldini spent 25 seasons at AC Milan, winning seven Serie A titles and five UEFA Champions League titles.',
   },
   {
     id: 'cur-career-31',

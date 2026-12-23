@@ -203,7 +203,7 @@ const RULE_EXTRA_CANDIDATES: Partial<Record<RareCallValidationRuleId, RuleRegist
     { name: 'Fernandinho', distanceMeters: 50, note: 'Manchester City (PL aged 36)', positionGroup: 'MID' },
     { name: 'Eric Maxim Choupo-Moting', aliases: ['choupo moting'], distanceMeters: 60, note: 'Bayern Munich (Bundesliga & UCL aged 35)', positionGroup: 'FWD' },
     { name: 'Alfredo Di Stéfano', aliases: ['di stefano'], distanceMeters: 52, note: 'Real Madrid & Espanyol (La Liga aged 39)', positionGroup: 'FWD' },
-    { name: 'Ferenc Puskás', aliases: ['puskas'], distanceMeters: 48, note: 'Real Madrid (La Liga & European Cup aged 39)', positionGroup: 'FWD' },
+    { name: 'Ferenc Puskás', aliases: ['puskas'], distanceMeters: 48, note: 'Real Madrid (La Liga & UEFA Champions League aged 39)', positionGroup: 'FWD' },
     { name: 'Stanley Matthews', aliases: ['matthews'], distanceMeters: 78, note: 'Blackpool & Stoke (English top flight aged 48)', positionGroup: 'FWD' },
   ],
 

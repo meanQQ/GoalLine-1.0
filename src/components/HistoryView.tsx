@@ -689,16 +689,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">{summaryStat}</span>
-                      {entry.mode === 'rare_call' &&
-                        !entry.isDailyMatch &&
-                        typeof entry.percentile === 'number' && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono text-[#A3E635] tabular-nums">
-                              Top {Math.max(1, 100 - entry.percentile)}%
-                            </span>
-                          </>
-                        )}
                     </div>
                   </div>
                 </div>

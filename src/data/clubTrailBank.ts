@@ -10,9 +10,9 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['real madrid', 'madrid', 'los blancos'],
     clues: [
       'Originally known simply as Madrid Football Club until King Alfonso XIII granted royal patronage in 1920.',
-      'Won the first five editions of the European Cup consecutively from 1956 to 1960.',
+      'Won the first five editions of the UEFA Champions League consecutively from 1956 to 1960.',
       'Captured three straight UEFA Champions League titles from 2016 to 2018 under Zinedine Zidane.',
-      'Plays in iconic all-white kits at the Santiago Bernabéu with a record 15 European Cups/Champions Leagues.',
+      'Plays in iconic all-white kits at the Santiago Bernabéu with a record 15 UEFA Champions League titles.',
     ],
     explanation: 'Real Madrid are the most decorated club in UEFA Champions League history with 15 titles.',
   },
@@ -25,7 +25,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['barcelona', 'fc barcelona', 'barca', 'fcb'],
     clues: [
       'Founded in 1899 by a group of Swiss, Catalan, German, and English footballers led by Joan Gamper.',
-      'Built the famed La Masia academy and won their first European Cup via Ronald Koeman’s 1992 Wembley free-kick.',
+      'Built the famed La Masia academy and won their first UEFA Champions League via Ronald Koeman’s 1992 Wembley free-kick.',
       'Won an unprecedented six trophies in 2009 under Pep Guardiola and added another treble in 2015.',
       'Wears Blaugrana stripes at Camp Nou with the motto "Més que un club."',
     ],
@@ -40,7 +40,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['manchester united', 'man united', 'man utd', 'united'],
     clues: [
       'Founded in 1878 as Newton Heath LYR Football Club by railway workers before changing names in 1902.',
-      'Became the first English club to win the European Cup in 1968 under Sir Matt Busby.',
+      'Became the first English club to win the UEFA Champions League in 1968 under Sir Matt Busby.',
       'Completed an iconic Premier League, FA Cup, and Champions League treble in 1999 under Alex Ferguson.',
       'Nicknamed the Red Devils and plays at Old Trafford with 20 English top-flight titles.',
     ],
@@ -85,11 +85,11 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['bayern munich', 'bayern', 'fc bayern', 'fcb'],
     clues: [
       'Were omitted from the founding 16-team Bundesliga in 1963 despite winning the 1932 German championship.',
-      'Won three straight European Cups between 1974 and 1976 anchored by Franz Beckenbauer and Gerd Müller.',
+      'Won three straight UEFA Champions League titles between 1974 and 1976 anchored by Franz Beckenbauer and Gerd Müller.',
       'Won 11 consecutive Bundesliga titles from 2013 to 2023 and completed continental trebles in 2013 and 2020.',
       'Known as Die Roten / Rekordmeister and plays at the Allianz Arena.',
     ],
-    explanation: 'FC Bayern München are Germany’s all-time record champions with six European Cups and over 30 Bundesliga crowns.',
+    explanation: 'FC Bayern München are Germany’s all-time record champions with six UEFA Champions League titles and over 30 Bundesliga crowns.',
   },
   {
     id: 'cur-trail-25',
@@ -100,7 +100,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['juventus', 'juve', 'la vecchia signora'],
     clues: [
       'Originally wore pink shirts with black ties before ordering black-and-white replacements inspired by Notts County in 1903.',
-      'Won two European Cups/Champions Leagues (1985 and 1996) despite losing a record seven finals.',
+      'Won two UEFA Champions League titles (1985 and 1996) despite losing a record seven finals.',
       'Captured nine consecutive Serie A Scudetti from 2011–12 through 2019–20.',
       'Nicknamed La Vecchia Signora (The Old Lady) and plays in Turin.',
     ],
@@ -176,10 +176,10 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     clues: [
       'Founded in 1865 by a group of shinney (bandy) players and once donated maroon shirts that inspired Arsenal’s first kits.',
       'Appointed Brian Clough in 1975 and promoted straight into England’s First Division to win the 1978 title.',
-      'Won back-to-back European Cups in 1979 and 1980—more than their tally of English league titles.',
+      'Won back-to-back UEFA Champions League titles in 1979 and 1980—more than their tally of English league titles.',
       'Plays in Garibaldi red at the City Ground beside the River Trent.',
     ],
-    explanation: 'Nottingham Forest remain the only club to have won more European Cups (2) than domestic top-flight titles (1).',
+    explanation: 'Nottingham Forest remain the only club to have won more UEFA Champions League titles (2) than domestic top-flight titles (1).',
   },
   {
     id: 'cur-trail-31',
@@ -205,7 +205,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['leeds united', 'leeds', 'lufc'],
     clues: [
       'Replaced Leeds City in 1919 and switched to all-white kits in the 1960s inspired by Real Madrid.',
-      'Dominated English football under Don Revie and reached the 1975 European Cup final.',
+      'Dominated English football under Don Revie and reached the 1975 UEFA Champions League final.',
       'Won the final old First Division title in 1991–92 under Howard Wilkinson and reached the 2001 UCL semi-finals.',
       'Plays in front of passionate Yorkshire support at Elland Road.',
     ],
@@ -220,7 +220,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['wolverhampton wanderers', 'wolves', 'wolverhampton'],
     clues: [
       'Formed by pupils at St. Luke’s Church School in 1877 and named after a Midlands town.',
-      'Staged pioneering floodlit friendlies against Honvéd and Spartak Moscow in the 1950s that helped inspire the European Cup.',
+      'Staged pioneering floodlit friendlies against Honvéd and Spartak Moscow in the 1950s that helped inspire the UEFA Champions League.',
       'Won three First Division titles under Stan Cullis between 1954 and 1959.',
       'Nicknamed Wolves, wearing old-gold and black shirts at Molineux.',
     ],
@@ -355,7 +355,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['fiorentina', 'acf fiorentina', 'la viola'],
     clues: [
       'Created in 1926 from a merger of CS Firenze and PG Libertas, initially wearing halved red-and-white shirts.',
-      'Were the first Italian club to reach a European Cup final in 1957 (losing to Real Madrid) and won the 1961 Cup Winners’ Cup.',
+      'Were the first Italian club to reach a UEFA Champions League final in 1957 (losing to Real Madrid) and won the 1961 Cup Winners’ Cup.',
       'Famed for Gabriel Batistuta’s golden 1990s era alongside Rui Costa.',
       'Known worldwide as La Viola, wearing purple kits at the Stadio Artemio Franchi in Florence.',
     ],
@@ -415,7 +415,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['sampdoria', 'uc sampdoria', 'la samp'],
     clues: [
       'Formed in 1946 through a merger of Sampierdarenese and Andrea Doria, blending all four clubs’ colours onto one shirt.',
-      'Won the 1990 Cup Winners’ Cup and reached the 1992 European Cup final at Wembley.',
+      'Won the 1990 Cup Winners’ Cup and reached the 1992 UEFA Champions League final at Wembley.',
       'Powered by strike duo Roberto Mancini and Gianluca Vialli to win their lone Scudetto in 1990–91.',
       'Sports an iconic horizontal blue-white-red-black chest band and shares Genoa’s Marassi stadium.',
     ],
@@ -670,7 +670,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['saint-etienne', 'saint etienne', 'asse', 'as saint-etienne'],
     clues: [
       'Originated in 1919 as the works team of the Casino grocery store chain, adopting their green shirts from the chain’s livery.',
-      'Reached the 1976 European Cup final against Bayern Munich, famously hitting square goalposts at Hampden Park.',
+      'Reached the 1976 UEFA Champions League final against Bayern Munich, famously hitting square goalposts at Hampden Park.',
       'Held the outright record of 10 French league titles for over 40 years until 2023.',
       'Nicknamed Les Verts ("The Greens") and plays at Le Chaudron (Stade Geoffroy-Guichard).',
     ],
@@ -700,7 +700,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['psv eindhoven', 'psv'],
     clues: [
       'Founded in 1913 as a sports club for workers at the Philips electronics factory.',
-      'Won the 1978 UEFA Cup and lifted the 1988 European Cup on penalties in Stuttgart under Guus Hiddink.',
+      'Won the 1978 UEFA Cup and lifted the 1988 UEFA Champions League on penalties in Stuttgart under Guus Hiddink.',
       'Launched early European careers of Romário, Ronaldo Nazário, Ruud van Nistelrooy, and Arjen Robben.',
       'Plays in red-and-white stripes at the Philips Stadion in the Netherlands.',
     ],
@@ -715,11 +715,11 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['feyenoord', 'feyenoord rotterdam'],
     clues: [
       'Founded in 1908 in the pub De Vereeniging and cycled through four club names before adopting their district’s title.',
-      'Became the first Dutch club to win the European Cup by defeating Celtic in 1970.',
+      'Became the first Dutch club to win the UEFA Champions League by defeating Celtic in 1970.',
       'Won two UEFA Cups (1974, 2002) and lifted the 2022–23 Eredivisie under Arne Slot.',
       'Plays at the iconic De Kuip stadium in Rotterdam.',
     ],
-    explanation: 'Feyenoord won their 16th Dutch championship in 2023 and remain proud holders of the 1970 European Cup.',
+    explanation: 'Feyenoord won their 16th Dutch championship in 2023 and remain proud holders of the 1970 UEFA Champions League.',
   },
   {
     id: 'cur-trail-67',
@@ -850,7 +850,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['panathinaikos', 'pao'],
     clues: [
       'Founded in 1908 by Giorgos Kalafatis and carries a green shamrock crest.',
-      'Remains the only Greek club ever to reach the European Cup / Champions League final, doing so at Wembley in 1971.',
+      'Remains the only Greek club ever to reach the UEFA Champions League final, doing so at Wembley in 1971.',
       'Managed in that famous 1971 European run by Hungarian legend Ferenc Puskás.',
       'Nicknamed The Greens (To Trifylli) and contests Greece’s Derby of the Eternal Enemies.',
     ],
@@ -865,8 +865,8 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['club brugge', 'brugge'],
     clues: [
       'Founded in 1891 in West Flanders and nicknamed Blauw-Zwart ("Blue-Black").',
-      'Coached by Ernst Happel in the late 1970s, losing both the 1976 UEFA Cup and 1978 European Cup finals to Liverpool.',
-      'Remain the only Belgian club ever to play in a European Cup final.',
+      'Coached by Ernst Happel in the late 1970s, losing both the 1976 UEFA Cup and 1978 UEFA Champions League finals to Liverpool.',
+      'Remain the only Belgian club ever to play in a UEFA Champions League final.',
       'Plays at the Jan Breydel Stadium in the medieval canal city of Bruges.',
     ],
     explanation: 'Club Brugge dominate modern Belgian football with nearly 20 Pro League championships.',
@@ -940,8 +940,8 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['red star belgrade', 'red star', 'crvena zvezda'],
     clues: [
       'Founded in 1945 by a youth anti-fascist sports society in Serbia’s capital.',
-      'Still the only Eastern European club besides Steaua Bucharest to win the European Cup.',
-      'Beat Bayern Munich in the semi-finals and Marseille on penalties in Bari to win the 1991 European Cup.',
+      'Still the only Eastern European club besides Steaua Bucharest to win the UEFA Champions League.',
+      'Beat Bayern Munich in the semi-finals and Marseille on penalties in Bari to win the 1991 UEFA Champions League.',
       'Nicknamed Crvena Zvezda and plays in front of the Delije at the Marakana.',
     ],
     explanation: 'Red Star Belgrade’s 1991 golden generation starred Robert Prosinečki, Darko Pančev, Dejan Savićević, and Siniša Mihajlović.',
@@ -986,10 +986,10 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     clues: [
       'Founded in 1947 as the sports club of the Romanian Army before entering the modern Liga I era.',
       'Went a European-record 104 league matches undefeated between 1986 and 1989.',
-      'Stunned Barcelona in Seville to win the 1986 European Cup after Helmuth Duckadam saved all four shootout penalties.',
+      'Stunned Barcelona in Seville to win the 1986 UEFA Champions League after Helmuth Duckadam saved all four shootout penalties.',
       'Represents Romania’s capital city in red-and-blue.',
     ],
-    explanation: 'Steaua Bucharest remain the first Eastern European club ever to lift the European Cup.',
+    explanation: 'Steaua Bucharest remain the first Eastern European club ever to lift the UEFA Champions League.',
   },
   {
     id: 'cur-trail-85',
@@ -1016,7 +1016,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     clues: [
       'Traced to 1887 as Germany’s oldest football institution carrying a blue-and-black diamond crest.',
       'Were the sole founding Bundesliga side never to suffer relegation until dropping down in 2018.',
-      'Won the 1983 European Cup in Athens via Felix Magath’s strike against Juventus.',
+      'Won the 1983 UEFA Champions League in Athens via Felix Magath’s strike against Juventus.',
       'Nicknamed Der Dino and plays at the Volksparkstadion in northern Germany.',
     ],
     explanation: 'Hamburger SV won six German championships and signed Kevin Keegan during their golden 1970s–80s spell.',
@@ -1060,7 +1060,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     acceptedAliases: ['eintracht frankfurt', 'frankfurt', 'sge'],
     clues: [
       'Carries the crowned red eagle of its city coat of arms on its crest.',
-      'Reached the 1960 European Cup final at Hampden Park, losing 7–3 to Real Madrid in one of football’s greatest matches.',
+      'Reached the 1960 UEFA Champions League final at Hampden Park, losing 7–3 to Real Madrid in one of football’s greatest matches.',
       'Won the 1980 UEFA Cup and ended a 42-year European wait by winning the 2022 Europa League undefeated.',
       'Known as Die Adler ("The Eagles") and plays at Deutsche Bank Park.',
     ],
@@ -1091,7 +1091,7 @@ export const EXTRA_CLUB_TRAIL_BANK: ClubTrailQuestion[] = [
     clues: [
       'Earned the nickname Die Fohlen ("The Foals") in the late 1960s for their fast, youthful attacking football.',
       'Won five Bundesliga titles in the 1970s powered by Günter Netzer, Jupp Heynckes, and Allan Simonsen.',
-      'Captured two UEFA Cups (1975, 1979) and reached the 1977 European Cup final.',
+      'Captured two UEFA Cups (1975, 1979) and reached the 1977 UEFA Champions League final.',
       'Plays in green, black, and white at Borussia-Park.',
     ],
     explanation: 'Borussia Mönchengladbach remain one of German football’s most historic 1970s powerhouses.',

@@ -41,13 +41,15 @@ export interface PublicPlayerProfile {
 
 interface SupabaseProfileRow {
   id: string;
-  username: string | null;
+  username?: string | null;
+  display_name?: string | null;
   avatar_url?: string | null;
+  avatar?: string | null;
   favorite_club?: string | null;
   favorite_player?: string | null;
   bio?: string | null;
   country_region?: string | null;
-  total_xp?: number | null;
+  total_xp?: number | string | null;
   recent_modes?: unknown;
   last_username_change_at?: string | null;
 }
@@ -63,6 +65,7 @@ const PUBLIC_PLAYER_EXTENDED_FIELDS =
   'id, username, avatar_url, favorite_club, favorite_player, bio, country_region, total_xp, recent_modes';
 const PUBLIC_PLAYER_BASE_FIELDS =
   'id, username, favorite_club, favorite_player, bio, total_xp';
+const PUBLIC_PLAYER_MINIMAL_FIELDS = 'id, username';
 
 // Synchronous user ID cache kept aligned with active Supabase session for storage scoping
 let activeAuthUserId: string | null = null;
@@ -1547,14 +1550,29 @@ function isMissingColumnError(err: SupabaseErrorLike | null | undefined): boolea
   if (!err) return false;
   if (err.code === '42703' || err.code === 'PGRST204') return true;
   const msg = (err.message ?? '').toLowerCase();
-  return msg.includes('does not exist') || msg.includes('schema cache');
+  return (
+    (msg.includes('column') && msg.includes('does not exist')) ||
+    msg.includes('schema cache')
+  );
 }
 
 function isMissingRelationError(err: SupabaseErrorLike | null | undefined): boolean {
   if (!err) return false;
+  if (err.code === '42703' || err.code === 'PGRST204') return false;
   if (err.code === '42P01' || err.code === 'PGRST205') return true;
   const msg = (err.message ?? '').toLowerCase();
-  return msg.includes('does not exist') || msg.includes('could not find the table');
+  if (msg.includes('column') && msg.includes('does not exist')) return false;
+  return (
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
+
+function isPermissionOrRlsError(err: SupabaseErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42501') return true;
+  const msg = (err.message ?? '').toLowerCase();
+  return msg.includes('permission denied') || msg.includes('row-level security');
 }
 
 function sanitizeAvatarUrl(raw: string | null | undefined): string | undefined {
@@ -1584,14 +1602,19 @@ function mapPublicProfileRow(row: SupabaseProfileRow | null | undefined): Public
   if (!row?.id || typeof row.id !== 'string' || !row.id.trim()) {
     return null;
   }
-  const username =
-    typeof row.username === 'string' && row.username.trim().length > 0
-      ? row.username.trim()
-      : 'GoalLine Player';
+  const rawUsername = typeof row.username === 'string' ? row.username.trim() : '';
+  const rawDisplayName = typeof row.display_name === 'string' ? row.display_name.trim() : '';
+  const username = rawUsername || rawDisplayName || 'GoalLine Player';
   const favoriteClub = (typeof row.favorite_club === 'string' ? row.favorite_club : '').trim();
   const favoritePlayer = (typeof row.favorite_player === 'string' ? row.favorite_player : '').trim();
   const bio = (typeof row.bio === 'string' ? row.bio : '').trim();
-  const avatarUrl = sanitizeAvatarUrl(typeof row.avatar_url === 'string' ? row.avatar_url : null);
+  const rawAvatar =
+    typeof row.avatar_url === 'string' && row.avatar_url.trim()
+      ? row.avatar_url
+      : typeof row.avatar === 'string'
+        ? row.avatar
+        : null;
+  const avatarUrl = sanitizeAvatarUrl(rawAvatar);
   const countryRegion =
     (typeof row.country_region === 'string' ? row.country_region : '').trim() || undefined;
   const recentModes = normalizeRecentModesColumn(row.recent_modes);
@@ -1626,55 +1649,89 @@ export async function searchPublicProfiles(
   rawQuery: string,
 ): Promise<PublicPlayerProfile[]> {
   const trimmed = rawQuery.trim();
-  if (!isSupabaseConfigured || !supabase || trimmed.length < 2) {
+  if (!isSupabaseConfigured || !supabase || trimmed.length < 1) {
     return [];
   }
 
-  const escaped = trimmed.replace(/[%_\\]/g, '\\$&');
-  const safeOrToken = escaped.replace(/[,()"']/g, ' ').replace(/\s+/g, ' ').trim();
+  const escapedIlike = trimmed.replace(/[%_\\]/g, '\\$&');
+  const safeOrToken = trimmed
+    .replace(/[,()*\\"'\\%_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-  const queryMultiField = async (fields: string) =>
-    supabase!
-      .from('public_profiles')
-      .select(fields)
-      .or(
-        `username.ilike.%${safeOrToken}%,favorite_club.ilike.%${safeOrToken}%,favorite_player.ilike.%${safeOrToken}%`,
-      )
-      .limit(8);
+  const trySearchRelation = async (
+    relation: 'public_profiles' | 'profiles',
+  ): Promise<{ rows: SupabaseProfileRow[] | null; error: SupabaseErrorLike | null }> => {
+    const fieldSets = [
+      { fields: PUBLIC_PLAYER_EXTENDED_FIELDS, supportsMulti: safeOrToken.length >= 2 },
+      { fields: PUBLIC_PLAYER_BASE_FIELDS, supportsMulti: safeOrToken.length >= 2 },
+      { fields: PUBLIC_PLAYER_MINIMAL_FIELDS, supportsMulti: false },
+    ];
 
-  const queryUsernameOnly = async (fields: string) =>
-    supabase!
-      .from('public_profiles')
-      .select(fields)
-      .ilike('username', `%${escaped}%`)
-      .limit(8);
+    let lastError: SupabaseErrorLike | null = null;
+    for (const { fields, supportsMulti } of fieldSets) {
+      if (supportsMulti) {
+        const multiRes = await supabase!
+          .from(relation)
+          .select(fields)
+          .or(
+            `username.ilike.%${safeOrToken}%,favorite_club.ilike.%${safeOrToken}%,favorite_player.ilike.%${safeOrToken}%`,
+          )
+          .limit(8);
 
-  let res =
-    safeOrToken.length >= 2
-      ? await queryMultiField(PUBLIC_PLAYER_EXTENDED_FIELDS)
-      : await queryUsernameOnly(PUBLIC_PLAYER_EXTENDED_FIELDS);
+        if (!multiRes.error && Array.isArray(multiRes.data)) {
+          return { rows: multiRes.data as unknown as SupabaseProfileRow[], error: null };
+        }
+        lastError = multiRes.error ?? null;
+        if (isMissingRelationError(multiRes.error) || isPermissionOrRlsError(multiRes.error)) {
+          return { rows: null, error: lastError };
+        }
+      }
 
-  if (res.error && !isMissingRelationError(res.error)) {
-    if (isMissingColumnError(res.error)) {
-      res =
-        safeOrToken.length >= 2
-          ? await queryMultiField(PUBLIC_PLAYER_BASE_FIELDS)
-          : await queryUsernameOnly(PUBLIC_PLAYER_BASE_FIELDS);
+      const singleRes = await supabase!
+        .from(relation)
+        .select(fields)
+        .ilike('username', `%${escapedIlike}%`)
+        .limit(8);
+
+      if (!singleRes.error && Array.isArray(singleRes.data)) {
+        return { rows: singleRes.data as unknown as SupabaseProfileRow[], error: null };
+      }
+      lastError = singleRes.error ?? null;
+      if (isMissingRelationError(singleRes.error) || isPermissionOrRlsError(singleRes.error)) {
+        return { rows: null, error: lastError };
+      }
+      if (!isMissingColumnError(singleRes.error)) {
+        break;
+      }
     }
-    if (res.error && !isMissingRelationError(res.error)) {
-      res = await queryUsernameOnly(PUBLIC_PLAYER_BASE_FIELDS);
-    }
-  }
 
-  const rows: SupabaseProfileRow[] | null =
-    (res.data as SupabaseProfileRow[] | null) ?? null;
-  if (res.error || !Array.isArray(rows)) {
+    return { rows: null, error: lastError };
+  };
+
+  try {
+    let result = await trySearchRelation('public_profiles');
+    if (
+      result.error &&
+      (isMissingRelationError(result.error) || isPermissionOrRlsError(result.error))
+    ) {
+      result = await trySearchRelation('profiles');
+    }
+    if (result.error || !Array.isArray(result.rows)) {
+      return [];
+    }
+
+    const deduped = new Map<string, PublicPlayerProfile>();
+    for (const row of result.rows) {
+      const mapped = mapPublicProfileRow(row);
+      if (mapped && !deduped.has(mapped.id)) {
+        deduped.set(mapped.id, mapped);
+      }
+    }
+    return Array.from(deduped.values());
+  } catch {
     return [];
   }
-
-  return rows
-    .map((row) => mapPublicProfileRow(row))
-    .filter((profile): profile is PublicPlayerProfile => profile !== null);
 }
 
 export async function fetchPublicLeaderboard(
@@ -1716,23 +1773,48 @@ async function queryPublicProfileByColumn(
     return { row: null, error: { message: 'Supabase client is not configured.' } };
   }
 
-  const runQuery = async (fields: string) => {
-    const base = client.from('public_profiles').select(fields);
-    if (column === 'username') {
-      const escaped = value.replace(/[%_\\]/g, '\\$&');
-      return base.ilike('username', escaped).limit(1).maybeSingle<SupabaseProfileRow>();
+  const tryRelation = async (
+    relation: 'public_profiles' | 'profiles',
+  ): Promise<{ row: SupabaseProfileRow | null; error: SupabaseErrorLike | null }> => {
+    const fieldSets = [
+      PUBLIC_PLAYER_EXTENDED_FIELDS,
+      PUBLIC_PLAYER_BASE_FIELDS,
+      PUBLIC_PLAYER_MINIMAL_FIELDS,
+    ];
+    let lastError: SupabaseErrorLike | null = null;
+    for (const fields of fieldSets) {
+      const base = client.from(relation).select(fields);
+      const res =
+        column === 'username'
+          ? await base
+              .ilike('username', value.replace(/[%_\\]/g, '\\$&'))
+              .limit(1)
+              .maybeSingle<SupabaseProfileRow>()
+          : await base.eq('id', value).maybeSingle<SupabaseProfileRow>();
+
+      if (!res.error) {
+        return { row: res.data ?? null, error: null };
+      }
+      lastError = res.error;
+      if (isMissingRelationError(res.error) || isPermissionOrRlsError(res.error)) {
+        return { row: null, error: lastError };
+      }
+      if (!isMissingColumnError(res.error)) {
+        break;
+      }
     }
-    return base.eq('id', value).maybeSingle<SupabaseProfileRow>();
+    return { row: null, error: lastError };
   };
 
-  let { data, error } = await runQuery(PUBLIC_PLAYER_EXTENDED_FIELDS);
-  if (error && isMissingColumnError(error) && !isMissingRelationError(error)) {
-    const fallback = await runQuery(PUBLIC_PLAYER_BASE_FIELDS);
-    data = fallback.data;
-    error = fallback.error;
+  let result = await tryRelation('public_profiles');
+  if (
+    result.error &&
+    (isMissingRelationError(result.error) || isPermissionOrRlsError(result.error))
+  ) {
+    result = await tryRelation('profiles');
   }
 
-  return { row: data ?? null, error: error ?? null };
+  return result;
 }
 
 export async function fetchPublicPlayerProfile(lookup: {

@@ -14,7 +14,7 @@ export const CHRONOLOGY_ENTRIES_PART_2: CompactChronologyInput[] = [
     events: [
       ['Matt Busby takes over Man Utd', 1945, 'Rebuilds the club with the Busby Babes'],
       ['Bill Shankly joins Liverpool', 1959, 'Takes over in the Second Division'],
-      ['Brian Clough joins Forest', 1975, 'Leads club to back-to-back European Cups'],
+      ['Brian Clough joins Forest', 1975, 'Leads club to back-to-back UEFA Champions League titles'],
       ['Bobby Robson takes England job', 1982, 'Later guides Three Lions to World Cup semis'],
     ],
   },
@@ -158,7 +158,7 @@ export const CHRONOLOGY_ENTRIES_PART_2: CompactChronologyInput[] = [
     events: [
       ['Matthews wins first Ballon d’Or', 1956, 'Edges Alfredo Di Stefano at age 41'],
       ['Lev Yashin wins Ballon d’Or', 1963, 'Only goalkeeper ever to win the award'],
-      ['Johan Cruyff wins first Ballon d’Or', 1971, 'After Ajax lift European Cup at Wembley'],
+      ['Johan Cruyff wins first Ballon d’Or', 1971, 'After Ajax lift UEFA Champions League at Wembley'],
       ['Platini wins first Ballon d’Or', 1983, 'Starts three-year winning streak'],
     ],
   },
@@ -529,7 +529,7 @@ export const CHRONOLOGY_ENTRIES_PART_2: CompactChronologyInput[] = [
     explanation: 'FIFA was founded in Paris in 1904, UEFA formed in Basel in 1954, the Bosman ruling reshaped European transfers in 1995, and the 48-team World Cup launched in 2026.',
     events: [
       ['FIFA founded in Paris', 1904, 'Formed by seven European associations'],
-      ['UEFA established in Basel', 1954, 'Creates the European Cup the next year'],
+      ['UEFA established in Basel', 1954, 'Creates the UEFA Champions League the next year'],
       ['Bosman ruling changes transfers', 1995, 'Grants EU players free movement on expiry'],
       ['World Cup expands to 48 teams', 2026, 'Staged across USA, Canada, and Mexico'],
     ],
@@ -670,7 +670,7 @@ export const CHRONOLOGY_ENTRIES_PART_2: CompactChronologyInput[] = [
     prompt: 'Order these dramatic major-final penalty shootouts from earliest to latest.',
     difficulty: 3,
     note: 'Rome 1984 shootout, Euro 96 semi-final, Berlin 2006 World Cup final, Budapest 2026 Champions League final.',
-    explanation: 'Bruce Grobbelaar’s spaghetti legs won the 1984 European Cup in Rome, Germany beat England at Euro 96, Italy won the 2006 World Cup final on penalties, and PSG beat Arsenal in Budapest in 2026.',
+    explanation: 'Bruce Grobbelaar’s spaghetti legs won the 1984 UEFA Champions League in Rome, Germany beat England at Euro 96, Italy won the 2006 World Cup final on penalties, and PSG beat Arsenal in Budapest in 2026.',
     events: [
       ['Liverpool win shootout in Rome', 1984, 'Grobbelaar’s wobbly legs distract Roma'],
       ['Germany beat England at Wembley', 1996, 'Andreas Moller nets after Southgate miss'],

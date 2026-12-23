@@ -137,7 +137,7 @@ const LEGACY_CURATED_CHRONOLOGY: ChronologyQuestion[] = [
     topic: 'European Giants',
     prompt: 'Order these landmark European club breakthroughs from earliest to latest.',
     difficulty: 2,
-    note: 'European Cup & UCL club milestones from Ajax (1995) to Man City (2023).',
+    note: 'UEFA Champions League club milestones from Ajax (1995) to Man City (2023).',
     items: [
       { id: 'c8-a', label: 'Ajax win UCL in Vienna', year: 1995, detail: 'Kluivert scores winner vs AC Milan' },
       { id: 'c8-b', label: 'Mourinho’s Porto win UCL', year: 2004, detail: 'Beat Monaco 3-0 in Gelsenkirchen' },
@@ -158,8 +158,8 @@ const LEGACY_CURATED_RARE_CALL: RareCallQuestion[] = [
     id: 'cur-rare-1',
     type: 'rare_call',
     topic: 'Cross-Border Elite',
-    prompt: 'Name a player who won the UEFA Champions League / European Cup with at least two different clubs.',
-    criteria: 'Must have won the Champions League or European Cup with 2+ different teams.',
+    prompt: 'Name a player who won the UEFA Champions League with at least two different clubs.',
+    criteria: 'Must have won the UEFA Champions League with 2+ different teams.',
     hint: 'Think of versatile midfielders, defenders, or squad players across Real Madrid, Milan, Chelsea, Bayern, or Ajax.',
     difficulty: 2,
     note: 'Includes PSG 2025/2026 repeat winners Achraf Hakimi and Lucas Hernandez.',
@@ -451,8 +451,8 @@ const LEGACY_CURATED_RARE_CALL: RareCallQuestion[] = [
     id: 'cur-rare-10',
     type: 'rare_call',
     topic: 'European Royalty',
-    prompt: 'Name any club that has won the UEFA Champions League / European Cup at least once.',
-    criteria: 'Must have lifted the European Cup or UEFA Champions League trophy.',
+    prompt: 'Name any club that has won the UEFA Champions League at least once.',
+    criteria: 'Must have lifted the UEFA Champions League trophy.',
     hint: '24 clubs have won it—look beyond the biggest superclubs to England, France, Portugal, Scotland, Romania, Serbia, and the Netherlands.',
     difficulty: 1,
     note: 'Complete list of 24 winning clubs including Paris Saint-Germain (2025, 2026).',
@@ -504,9 +504,9 @@ const LEGACY_CURATED_TRUE_FALSE: TrueFalseQuestion[] = [
     id: 'cur-tf-1',
     type: 'true_false',
     topic: 'Champions League Lore',
-    statement: 'Nottingham Forest have won more European Cups / Champions League titles than English top-flight league titles.',
+    statement: 'Nottingham Forest have won more UEFA Champions League titles than English top-flight league titles.',
     isTrue: true,
-    explanation: 'True! Under Brian Clough, Forest won 1 First Division title (1977-78) and then won back-to-back European Cups in 1979 and 1980.',
+    explanation: 'True! Under Brian Clough, Forest won 1 First Division title (1977-78) and then won back-to-back UEFA Champions League titles in 1979 and 1980.',
   },
   {
     id: 'cur-tf-2',
@@ -705,11 +705,11 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['ajax', 'afc ajax', 'ajax amsterdam'],
     clues: [
       'Took their name from a figure in Homer’s Iliad and switched from an all-red shirt to a single broad vertical stripe in 1911.',
-      'Won three consecutive European Cups from 1971 to 1973 led by Johan Cruyff.',
+      'Won three consecutive UEFA Champions League titles from 1971 to 1973 led by Johan Cruyff.',
       'Lifted the 1995 Champions League in Vienna with a golden generation including Clarence Seedorf and Patrick Kluivert.',
       'Record 36-time Dutch Eredivisie champions famous for De Toekomst academy and the Johan Cruyff Arena.',
     ],
-    explanation: 'AFC Ajax pioneered Total Football and remains Europe’s benchmark for academy development with four European Cups.',
+    explanation: 'AFC Ajax pioneered Total Football and remains Europe’s benchmark for academy development with four UEFA Champions League titles.',
   },
   {
     id: 'cur-trail-6',
@@ -724,7 +724,7 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
       'Won Italy’s first continental treble in 2010 and later reclaimed the Scudetto and Coppa Italia double in 2026.',
       'Wears black-and-blue stripes (Nerazzurri) and shares the San Siro with its city rival.',
     ],
-    explanation: 'FC Internazionale Milano has won 21 Scudetti and three European Cups/Champions League trophies.',
+    explanation: 'FC Internazionale Milano has won 21 Scudetti and three UEFA Champions League trophies.',
   },
   {
     id: 'cur-trail-7',
@@ -765,11 +765,11 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['liverpool', 'liverpool fc', 'lfc', 'the reds'],
     clues: [
       'First wore blue-and-white quartered shirts at a ground built for an existing rival before adopting all-red kits in the 1960s.',
-      'Won four European Cups between 1977 and 1984 before staging the 2005 Miracle of Istanbul.',
+      'Won four UEFA Champions League titles between 1977 and 1984 before staging the 2005 Miracle of Istanbul.',
       'Lifted a record-equalling 20th English top-flight title in 2024–25 under Arne Slot.',
       'Famous for "You’ll Never Walk Alone" and the Kop stand at Anfield.',
     ],
-    explanation: 'Liverpool hold six European Cups and 20 English league titles, matching Manchester United’s all-time mark in 2025.',
+    explanation: 'Liverpool hold six UEFA Champions League titles and 20 English league titles, matching Manchester United’s all-time mark in 2025.',
   },
   {
     id: 'cur-trail-10',
@@ -780,7 +780,7 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['porto', 'fc porto'],
     clues: [
       'Adopted the royal house colours of their nation’s former monarchy flag for their crest rather than the later republican palette.',
-      'Won the 1987 European Cup in Vienna thanks to Rabah Madjer’s famous backheel.',
+      'Won the 1987 UEFA Champions League in Vienna thanks to Rabah Madjer’s famous backheel.',
       'Shocked Europe by winning the 2003 UEFA Cup and 2004 Champions League in consecutive years under Jose Mourinho.',
       'Nicknamed Os Dragoes ("The Dragons") and plays at the Estadio do Dragao.',
     ],
@@ -796,10 +796,10 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     clues: [
       'Co-founder Herbert Kilpin chose the club’s famous kit colours to symbolize players’ fiery passion and opponents’ fear.',
       'Built an all-time great pressing dynasty under Arrigo Sacchi with Van Basten, Gullit, and Rijkaard.',
-      'Won its seventh European Cup in 2007 and later signed veteran Luka Modric in 2025.',
+      'Won its seventh UEFA Champions League in 2007 and later signed veteran Luka Modric in 2025.',
       'Has the second-most Champions League titles in history (7) and shares the San Siro.',
     ],
-    explanation: 'AC Milan have lifted seven European Cups and 19 Serie A titles in their red-and-black stripes.',
+    explanation: 'AC Milan have lifted seven UEFA Champions League titles and 19 Serie A titles in their red-and-black stripes.',
   },
   {
     id: 'cur-trail-12',
@@ -810,7 +810,7 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['celtic', 'celtic fc'],
     clues: [
       'Initially wore white shirts with a red cross and black shorts before adopting their iconic horizontal striped shirts in 1903.',
-      'Became the first British club to win the European Cup in 1967 with a squad born within 30 miles of the ground.',
+      'Became the first British club to win the UEFA Champions League in 1967 with a squad born within 30 miles of the ground.',
       'Completed a domestic treble in 2001 under Martin O’Neill and have won 50+ Scottish league titles.',
       'Known as the Bhoys, wearing green-and-white hoops at Parkhead in Glasgow.',
     ],
@@ -825,11 +825,11 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['aston villa', 'villa', 'avfc'],
     clues: [
       'Originally formed by members of a Wesleyan chapel cricket team who adopted a lion crest inspired by Scotland.',
-      'Won the 1982 European Cup in Rotterdam with a 1–0 final victory over Bayern Munich.',
+      'Won the 1982 UEFA Champions League in Rotterdam with a 1–0 final victory over Bayern Munich.',
       'Returned to the Champions League under Unai Emery and reached the 2026 UEFA Europa League winners’ podium.',
       'Plays in claret-and-blue in front of the famous Holte End in Birmingham.',
     ],
-    explanation: 'Aston Villa are seven-time English champions, 1982 European Cup winners, and 2026 Europa League champions.',
+    explanation: 'Aston Villa are seven-time English champions, 1982 UEFA Champions League winners, and 2026 Europa League champions.',
   },
   {
     id: 'cur-trail-14',
@@ -855,11 +855,11 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['benfica', 'sl benfica'],
     clues: [
       'Emerged from a meeting in the back room of a Belém pharmacy and merged with a cycling club whose spoked wheel still sits on its badge.',
-      'Ended Real Madrid’s five-year stranglehold to win consecutive European Cups in 1961 and 1962 with Eusebio.',
+      'Ended Real Madrid’s five-year stranglehold to win consecutive UEFA Champions League titles in 1961 and 1962 with Eusebio.',
       'Infamously lost eight straight major European finals after Bela Guttmann’s 1962 departure.',
       'Nicknamed As Aguias ("The Eagles") and plays at the Estadio da Luz.',
     ],
-    explanation: 'SL Benfica have won a record 38 Portuguese Primeira Liga titles and two European Cups.',
+    explanation: 'SL Benfica have won a record 38 Portuguese Primeira Liga titles and two UEFA Champions League titles.',
   },
   {
     id: 'cur-trail-16',
@@ -885,7 +885,7 @@ const LEGACY_CURATED_CLUB_TRAIL: ClubTrailQuestion[] = [
     acceptedAliases: ['marseille', 'olympique de marseille', 'om'],
     clues: [
       'Took their motto “Droit au But” from a rugby-and-athletics heritage shaped by founder René Dufaure de Montmirail.',
-      'Reached the 1991 European Cup final before Basile Boli headed home the winner in Munich in 1993.',
+      'Reached the 1991 UEFA Champions League final before Basile Boli headed home the winner in Munich in 1993.',
       'Remained the only French club to win the Champions League for 32 years until 2025.',
       'Nicknamed Les Phoceens (OM) and plays in front of raucous crowds at the Stade Velodrome.',
     ],

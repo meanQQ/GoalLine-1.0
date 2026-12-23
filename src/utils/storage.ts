@@ -877,13 +877,32 @@ const VALID_SITE_INFO_PAGES = new Set<'about' | 'privacy' | 'contact'>([
   'contact',
 ]);
 
+export type ModePackSlug = 'recall' | 'logic_timeline' | 'mystery' | 'higher_lower';
+
+const VALID_MODE_PACK_SLUGS = new Set<ModePackSlug>([
+  'recall',
+  'logic_timeline',
+  'mystery',
+  'higher_lower',
+]);
+
+const ISO_DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidIsoDateKey(value: unknown): value is string {
+  return typeof value === 'string' && ISO_DATE_KEY_REGEX.test(value);
+}
+
 export interface PersistedActiveScreenState {
   version: 1;
   screen: PersistableAppScreen;
   selectedMode?: GameMode;
+  activePackId?: ModePackSlug;
   higherLowerVariant?: HigherLowerVariant;
   profileTab?: 'career' | 'history' | 'settings';
   siteInfoPage?: 'about' | 'privacy' | 'contact';
+  mysteryDateKey?: string;
+  transferDateKey?: string;
+  isDailyResult?: boolean;
   savedAt: number;
 }
 
@@ -923,6 +942,9 @@ export function loadPersistedActiveScreen(
       ...(parsed.selectedMode && VALID_GAME_MODES.has(parsed.selectedMode)
         ? { selectedMode: parsed.selectedMode }
         : {}),
+      ...(parsed.activePackId && VALID_MODE_PACK_SLUGS.has(parsed.activePackId)
+        ? { activePackId: parsed.activePackId }
+        : {}),
       ...(parsed.higherLowerVariant && VALID_HIGHER_LOWER_VARIANTS.has(parsed.higherLowerVariant)
         ? { higherLowerVariant: parsed.higherLowerVariant }
         : {}),
@@ -931,6 +953,15 @@ export function loadPersistedActiveScreen(
         : {}),
       ...(parsed.siteInfoPage && VALID_SITE_INFO_PAGES.has(parsed.siteInfoPage)
         ? { siteInfoPage: parsed.siteInfoPage }
+        : {}),
+      ...(isValidIsoDateKey(parsed.mysteryDateKey)
+        ? { mysteryDateKey: parsed.mysteryDateKey }
+        : {}),
+      ...(isValidIsoDateKey(parsed.transferDateKey)
+        ? { transferDateKey: parsed.transferDateKey }
+        : {}),
+      ...(typeof parsed.isDailyResult === 'boolean'
+        ? { isDailyResult: parsed.isDailyResult }
         : {}),
       savedAt: parsed.savedAt,
     };
@@ -951,6 +982,9 @@ export function savePersistedActiveScreen(
       ...(state.selectedMode && VALID_GAME_MODES.has(state.selectedMode)
         ? { selectedMode: state.selectedMode }
         : {}),
+      ...(state.activePackId && VALID_MODE_PACK_SLUGS.has(state.activePackId)
+        ? { activePackId: state.activePackId }
+        : {}),
       ...(state.higherLowerVariant && VALID_HIGHER_LOWER_VARIANTS.has(state.higherLowerVariant)
         ? { higherLowerVariant: state.higherLowerVariant }
         : {}),
@@ -959,6 +993,15 @@ export function savePersistedActiveScreen(
         : {}),
       ...(state.siteInfoPage && VALID_SITE_INFO_PAGES.has(state.siteInfoPage)
         ? { siteInfoPage: state.siteInfoPage }
+        : {}),
+      ...(isValidIsoDateKey(state.mysteryDateKey)
+        ? { mysteryDateKey: state.mysteryDateKey }
+        : {}),
+      ...(isValidIsoDateKey(state.transferDateKey)
+        ? { transferDateKey: state.transferDateKey }
+        : {}),
+      ...(typeof state.isDailyResult === 'boolean'
+        ? { isDailyResult: state.isDailyResult }
         : {}),
       savedAt: Date.now(),
     };
@@ -1133,5 +1176,417 @@ export function loadActiveRoundState(params: {
     clearActiveRoundState();
     return null;
   }
+}
+
+export const MYSTERY_ROUND_STORAGE_KEY = 'goalline_round_mystery_player_v1';
+export const TRANSFER_CHAIN_ROUND_STORAGE_KEY = 'goalline_round_transfer_chain_v1';
+export const HIGHER_LOWER_ROUND_STORAGE_KEY = 'goalline_round_higher_lower_v1';
+const DAILY_MODE_ROUND_TTL_MS = 24 * 60 * 60 * 1000;
+
+export interface PersistedMysteryRoundState {
+  version: 1;
+  dateKey: string;
+  targetPlayerId: string;
+  guessIds: string[];
+  status: 'playing' | 'won' | 'lost';
+  savedAt: number;
+}
+
+export function clearMysteryRoundState(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(MYSTERY_ROUND_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function saveMysteryRoundState(
+  state: Omit<PersistedMysteryRoundState, 'version' | 'savedAt'>,
+): void {
+  if (!isValidIsoDateKey(state.dateKey) || !state.targetPlayerId) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: PersistedMysteryRoundState = {
+      version: 1,
+      dateKey: state.dateKey,
+      targetPlayerId: state.targetPlayerId,
+      guessIds: Array.isArray(state.guessIds) ? state.guessIds.slice(0, 12) : [],
+      status: state.status === 'won' || state.status === 'lost' ? state.status : 'playing',
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(MYSTERY_ROUND_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadMysteryRoundState(params: {
+  dateKey: string;
+  targetPlayerId: string;
+  isValidPlayerId?: (id: string) => boolean;
+  now?: number;
+}): PersistedMysteryRoundState | null {
+  const { dateKey, targetPlayerId, isValidPlayerId, now = Date.now() } = params;
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(MYSTERY_ROUND_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedMysteryRoundState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== 1 ||
+      !isValidIsoDateKey(parsed.dateKey) ||
+      typeof parsed.targetPlayerId !== 'string' ||
+      !parsed.targetPlayerId ||
+      !Array.isArray(parsed.guessIds) ||
+      (parsed.status !== 'playing' && parsed.status !== 'won' && parsed.status !== 'lost') ||
+      typeof parsed.savedAt !== 'number' ||
+      !Number.isFinite(parsed.savedAt)
+    ) {
+      clearMysteryRoundState();
+      return null;
+    }
+    const age = now - parsed.savedAt;
+    if (age < -MAX_FUTURE_SKEW_MS || age > DAILY_MODE_ROUND_TTL_MS) {
+      clearMysteryRoundState();
+      return null;
+    }
+    if (parsed.dateKey !== dateKey || parsed.targetPlayerId !== targetPlayerId) {
+      clearMysteryRoundState();
+      return null;
+    }
+    const validGuessIds = parsed.guessIds.filter(
+      (id): id is string =>
+        typeof id === 'string' && id.length > 0 && (!isValidPlayerId || isValidPlayerId(id)),
+    );
+    if (parsed.guessIds.length > 0 && validGuessIds.length === 0) {
+      clearMysteryRoundState();
+      return null;
+    }
+    return {
+      version: 1,
+      dateKey: parsed.dateKey,
+      targetPlayerId: parsed.targetPlayerId,
+      guessIds: validGuessIds,
+      status: parsed.status,
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    clearMysteryRoundState();
+    return null;
+  }
+}
+
+export interface PersistedTransferChainRoundResult {
+  roundNumber: number;
+  playerId: string;
+  guessedPlayerId: string;
+  usedHint: boolean;
+  isCorrect: boolean;
+  pointsEarned: number;
+  maxPoints: number;
+}
+
+export interface PersistedTransferChainRoundState {
+  version: 1;
+  dateKey: string;
+  roundPlayerIds: string[];
+  currentIndex: number;
+  results: PersistedTransferChainRoundResult[];
+  hintUsed: boolean;
+  savedAt: number;
+}
+
+export function clearTransferChainRoundState(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(TRANSFER_CHAIN_ROUND_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function saveTransferChainRoundState(
+  state: Omit<PersistedTransferChainRoundState, 'version' | 'savedAt'>,
+): void {
+  if (
+    !isValidIsoDateKey(state.dateKey) ||
+    !Array.isArray(state.roundPlayerIds) ||
+    state.roundPlayerIds.length === 0
+  ) {
+    return;
+  }
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: PersistedTransferChainRoundState = {
+      version: 1,
+      dateKey: state.dateKey,
+      roundPlayerIds: state.roundPlayerIds,
+      currentIndex: Math.max(0, Math.min(state.currentIndex, state.roundPlayerIds.length - 1)),
+      results: Array.isArray(state.results) ? state.results : [],
+      hintUsed: Boolean(state.hintUsed),
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(TRANSFER_CHAIN_ROUND_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadTransferChainRoundState(params: {
+  dateKey: string;
+  expectedRoundPlayerIds: string[];
+  now?: number;
+}): PersistedTransferChainRoundState | null {
+  const { dateKey, expectedRoundPlayerIds, now = Date.now() } = params;
+  try {
+    if (typeof localStorage === 'undefined' || expectedRoundPlayerIds.length === 0) return null;
+    const raw = localStorage.getItem(TRANSFER_CHAIN_ROUND_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedTransferChainRoundState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== 1 ||
+      parsed.dateKey !== dateKey ||
+      !Array.isArray(parsed.roundPlayerIds) ||
+      parsed.roundPlayerIds.length !== expectedRoundPlayerIds.length ||
+      !Array.isArray(parsed.results) ||
+      typeof parsed.currentIndex !== 'number' ||
+      !Number.isInteger(parsed.currentIndex) ||
+      typeof parsed.savedAt !== 'number' ||
+      !Number.isFinite(parsed.savedAt)
+    ) {
+      clearTransferChainRoundState();
+      return null;
+    }
+    const age = now - parsed.savedAt;
+    if (age < -MAX_FUTURE_SKEW_MS || age > DAILY_MODE_ROUND_TTL_MS) {
+      clearTransferChainRoundState();
+      return null;
+    }
+    const idsMatch = expectedRoundPlayerIds.every((id, idx) => parsed.roundPlayerIds![idx] === id);
+    if (!idsMatch) {
+      clearTransferChainRoundState();
+      return null;
+    }
+    const validResults = parsed.results.every(
+      (r, idx) =>
+        Boolean(
+          r &&
+            typeof r === 'object' &&
+            r.playerId === expectedRoundPlayerIds[idx] &&
+            typeof r.guessedPlayerId === 'string' &&
+            r.guessedPlayerId.length > 0 &&
+            typeof r.usedHint === 'boolean' &&
+            typeof r.isCorrect === 'boolean' &&
+            typeof r.pointsEarned === 'number' &&
+            Number.isFinite(r.pointsEarned) &&
+            typeof r.maxPoints === 'number' &&
+            Number.isFinite(r.maxPoints),
+        ),
+    );
+    if (!validResults || parsed.results.length >= expectedRoundPlayerIds.length) {
+      clearTransferChainRoundState();
+      return null;
+    }
+    const safeIndex = Math.max(
+      0,
+      Math.min(
+        Math.max(parsed.currentIndex, parsed.results.length),
+        expectedRoundPlayerIds.length - 1,
+      ),
+    );
+    const advancedPastSubmitted = safeIndex > parsed.currentIndex;
+    return {
+      version: 1,
+      dateKey: parsed.dateKey,
+      roundPlayerIds: parsed.roundPlayerIds,
+      currentIndex: safeIndex,
+      results: parsed.results,
+      hintUsed: advancedPastSubmitted ? false : Boolean(parsed.hintUsed),
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    clearTransferChainRoundState();
+    return null;
+  }
+}
+
+const VALID_HIGHER_LOWER_METRICS = new Set([
+  'goals',
+  'assists',
+  'ga',
+  'age',
+  'instagram',
+  'market_value',
+]);
+
+export interface PersistedHigherLowerRoundSpec {
+  roundNumber: number;
+  metric: 'goals' | 'assists' | 'ga' | 'age' | 'instagram' | 'market_value';
+  playerAId: string;
+  playerBId: string;
+}
+
+export interface PersistedHigherLowerResultSpec {
+  roundNumber: number;
+  metric: 'goals' | 'assists' | 'ga' | 'age' | 'instagram' | 'market_value';
+  playerAId: string;
+  playerBId: string;
+  choice: 'higher' | 'lower';
+}
+
+export interface PersistedHigherLowerRoundState {
+  version: 1;
+  variant: HigherLowerVariant;
+  roundSpecs: PersistedHigherLowerRoundSpec[];
+  currentIndex: number;
+  results: PersistedHigherLowerResultSpec[];
+  currentStreak: number;
+  bestStreak: number;
+  savedAt: number;
+}
+
+export function clearHigherLowerRoundState(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(HIGHER_LOWER_ROUND_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function saveHigherLowerRoundState(
+  state: Omit<PersistedHigherLowerRoundState, 'version' | 'savedAt'>,
+): void {
+  if (
+    !VALID_HIGHER_LOWER_VARIANTS.has(state.variant) ||
+    !Array.isArray(state.roundSpecs) ||
+    state.roundSpecs.length === 0
+  ) {
+    return;
+  }
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const payload: PersistedHigherLowerRoundState = {
+      version: 1,
+      variant: state.variant,
+      roundSpecs: state.roundSpecs,
+      currentIndex: Math.max(0, Math.min(state.currentIndex, state.roundSpecs.length - 1)),
+      results: Array.isArray(state.results) ? state.results : [],
+      currentStreak: Number.isFinite(state.currentStreak) ? Math.max(0, Math.round(state.currentStreak)) : 0,
+      bestStreak: Number.isFinite(state.bestStreak) ? Math.max(0, Math.round(state.bestStreak)) : 0,
+      savedAt: Date.now(),
+    };
+    localStorage.setItem(HIGHER_LOWER_ROUND_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadHigherLowerRoundState(params: {
+  variant: HigherLowerVariant;
+  hasPlayerId: (id: string) => boolean;
+  now?: number;
+}): PersistedHigherLowerRoundState | null {
+  const { variant, hasPlayerId, now = Date.now() } = params;
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(HIGHER_LOWER_ROUND_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedHigherLowerRoundState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      parsed.version !== 1 ||
+      parsed.variant !== variant ||
+      !Array.isArray(parsed.roundSpecs) ||
+      parsed.roundSpecs.length === 0 ||
+      !Array.isArray(parsed.results) ||
+      typeof parsed.currentIndex !== 'number' ||
+      !Number.isInteger(parsed.currentIndex) ||
+      typeof parsed.savedAt !== 'number' ||
+      !Number.isFinite(parsed.savedAt)
+    ) {
+      clearHigherLowerRoundState();
+      return null;
+    }
+    const age = now - parsed.savedAt;
+    if (age < -MAX_FUTURE_SKEW_MS || age > ACTIVE_ROUND_TTL_MS) {
+      clearHigherLowerRoundState();
+      return null;
+    }
+    const allSpecsValid = parsed.roundSpecs.every(
+      (s) =>
+        Boolean(
+          s &&
+            typeof s === 'object' &&
+            VALID_HIGHER_LOWER_METRICS.has(s.metric) &&
+            typeof s.playerAId === 'string' &&
+            typeof s.playerBId === 'string' &&
+            s.playerAId !== s.playerBId &&
+            hasPlayerId(s.playerAId) &&
+            hasPlayerId(s.playerBId),
+        ),
+    );
+    if (!allSpecsValid || parsed.results.length >= parsed.roundSpecs.length) {
+      clearHigherLowerRoundState();
+      return null;
+    }
+    const allResultsValid = parsed.results.every((r, idx) => {
+      const spec = parsed.roundSpecs![idx];
+      return Boolean(
+        r &&
+          spec &&
+          r.playerAId === spec.playerAId &&
+          r.playerBId === spec.playerBId &&
+          r.metric === spec.metric &&
+          (r.choice === 'higher' || r.choice === 'lower'),
+      );
+    });
+    if (!allResultsValid) {
+      clearHigherLowerRoundState();
+      return null;
+    }
+    const safeIndex = Math.max(
+      0,
+      Math.min(
+        Math.max(parsed.currentIndex, parsed.results.length),
+        parsed.roundSpecs.length - 1,
+      ),
+    );
+    return {
+      version: 1,
+      variant: parsed.variant,
+      roundSpecs: parsed.roundSpecs,
+      currentIndex: safeIndex,
+      results: parsed.results,
+      currentStreak:
+        typeof parsed.currentStreak === 'number' && Number.isFinite(parsed.currentStreak)
+          ? Math.max(0, Math.round(parsed.currentStreak))
+          : 0,
+      bestStreak:
+        typeof parsed.bestStreak === 'number' && Number.isFinite(parsed.bestStreak)
+          ? Math.max(0, Math.round(parsed.bestStreak))
+          : 0,
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    clearHigherLowerRoundState();
+    return null;
+  }
+}
+
+export function clearAllActiveRoundStates(): void {
+  clearActiveRoundState();
+  clearMysteryRoundState();
+  clearTransferChainRoundState();
+  clearHigherLowerRoundState();
 }
 

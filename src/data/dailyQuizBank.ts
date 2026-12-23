@@ -72,12 +72,12 @@ const CORE_DAILY_QUIZ_KNOWLEDGE_BANK: FootballIqQuestion[] = [
   {
     id: 'fiq-7',
     type: 'football_iq',
-    topic: 'European Cup Heritage',
-    prompt: 'Which English club won back-to-back European Cups in 1979 and 1980 under Brian Clough?',
+    topic: 'UEFA Champions League Heritage',
+    prompt: 'Which English club won back-to-back UEFA Champions League titles in 1979 and 1980 under Brian Clough?',
     options: ['Nottingham Forest', 'Aston Villa', 'Leeds United', 'Derby County'],
     correctIndex: 0,
     difficulty: 2,
-    explanation: 'Nottingham Forest beat Malmö in 1979 and Hamburg in 1980 to win consecutive European Cups.',
+    explanation: 'Nottingham Forest beat Malmö in 1979 and Hamburg in 1980 to win consecutive UEFA Champions League titles.',
   },
   {
     id: 'fiq-8',

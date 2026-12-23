@@ -117,7 +117,11 @@ function computeEraAndNicheOffset(text: string): number {
   const headlineKeywords = [
     'premier league',
     'world cup',
+    'uefa champions league',
     'champions league',
+    'european cup',
+    'ucl',
+    'лига чемпионов',
     'messi',
     'ronaldo',
     'ballon d’or',

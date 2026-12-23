@@ -86,19 +86,24 @@ import {
 import {
   buildDailyQuizDeck,
   type DailyQuizResult,
+  type DailyQuizSessionState,
+  fetchDailyQuizSessionFromSupabase,
   formatCetCountdown,
   getCurrentCetDateKey,
   getMsUntilNextCetMidnight,
+  loadDailyQuizSession,
   loadTodayDailyResult,
+  saveDailyQuizSession,
   saveTodayDailyResult,
+  syncDailyQuizSessionToSupabase,
 } from './utils/dailyQuiz';
-import { simulateMatchdayCrowd } from './utils/crowdSimulation';
 import { gradeRoundInstant } from './utils/instantGrader';
 import { type AudioMixerSettings, soundFX } from './utils/sound';
 import {
   MODE_LABELS,
   appendRecentPrompts,
   clearActiveRoundState,
+  clearAllActiveRoundStates,
   clearPersistedActiveScreen,
   computeRankTitle,
   isPersistableAppScreen,
@@ -118,6 +123,7 @@ import {
   savePersistedActiveScreen,
   savePlayerStats,
   saveRecentPlayedModes,
+  type ModePackSlug,
 } from './utils/storage';
 
 type AppScreen =
@@ -237,9 +243,30 @@ export default function App() {
   const initialPersistedRef = useRef<{
     screenState: ReturnType<typeof loadPersistedActiveScreen>;
     roundState: ReturnType<typeof loadActiveRoundState>;
+    dailySession: DailyQuizSessionState | null;
+    dailyUserId: string | null;
     resolvedScreen: AppScreen;
+    restoredIsDaily: boolean;
+    restoredQuestions: MatchQuestion[];
+    restoredIndex: number;
+    restoredRecords: RoundRecord[];
+    restoredScore: number;
+    restoredStreak: number;
+    restoredDailyDateKey: string;
   } | null>(null);
   if (!initialPersistedRef.current) {
+    const bootDailyUserId = hasPendingSupabaseSession
+      ? getPersistedSupabaseUserId()
+      : initialBootSessionRef.current.mode === 'user'
+        ? (initialBootSessionRef.current.user?.id ?? null)
+        : null;
+    const savedDailySession = loadDailyQuizSession(initialBootCetDateKey, bootDailyUserId);
+    const urlModeParam =
+      typeof window !== 'undefined'
+        ? normalizePlayableModeSlug(new URLSearchParams(window.location.search).get('mode'))
+        : null;
+    const isDailyUrlMode = urlModeParam === 'daily_quiz';
+
     const savedScreen = initialRoute.kind === 'default' ? loadPersistedActiveScreen() : null;
     const savedRound =
       savedScreen?.screen === 'PLAYING'
@@ -251,17 +278,68 @@ export default function App() {
         : null;
 
     let resolvedScreen: AppScreen = 'HOME';
+    let restoredIsDaily = false;
+    let restoredQuestions: MatchQuestion[] = [];
+    let restoredIndex = 0;
+    let restoredRecords: RoundRecord[] = [];
+    let restoredScore = 0;
+    let restoredStreak = 0;
+    let restoredDailyDateKey = initialBootCetDateKey;
+
     if (initialRoute.kind === 'public_player') {
       resolvedScreen = 'PUBLIC_PLAYER';
     } else if (initialRoute.kind === 'profile_settings' || initialRoute.kind === 'profile_career') {
       resolvedScreen = 'PROFILE';
+    } else if (
+      savedDailySession?.status === 'completed' &&
+      ((savedScreen?.screen === 'HOME' && savedScreen.isDailyResult) ||
+        (savedScreen?.screen === 'PLAYING' && savedRound?.isDailyMatch) ||
+        isDailyUrlMode)
+    ) {
+      const completed = savedDailySession.completedResult;
+      const completedRecords =
+        completed?.records && completed.records.length > 0
+          ? completed.records
+          : savedDailySession.records;
+      resolvedScreen = 'FULL_TIME';
+      restoredIsDaily = true;
+      restoredQuestions =
+        completedRecords.length > 0
+          ? completedRecords.map((r) => r.question)
+          : savedDailySession.deck;
+      restoredRecords = completedRecords;
+      restoredIndex = Math.max(0, restoredQuestions.length - 1);
+      restoredScore = completed?.score ?? savedDailySession.runningScore;
+      restoredDailyDateKey = completed?.dateKey ?? savedDailySession.dateKey;
+    } else if (
+      savedDailySession?.status === 'in_progress' &&
+      ((savedScreen?.screen === 'PLAYING' && savedRound?.isDailyMatch) || isDailyUrlMode)
+    ) {
+      resolvedScreen = 'PLAYING';
+      restoredIsDaily = true;
+      restoredQuestions = savedDailySession.deck;
+      restoredIndex = savedDailySession.currentIndex;
+      restoredRecords = savedDailySession.records;
+      restoredScore = savedDailySession.runningScore;
+      restoredStreak = savedDailySession.matchStreak;
+      restoredDailyDateKey = savedDailySession.dateKey;
     } else if (savedScreen) {
       const candidate = savedScreen.screen;
       const guestBlocked =
         initialBootIsGuest &&
         (candidate === 'MYSTERY_PLAYER' || candidate === 'TRANSFER_CHAIN' || candidate === 'PROFILE');
       if (candidate === 'PLAYING') {
-        resolvedScreen = savedRound ? 'PLAYING' : 'HOME';
+        if (savedRound && !savedRound.isDailyMatch) {
+          resolvedScreen = 'PLAYING';
+          restoredQuestions = savedRound.questions;
+          restoredIndex = savedRound.currentIndex;
+          restoredRecords = savedRound.records;
+          restoredScore = savedRound.runningScore;
+          restoredStreak = savedRound.matchStreak;
+          restoredDailyDateKey = savedRound.activeDailyDateKey;
+        } else {
+          resolvedScreen = 'HOME';
+        }
       } else if (!guestBlocked) {
         resolvedScreen = candidate;
       }
@@ -270,7 +348,16 @@ export default function App() {
     initialPersistedRef.current = {
       screenState: savedScreen,
       roundState: savedRound,
+      dailySession: savedDailySession,
+      dailyUserId: bootDailyUserId,
       resolvedScreen,
+      restoredIsDaily,
+      restoredQuestions,
+      restoredIndex,
+      restoredRecords,
+      restoredScore,
+      restoredStreak,
+      restoredDailyDateKey,
     };
   }
   const initialPersisted = initialPersistedRef.current;
@@ -346,23 +433,29 @@ export default function App() {
 
   // CET Daily Quiz availability & countdown state
   const [cetDateKey, setCetDateKey] = useState<string>(() => initialBootCetDateKey);
+  const [dailySession, setDailySession] = useState<DailyQuizSessionState | null>(
+    () => initialPersisted.dailySession,
+  );
   const [dailyResult, setDailyResult] = useState<DailyQuizResult | null>(() =>
-    loadTodayDailyResult(),
+    initialPersisted.dailySession?.status === 'completed'
+      ? (initialPersisted.dailySession.completedResult ??
+        loadTodayDailyResult(new Date(), initialPersisted.dailyUserId))
+      : loadTodayDailyResult(new Date(), initialPersisted.dailyUserId),
   );
   const [countdownStr, setCountdownStr] = useState<string>(() =>
     formatCetCountdown(getMsUntilNextCetMidnight()),
   );
   const [isDailyMatch, setIsDailyMatch] = useState<boolean>(
-    () => initialPersisted.resolvedScreen === 'PLAYING' && Boolean(initialPersisted.roundState?.isDailyMatch),
+    () => initialPersisted.restoredIsDaily,
   );
-  const [activeDailyDateKey, setActiveDailyDateKey] = useState<string>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState?.activeDailyDateKey
-      ? initialPersisted.roundState.activeDailyDateKey
-      : initialBootCetDateKey,
+  const [activeDailyDateKey, setActiveDailyDateKey] = useState<string>(
+    () => initialPersisted.restoredDailyDateKey,
   );
-  const [mysteryInitialDateKey, setMysteryInitialDateKey] = useState<string | undefined>(undefined);
+  const [mysteryInitialDateKey, setMysteryInitialDateKey] = useState<string | undefined>(
+    () => initialPersisted.screenState?.mysteryDateKey,
+  );
   const [transferInitialDateKey, setTransferInitialDateKey] = useState<string | undefined>(
-    undefined,
+    () => initialPersisted.screenState?.transferDateKey,
   );
   const [archiveModalMode, setArchiveModalMode] = useState<DailyModeId | null>(null);
 
@@ -374,31 +467,21 @@ export default function App() {
         ? 'career'
         : (initialPersisted.screenState?.profileTab ?? 'career'),
   );
-  const [questions, setQuestions] = useState<MatchQuestion[]>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
-      ? initialPersisted.roundState.questions
-      : [],
+  const [questions, setQuestions] = useState<MatchQuestion[]>(
+    () => initialPersisted.restoredQuestions,
   );
-  const [currentIndex, setCurrentIndex] = useState<number>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
-      ? initialPersisted.roundState.currentIndex
-      : 0,
+  const [currentIndex, setCurrentIndex] = useState<number>(
+    () => initialPersisted.restoredIndex,
   );
-  const [records, setRecords] = useState<RoundRecord[]>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
-      ? initialPersisted.roundState.records
-      : [],
+  const [records, setRecords] = useState<RoundRecord[]>(
+    () => initialPersisted.restoredRecords,
   );
   const [currentGrade, setCurrentGrade] = useState<GradeResponse | null>(null);
-  const [runningScore, setRunningScore] = useState<number>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
-      ? initialPersisted.roundState.runningScore
-      : 0,
+  const [runningScore, setRunningScore] = useState<number>(
+    () => initialPersisted.restoredScore,
   );
-  const [matchStreak, setMatchStreak] = useState<number>(() =>
-    initialPersisted.resolvedScreen === 'PLAYING' && initialPersisted.roundState
-      ? initialPersisted.roundState.matchStreak
-      : 0,
+  const [matchStreak, setMatchStreak] = useState<number>(
+    () => initialPersisted.restoredStreak,
   );
   const [isNewBest, setIsNewBest] = useState(false);
   const [showLeavePrompt, setShowLeavePrompt] = useState(false);
@@ -406,6 +489,9 @@ export default function App() {
   const [feedbackContext, setFeedbackContext] = useState<string>('Matchday Hub');
   const [siteInfoPage, setSiteInfoPage] = useState<SiteInfoPage>(
     () => initialPersisted.screenState?.siteInfoPage ?? 'about',
+  );
+  const [activePackId, setActivePackId] = useState<ModePackSlug | null>(
+    () => initialPersisted.screenState?.activePackId ?? null,
   );
   const [kickOffBanner, setKickOffBanner] = useState<{
     key: number;
@@ -427,9 +513,28 @@ export default function App() {
   useEffect(() => {
     selectedModeRef.current = selectedMode;
   }, [selectedMode]);
+  const isDailyMatchRef = useRef<boolean>(isDailyMatch);
+  useEffect(() => {
+    isDailyMatchRef.current = isDailyMatch;
+  }, [isDailyMatch]);
+  const recordsRef = useRef<RoundRecord[]>(records);
+  useEffect(() => {
+    recordsRef.current = records;
+  }, [records]);
+  const cetDateKeyRef = useRef<string>(cetDateKey);
+  useEffect(() => {
+    cetDateKeyRef.current = cetDateKey;
+  }, [cetDateKey]);
+  const authUserIdRef = useRef<string | null>(
+    authSession.mode === 'user' ? (authSession.user?.id ?? null) : null,
+  );
+  useEffect(() => {
+    authUserIdRef.current = authSession.mode === 'user' ? (authSession.user?.id ?? null) : null;
+  }, [authSession]);
   const hasRestoredScreenRef = useRef<boolean>(Boolean(initialPersisted.screenState));
 
   // Persist only valid top-level screens/modes (exclude modals, loading/auth states, transitions, and URL-routed public profiles).
+  // Daily Quiz finished result screen sets isDailyResult so F5 restores the locked summary without persisting non-daily FULL_TIME screens.
   useEffect(() => {
     if (!authHydrated) return;
     if (screen === 'PUBLIC_PLAYER') return;
@@ -441,6 +546,8 @@ export default function App() {
           higherLowerVariant,
           profileTab,
           siteInfoPage,
+          mysteryDateKey: mysteryInitialDateKey,
+          transferDateKey: transferInitialDateKey,
         });
         clearActiveRoundState();
         return;
@@ -448,9 +555,12 @@ export default function App() {
       savePersistedActiveScreen({
         screen,
         selectedMode,
+        ...(screen === 'MODES' && activePackId ? { activePackId } : {}),
         higherLowerVariant,
         profileTab,
         siteInfoPage,
+        mysteryDateKey: mysteryInitialDateKey,
+        transferDateKey: transferInitialDateKey,
       });
     } else if (screen === 'FULL_TIME_TRANSITION' || screen === 'FULL_TIME') {
       savePersistedActiveScreen({
@@ -459,6 +569,9 @@ export default function App() {
         higherLowerVariant,
         profileTab,
         siteInfoPage,
+        mysteryDateKey: mysteryInitialDateKey,
+        transferDateKey: transferInitialDateKey,
+        isDailyResult: isDailyMatch,
       });
       clearActiveRoundState();
     }
@@ -466,9 +579,13 @@ export default function App() {
     authHydrated,
     screen,
     selectedMode,
+    activePackId,
     higherLowerVariant,
     profileTab,
     siteInfoPage,
+    mysteryInitialDateKey,
+    transferInitialDateKey,
+    isDailyMatch,
     questions.length,
   ]);
 
@@ -566,7 +683,14 @@ export default function App() {
       const latestDateKey = getCurrentCetDateKey(now);
       setCetDateKey((prev) => {
         if (prev !== latestDateKey) {
-          setDailyResult(loadTodayDailyResult(now));
+          const activeUid = authUserIdRef.current;
+          const nextSession = loadDailyQuizSession(latestDateKey, activeUid);
+          setDailySession(nextSession);
+          setDailyResult(
+            nextSession?.status === 'completed'
+              ? (nextSession.completedResult ?? loadTodayDailyResult(now, activeUid))
+              : loadTodayDailyResult(now, activeUid),
+          );
           return latestDateKey;
         }
         return prev;
@@ -650,38 +774,50 @@ export default function App() {
     }, durationMs);
   };
 
-  const refreshScopedState = useCallback((guestMode: boolean, preserveMode = false) => {
-    const nextStats = loadPlayerStats();
-    setStats(nextStats);
-    setHistory(loadMatchHistory());
-    setRecentModes(loadRecentPlayedModes());
-    setDailyResult(loadTodayDailyResult());
-    const inActiveMatchFlow =
-      screenRef.current === 'PLAYING' ||
-      screenRef.current === 'FULL_TIME_TRANSITION' ||
-      screenRef.current === 'FULL_TIME';
-    if (preserveMode || inActiveMatchFlow) {
-      if (guestMode) {
-        setSelectedMode((prev) =>
-          prev === 'club_trail' || prev === 'career_trail' ? 'rare_call' : prev,
-        );
+  const refreshScopedState = useCallback(
+    (guestMode: boolean, preserveMode = false, explicitUserId?: string | null) => {
+      const nextStats = loadPlayerStats();
+      setStats(nextStats);
+      setHistory(loadMatchHistory());
+      setRecentModes(loadRecentPlayedModes());
+      const activeDateKey = cetDateKeyRef.current;
+      const nextDailySession = loadDailyQuizSession(activeDateKey, explicitUserId);
+      setDailySession(nextDailySession);
+      setDailyResult(
+        nextDailySession?.status === 'completed'
+          ? (nextDailySession.completedResult ?? loadTodayDailyResult(new Date(), explicitUserId))
+          : loadTodayDailyResult(new Date(), explicitUserId),
+      );
+      const inActiveMatchFlow =
+        screenRef.current === 'PLAYING' ||
+        screenRef.current === 'FULL_TIME_TRANSITION' ||
+        screenRef.current === 'FULL_TIME';
+      if (preserveMode || inActiveMatchFlow) {
+        if (guestMode) {
+          setSelectedMode((prev) =>
+            prev === 'club_trail' || prev === 'career_trail' ? 'rare_call' : prev,
+          );
+        }
+        return;
       }
-      return;
-    }
-    const nextMode =
-      guestMode &&
-      (nextStats.lastPlayedMode === 'club_trail' || nextStats.lastPlayedMode === 'career_trail')
-        ? 'rare_call'
-        : nextStats.lastPlayedMode;
-    setSelectedMode(nextMode);
-  }, []);
+      const nextMode =
+        guestMode &&
+        (nextStats.lastPlayedMode === 'club_trail' || nextStats.lastPlayedMode === 'career_trail')
+          ? 'rare_call'
+          : nextStats.lastPlayedMode;
+      setSelectedMode(nextMode);
+    },
+    [],
+  );
 
   const syncScopedStateWithSession = useCallback(
     (nextSession: AuthSession, preserveMode = false) => {
       const guestMode = nextSession.mode !== 'user';
-      refreshScopedState(guestMode, preserveMode);
+      const scopedUserId = nextSession.mode === 'user' ? (nextSession.user?.id ?? null) : null;
+      refreshScopedState(guestMode, preserveMode, scopedUserId);
       if (nextSession.mode === 'user' && nextSession.user) {
         const userId = nextSession.user.id;
+        const activeDateKey = cetDateKeyRef.current;
         const scopedStats = loadPlayerStats();
         if (nextSession.user.totalXp > scopedStats.totalPoints) {
           const merged: PlayerStats = {
@@ -702,6 +838,58 @@ export default function App() {
           setRecentModes(mergedRecent);
           if (mergedRecent.length > remoteRecent.length) {
             void syncProfileRecentModes(userId, mergedRecent);
+          }
+        });
+
+        // Strict remote Daily Quiz lock check so clearing localStorage cannot bypass today's attempt.
+        void fetchDailyQuizSessionFromSupabase(userId, activeDateKey).then((remoteDaily) => {
+          if (!remoteDaily) return;
+          setDailySession((prev) => {
+            if (prev?.status === 'completed' && remoteDaily.status !== 'completed') {
+              return prev;
+            }
+            if (
+              prev &&
+              prev.dateKey === remoteDaily.dateKey &&
+              prev.records.length > remoteDaily.records.length &&
+              remoteDaily.status !== 'completed'
+            ) {
+              return prev;
+            }
+            return remoteDaily;
+          });
+          if (remoteDaily.status === 'completed' && remoteDaily.completedResult) {
+            setDailyResult(remoteDaily.completedResult);
+            if (screenRef.current === 'PLAYING' && isDailyMatchRef.current) {
+              const completed = remoteDaily.completedResult;
+              const completedRecords =
+                completed.records && completed.records.length > 0
+                  ? completed.records
+                  : remoteDaily.records;
+              setIsDailyMatch(true);
+              setActiveDailyDateKey(completed.dateKey);
+              setQuestions(
+                completedRecords.length > 0
+                  ? completedRecords.map((r) => r.question)
+                  : remoteDaily.deck,
+              );
+              setRecords(completedRecords);
+              setCurrentIndex(Math.max(0, remoteDaily.deck.length - 1));
+              setCurrentGrade(null);
+              setRunningScore(completed.score);
+              setMatchStreak(0);
+              setScreen('FULL_TIME');
+            }
+          } else if (
+            screenRef.current === 'PLAYING' &&
+            isDailyMatchRef.current &&
+            remoteDaily.records.length > recordsRef.current.length
+          ) {
+            setQuestions(remoteDaily.deck);
+            setRecords(remoteDaily.records);
+            setCurrentIndex(remoteDaily.currentIndex);
+            setCurrentGrade(null);
+            setRunningScore(remoteDaily.runningScore);
           }
         });
       }
@@ -900,51 +1088,98 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleStartDailyQuiz = () => {
-    if (dailyResult) {
-      navigateCleanlyTo('HOME');
-      setTimeout(() => {
-        document.getElementById('daily-quiz-card')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
-      return;
-    }
-    setIsDailyMatch(true);
-    setActiveDailyDateKey(cetDateKey);
-
-    const todayDeck = buildDailyQuizDeck(cetDateKey);
-    setQuestions(todayDeck);
-    setCurrentIndex(0);
-    setRecords([]);
-    setCurrentGrade(null);
-    setRunningScore(0);
-    setMatchStreak(0);
-    setIsNewBest(false);
-    setShowLeavePrompt(false);
-    setScreen('PLAYING');
-    triggerKickOffSequence(selectedMode, true, 'Daily Quiz');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const currentDailyUserId =
+    authSession.mode === 'user' ? (authSession.user?.id ?? null) : null;
 
   const handleViewDailyResult = () => {
-    if (dailyResult?.records && dailyResult.records.length > 0) {
+    const latestSession = loadDailyQuizSession(cetDateKey, currentDailyUserId);
+    const completed = latestSession?.completedResult ?? dailyResult;
+    if (completed) {
+      const completedRecords =
+        completed.records && completed.records.length > 0
+          ? completed.records
+          : latestSession?.records ?? [];
       clearBroadcastTimers();
       soundFX.stopStadiumAmbience();
       setKickOffBanner(null);
       setShowLeavePrompt(false);
       setIsDailyMatch(true);
-      setActiveDailyDateKey(dailyResult.dateKey);
-      setQuestions(dailyResult.records.map((r) => r.question));
-      setRecords(dailyResult.records);
-      setCurrentIndex(dailyResult.records.length - 1);
+      setActiveDailyDateKey(completed.dateKey);
+      setQuestions(
+        completedRecords.length > 0
+          ? completedRecords.map((r) => r.question)
+          : (latestSession?.deck ?? []),
+      );
+      setRecords(completedRecords);
+      setCurrentIndex(Math.max(0, completedRecords.length - 1));
       setCurrentGrade(null);
-      setRunningScore(dailyResult.score);
+      setRunningScore(completed.score);
       setMatchStreak(0);
       setIsNewBest(false);
       setScreen('FULL_TIME');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    handleStartDailyQuiz();
+    navigateCleanlyTo('HOME');
+    setTimeout(() => {
+      document.getElementById('daily-quiz-card')?.scrollIntoView({ behavior: 'smooth' });
+    }, 60);
+  };
+
+  const handleStartDailyQuiz = () => {
+    const latestSession = loadDailyQuizSession(cetDateKey, currentDailyUserId);
+    if (latestSession?.status === 'completed' || dailyResult) {
+      if (latestSession?.completedResult) {
+        setDailySession(latestSession);
+        setDailyResult(latestSession.completedResult);
+      }
+      handleViewDailyResult();
+      return;
+    }
+
+    pushAppRouteUrl('/');
+    setIsDailyMatch(true);
+    setActiveDailyDateKey(cetDateKey);
+    setCurrentGrade(null);
+    setIsNewBest(false);
+    setShowLeavePrompt(false);
+
+    if (latestSession?.status === 'in_progress') {
+      // Strict resume-only: always restore the saved deck, step, answers, and score.
+      setDailySession(latestSession);
+      setQuestions(latestSession.deck);
+      setCurrentIndex(latestSession.currentIndex);
+      setRecords(latestSession.records);
+      setRunningScore(latestSession.runningScore);
+      setMatchStreak(latestSession.matchStreak);
+      setScreen('PLAYING');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const todayDeck = buildDailyQuizDeck(cetDateKey);
+    const lockedSession = saveDailyQuizSession(
+      {
+        dateKey: cetDateKey,
+        status: 'in_progress',
+        deck: todayDeck,
+        currentIndex: 0,
+        records: [],
+        runningScore: 0,
+        matchStreak: 0,
+      },
+      currentDailyUserId,
+    );
+    void syncDailyQuizSessionToSupabase(lockedSession);
+    setDailySession(lockedSession);
+    setQuestions(lockedSession.deck);
+    setCurrentIndex(0);
+    setRecords([]);
+    setRunningScore(0);
+    setMatchStreak(0);
+    setScreen('PLAYING');
+    triggerKickOffSequence(selectedMode, true, 'Daily Quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleLaunchMysteryPlayer = (dateKey?: string) => {
@@ -1001,8 +1236,20 @@ export default function App() {
         maxPointsOverride:
           activeQuestion.type === 'true_false' && selectedMode === 'true_false' ? 100 : 200,
       });
+      const nextScore = runningScore + grade.pointsEarned;
+      const nextStreak = grade.isCorrect || grade.isPartial ? matchStreak + 1 : 0;
+      const nextRecord: RoundRecord = {
+        roundIndex: currentIndex,
+        question: activeQuestion,
+        userAnswerLabel: answerLabel,
+        grade,
+      };
+      const nextRecords = [...records, nextRecord];
+
       setCurrentGrade(grade);
-      setRunningScore((prev) => prev + grade.pointsEarned);
+      setRunningScore(nextScore);
+      setMatchStreak(nextStreak);
+      setRecords(nextRecords);
 
       if (activeQuestion.type !== 'rare_call') {
         if (grade.isCorrect || grade.isPartial) {
@@ -1012,23 +1259,58 @@ export default function App() {
         }
       }
 
-      if (grade.isCorrect || grade.isPartial) {
-        setMatchStreak((prev) => prev + 1);
-      } else {
-        setMatchStreak(0);
+      if (isDailyMatch) {
+        const isLastRound = nextRecords.length >= questions.length;
+        const completedResult: DailyQuizResult | undefined = isLastRound
+          ? {
+              dateKey: activeDailyDateKey,
+              score: nextScore,
+              maxScore: nextRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000,
+              correctCount: nextRecords.filter((r) => r.grade.isCorrect).length,
+              totalRounds: nextRecords.length,
+              roundStates: nextRecords.map((r) =>
+                r.grade.isCorrect ? 'correct' : r.grade.isPartial ? 'partial' : 'miss',
+              ),
+              rank: computeRankTitle(
+                nextScore,
+                nextRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000,
+              ),
+              completedAt: new Date().toISOString(),
+              records: nextRecords,
+            }
+          : undefined;
+        const saved = saveDailyQuizSession(
+          {
+            dateKey: activeDailyDateKey,
+            status: isLastRound ? 'completed' : 'in_progress',
+            deck: questions,
+            currentIndex: Math.min(currentIndex + 1, Math.max(0, questions.length - 1)),
+            records: nextRecords,
+            runningScore: nextScore,
+            matchStreak: nextStreak,
+            ...(completedResult ? { completedResult } : {}),
+          },
+          currentDailyUserId,
+        );
+        setDailySession(saved);
+        if (completedResult) {
+          setDailyResult(completedResult);
+        }
+        void syncDailyQuizSessionToSupabase(saved);
       }
-
-      setRecords((prev) => [
-        ...prev,
-        {
-          roundIndex: currentIndex,
-          question: activeQuestion,
-          userAnswerLabel: answerLabel,
-          grade,
-        },
-      ]);
     },
-    [questions, currentIndex, currentGrade, selectedMode],
+    [
+      questions,
+      currentIndex,
+      currentGrade,
+      selectedMode,
+      runningScore,
+      matchStreak,
+      records,
+      isDailyMatch,
+      activeDailyDateKey,
+      currentDailyUserId,
+    ],
   );
 
   const finalizeMatch = (finalRecords: RoundRecord[], finalScore: number) => {
@@ -1061,16 +1343,20 @@ export default function App() {
       const roundStates = finalRecords.map((r) =>
         r.grade.isCorrect ? 'correct' : r.grade.isPartial ? 'partial' : 'miss',
       );
-      const savedDaily = saveTodayDailyResult({
-        score: finalScore,
-        maxScore: totalMax,
-        correctCount: roundCorrect,
-        totalRounds: finalRecords.length,
-        roundStates,
-        rank,
-        records: finalRecords,
-      });
+      const savedDaily = saveTodayDailyResult(
+        {
+          score: finalScore,
+          maxScore: totalMax,
+          correctCount: roundCorrect,
+          totalRounds: finalRecords.length,
+          roundStates,
+          rank,
+          records: finalRecords,
+        },
+        currentDailyUserId,
+      );
       setDailyResult(savedDaily);
+      setDailySession(loadDailyQuizSession(savedDaily.dateKey, currentDailyUserId));
     } else if (playedMode === 'club_trail' || playedMode === 'career_trail') {
       saveDailyArchiveCompletion({
         modeId: playedMode,
@@ -1136,18 +1422,6 @@ export default function App() {
       );
     }
 
-    const matchPercentile =
-      playedMode === 'rare_call' || isDailyMatch
-        ? simulateMatchdayCrowd(
-            finalRecords.map((r) => r.question),
-            playedMode,
-            cetDateKey,
-            isDailyMatch,
-            finalScore,
-            totalMax,
-          ).percentile
-        : undefined;
-
     const historyEntry: MatchHistoryEntry = {
       id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       completedAt: new Date().toISOString(),
@@ -1162,7 +1436,6 @@ export default function App() {
       maxPossibleScore: totalMax,
       rank,
       records: finalRecords,
-      percentile: matchPercentile,
     };
     setHistory(saveMatchToHistory(historyEntry));
     const nextRecent = loadRecentPlayedModes();
@@ -1191,9 +1464,26 @@ export default function App() {
   const handleNextRound = () => {
     if (!currentGrade) return;
     if (currentIndex < questions.length - 1) {
+      const nextIdx = currentIndex + 1;
       soundFX.playTap();
-      setCurrentIndex((prev) => prev + 1);
+      setCurrentIndex(nextIdx);
       setCurrentGrade(null);
+      if (isDailyMatch) {
+        const saved = saveDailyQuizSession(
+          {
+            dateKey: activeDailyDateKey,
+            status: 'in_progress',
+            deck: questions,
+            currentIndex: nextIdx,
+            records,
+            runningScore,
+            matchStreak,
+          },
+          currentDailyUserId,
+        );
+        setDailySession(saved);
+        void syncDailyQuizSessionToSupabase(saved);
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       finalizeMatch(records, runningScore);
@@ -1225,6 +1515,9 @@ export default function App() {
     }
     if (target === 'PROFILE' && nextProfileTab) {
       setProfileTab(nextProfileTab);
+    }
+    if (target === 'MODES') {
+      setActivePackId(null);
     }
     if (target === 'PROFILE') {
       const resolvedTab = nextProfileTab ?? profileTab;
@@ -1297,9 +1590,9 @@ export default function App() {
     const nextSession = await logOutSession();
     setAuthSession(nextSession);
     setArchiveModalMode(null);
-    clearActiveRoundState();
+    clearAllActiveRoundStates();
     clearPersistedActiveScreen();
-    refreshScopedState(true);
+    refreshScopedState(true, false, null);
     navigateCleanlyTo('HOME');
     openAuthModal('login', null);
   };
@@ -1438,6 +1731,15 @@ export default function App() {
           onOpenHistory={() => handleNavigateTab('PROFILE', 'history')}
           onRequireAuth={(reason) => openAuthModal('signup', reason ?? null)}
           dailyResult={dailyResult}
+          dailyInProgress={!dailyResult && dailySession?.status === 'in_progress'}
+          dailyProgressLabel={
+            dailySession?.status === 'in_progress'
+              ? `Round ${Math.min(dailySession.currentIndex + 1, dailySession.deck.length)}/${dailySession.deck.length}`
+              : undefined
+          }
+          dailyCompletedCount={
+            dailySession?.status === 'in_progress' ? dailySession.records.length : 0
+          }
           cetDateKey={cetDateKey}
           countdownStr={countdownStr}
           stats={stats}
@@ -1452,6 +1754,12 @@ export default function App() {
         <Suspense fallback={<ScreenFallback />}>
           <ModesDirectory
             selectedMode={selectedMode}
+            activePackId={activePackId}
+            onChangeActivePack={(packId) => {
+              soundFX.playTap();
+              setActivePackId(packId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             isGuest={isGuest}
             stats={stats}
             cetDateKey={cetDateKey}
@@ -1479,6 +1787,7 @@ export default function App() {
             initialDateKey={mysteryInitialDateKey}
             countdownStr={countdownStr}
             onHistoryUpdated={handleHistoryUpdated}
+            onActiveDateChange={setMysteryInitialDateKey}
             onBackToModes={() => handleNavigateTab('MODES')}
           />
         </Suspense>
@@ -1492,6 +1801,7 @@ export default function App() {
             initialDateKey={transferInitialDateKey}
             countdownStr={countdownStr}
             onHistoryUpdated={handleHistoryUpdated}
+            onActiveDateChange={setTransferInitialDateKey}
             onBackToModes={() => handleNavigateTab('MODES')}
             onBackToHub={() => handleNavigateTab('HOME')}
           />
@@ -1687,7 +1997,9 @@ export default function App() {
                 Leave live match?
               </h2>
               <p className="text-sm leading-relaxed text-[#94A3B8]">
-                Leaving now ends this live match and clears your current score.
+                {isDailyMatch
+                  ? 'Your Daily Quiz progress is saved automatically. Return anytime today to resume from your current question.'
+                  : 'Leaving now ends this live match and clears your current score.'}
               </p>
             </div>
             <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
