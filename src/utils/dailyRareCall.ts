@@ -149,6 +149,67 @@ function isValidSessionSnapshot(
   return true;
 }
 
+function normalizeRareCallRecord(rec: RoundRecord): RoundRecord {
+  const g = rec.grade;
+  const rawMax = typeof g.maxPoints === 'number' && g.maxPoints > 0 ? g.maxPoints : RARE_CALL_POINTS_PER_ROUND;
+  const rawEarned = typeof g.pointsEarned === 'number' && Number.isFinite(g.pointsEarned) ? g.pointsEarned : 0;
+  const scaledEarned =
+    g.isCorrect
+      ? rawMax === RARE_CALL_POINTS_PER_ROUND
+        ? Math.max(0, Math.min(RARE_CALL_POINTS_PER_ROUND, Math.round(rawEarned)))
+        : Math.max(0, Math.min(RARE_CALL_POINTS_PER_ROUND, Math.round((rawEarned / rawMax) * RARE_CALL_POINTS_PER_ROUND)))
+      : 0;
+
+  if (rawMax === RARE_CALL_POINTS_PER_ROUND && scaledEarned === rawEarned) {
+    return rec;
+  }
+
+  return {
+    ...rec,
+    grade: {
+      ...g,
+      maxPoints: RARE_CALL_POINTS_PER_ROUND,
+      pointsEarned: scaledEarned,
+    },
+  };
+}
+
+function normalizeRareCallSessionScores(
+  records: RoundRecord[],
+  fallbackRunningScore: number,
+  completedEntry?: DailyArchiveEntry,
+): {
+  records: RoundRecord[];
+  runningScore: number;
+  completedEntry?: DailyArchiveEntry;
+} {
+  const normalizedRecords = records.map(normalizeRareCallRecord);
+  const recomputedScore = Math.min(
+    RARE_CALL_MAX_SCORE,
+    Math.max(
+      0,
+      normalizedRecords.length > 0
+        ? normalizedRecords.reduce((acc, r) => acc + r.grade.pointsEarned, 0)
+        : Math.round(Number.isFinite(fallbackRunningScore) ? fallbackRunningScore : 0),
+    ),
+  );
+  const normalizedCompleted = completedEntry
+    ? {
+        ...completedEntry,
+        score: recomputedScore,
+        maxScore: RARE_CALL_MAX_SCORE,
+        ...(completedEntry.records ? { records: normalizedRecords } : {}),
+        compactSummary: `${normalizedRecords.filter((r) => r.grade.isCorrect).length}/${normalizedRecords.length || RARE_CALL_DAILY_ROUNDS} hit · ${recomputedScore.toLocaleString('en-US')} pts`,
+      }
+    : undefined;
+
+  return {
+    records: normalizedRecords,
+    runningScore: recomputedScore,
+    ...(normalizedCompleted ? { completedEntry: normalizedCompleted } : {}),
+  };
+}
+
 export function loadRareCallDailySession(
   dateKey: string,
   explicitUserId?: string | null,
@@ -180,13 +241,20 @@ export function loadRareCallDailySession(
           ),
         );
 
+  const normalizedScores = normalizeRareCallSessionScores(
+    candidate.records,
+    candidate.runningScore,
+    candidate.completedEntry,
+  );
+
   return {
     ...candidate,
     currentIndex: safeIndex,
-    runningScore:
-      typeof candidate.runningScore === 'number' && Number.isFinite(candidate.runningScore)
-        ? candidate.runningScore
-        : 0,
+    records: normalizedScores.records,
+    runningScore: normalizedScores.runningScore,
+    ...(normalizedScores.completedEntry
+      ? { completedEntry: normalizedScores.completedEntry }
+      : {}),
     matchStreak:
       typeof candidate.matchStreak === 'number' && Number.isFinite(candidate.matchStreak)
         ? candidate.matchStreak
@@ -225,6 +293,12 @@ export function saveRareCallDailySession(
     return existing;
   }
 
+  const normalizedScores = normalizeRareCallSessionScores(
+    input.records,
+    input.runningScore,
+    input.completedEntry,
+  );
+
   const normalized: RareCallDailySessionState = {
     version: 1,
     ownerKey,
@@ -237,10 +311,12 @@ export function saveRareCallDailySession(
       input.status === 'completed'
         ? Math.max(0, input.deck.length - 1)
         : Math.max(0, Math.min(input.currentIndex, Math.max(0, input.deck.length - 1))),
-    records: input.records,
-    runningScore: Number.isFinite(input.runningScore) ? input.runningScore : 0,
+    records: normalizedScores.records,
+    runningScore: normalizedScores.runningScore,
     matchStreak: Number.isFinite(input.matchStreak) ? input.matchStreak : 0,
-    ...(input.completedEntry ? { completedEntry: input.completedEntry } : {}),
+    ...(normalizedScores.completedEntry
+      ? { completedEntry: normalizedScores.completedEntry }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 

@@ -89,6 +89,7 @@ import {
 } from './utils/dailyArchive';
 import {
   RARE_CALL_MAX_SCORE,
+  RARE_CALL_POINTS_PER_ROUND,
   loadRareCallArchiveEntry,
   loadRareCallDailySession,
   saveRareCallDailySession,
@@ -1377,12 +1378,21 @@ export default function App() {
       const activeQuestion = questions[currentIndex];
       if (!activeQuestion || currentGrade) return;
 
+      const isStandaloneRareCall =
+        !isDailyMatch && activeQuestion.type === 'rare_call' && selectedMode === 'rare_call';
       const grade = gradeRoundInstant(activeQuestion, {
         ...submission,
         maxPointsOverride:
-          activeQuestion.type === 'true_false' && selectedMode === 'true_false' ? 100 : 200,
+          activeQuestion.type === 'true_false' && selectedMode === 'true_false'
+            ? 100
+            : isStandaloneRareCall
+              ? RARE_CALL_POINTS_PER_ROUND
+              : 200,
       });
-      const nextScore = runningScore + grade.pointsEarned;
+      const rawNextScore = runningScore + grade.pointsEarned;
+      const nextScore = isStandaloneRareCall
+        ? Math.min(RARE_CALL_MAX_SCORE, Math.max(0, rawNextScore))
+        : rawNextScore;
       const nextStreak = grade.isCorrect || grade.isPartial ? matchStreak + 1 : 0;
       const nextRecord: RoundRecord = {
         roundIndex: currentIndex,
@@ -1449,8 +1459,7 @@ export default function App() {
         questions.every((q): q is RareCallQuestion => q.type === 'rare_call')
       ) {
         const isLastRound = nextRecords.length >= questions.length;
-        const totalMax =
-          nextRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || RARE_CALL_MAX_SCORE;
+        const totalMax = RARE_CALL_MAX_SCORE;
         const roundCorrect = nextRecords.filter((r) => r.grade.isCorrect).length;
         const completedEntry = isLastRound
           ? {
@@ -1458,10 +1467,10 @@ export default function App() {
               dateKey: activeDailyDateKey,
               completedAt: new Date().toISOString(),
               status: (roundCorrect > 0 ? 'won' : 'lost') as 'won' | 'lost',
-              score: nextScore,
+              score: Math.min(RARE_CALL_MAX_SCORE, Math.max(0, nextScore)),
               maxScore: totalMax,
-              rank: computeRankTitle(nextScore, totalMax),
-              compactSummary: `${roundCorrect}/${nextRecords.length} hit · ${nextScore.toLocaleString('en-US')} pts`,
+              rank: computeRankTitle(Math.min(RARE_CALL_MAX_SCORE, Math.max(0, nextScore)), totalMax),
+              compactSummary: `${roundCorrect}/${nextRecords.length} hit · ${Math.min(RARE_CALL_MAX_SCORE, Math.max(0, nextScore)).toLocaleString('en-US')} pts`,
               records: nextRecords,
             }
           : undefined;
@@ -1502,10 +1511,14 @@ export default function App() {
     const isWinningMatch =
       finalRecords.length > 0 && roundCorrect >= Math.ceil(finalRecords.length * 0.6);
     const playedModeForMax = resolveMatchModeFromRecords(finalRecords, selectedMode, isDailyMatch);
-    const totalMax =
-      finalRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) ||
-      (!isDailyMatch && playedModeForMax === 'rare_call' ? RARE_CALL_MAX_SCORE : 1000);
-    const rank = computeRankTitle(finalScore, totalMax);
+    const isStandaloneRareCallFinal = !isDailyMatch && playedModeForMax === 'rare_call';
+    const totalMax = isStandaloneRareCallFinal
+      ? RARE_CALL_MAX_SCORE
+      : finalRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
+    const clampedFinalScore = isStandaloneRareCallFinal
+      ? Math.min(RARE_CALL_MAX_SCORE, Math.max(0, finalScore))
+      : finalScore;
+    const rank = computeRankTitle(clampedFinalScore, totalMax);
     const matchAccuracy =
       finalRecords.length > 0 ? Math.round((roundCorrect / finalRecords.length) * 100) : 0;
 
@@ -1550,10 +1563,10 @@ export default function App() {
         dateKey: activeDailyDateKey,
         completedAt: new Date().toISOString(),
         status: (roundCorrect > 0 ? 'won' : 'lost') as 'won' | 'lost',
-        score: finalScore,
-        maxScore: totalMax,
+        score: clampedFinalScore,
+        maxScore: RARE_CALL_MAX_SCORE,
         rank,
-        compactSummary: `${roundCorrect}/${finalRecords.length} hit · ${finalScore.toLocaleString('en-US')} pts`,
+        compactSummary: `${roundCorrect}/${finalRecords.length} hit · ${clampedFinalScore.toLocaleString('en-US')} pts`,
         records: finalRecords,
       };
       const rareDeck = finalRecords
@@ -1567,7 +1580,7 @@ export default function App() {
             deck: rareDeck,
             currentIndex: Math.max(0, rareDeck.length - 1),
             records: finalRecords,
-            runningScore: finalScore,
+            runningScore: clampedFinalScore,
             matchStreak: 0,
             completedEntry,
           },
@@ -1583,10 +1596,10 @@ export default function App() {
         dateKey: activeDailyDateKey,
         completedAt: new Date().toISOString(),
         status: roundCorrect > 0 ? 'won' : 'lost',
-        score: finalScore,
+        score: clampedFinalScore,
         maxScore: totalMax,
         rank,
-        compactSummary: `${roundCorrect}/${finalRecords.length} solved · ${finalScore} pts`,
+        compactSummary: `${roundCorrect}/${finalRecords.length} solved · ${clampedFinalScore} pts`,
         records: finalRecords,
       });
     }
@@ -1600,7 +1613,7 @@ export default function App() {
     void upsertSeedRun({
       mode: seedIdentity.mode,
       seedKey: seedIdentity.seedKey,
-      score: finalScore,
+      score: clampedFinalScore,
       maxScore: totalMax,
       correctCount: roundCorrect,
       totalRounds: finalRecords.length,
@@ -1619,8 +1632,8 @@ export default function App() {
       bestStreak: isWinningMatch
         ? Math.max(stats.bestStreak, stats.currentStreak + 1)
         : stats.bestStreak,
-      bestScore: Math.max(stats.bestScore, finalScore),
-      totalPoints: stats.totalPoints + finalScore,
+      bestScore: Math.max(stats.bestScore, clampedFinalScore),
+      totalPoints: stats.totalPoints + clampedFinalScore,
       totalRounds: stats.totalRounds + finalRecords.length,
       correctRounds: stats.correctRounds + roundCorrect,
       lastPlayedMode: isDailyMatch ? stats.lastPlayedMode : playedMode,
@@ -1629,7 +1642,7 @@ export default function App() {
         : {
             ...stats.modeBests,
             [playedMode]: {
-              bestScore: Math.max(prevModeBest.bestScore, finalScore),
+              bestScore: Math.max(prevModeBest.bestScore, clampedFinalScore),
               bestAccuracy: Math.max(prevModeBest.bestAccuracy, matchAccuracy),
               bestStreak: Math.max(prevModeBest.bestStreak, bestMatchRoundStreak),
               matchesPlayed: prevModeBest.matchesPlayed + 1,
@@ -1639,7 +1652,7 @@ export default function App() {
 
     clearBroadcastTimers();
     setKickOffBanner(null);
-    setIsNewBest(finalScore > stats.bestScore && finalScore > 0);
+    setIsNewBest(clampedFinalScore > stats.bestScore && clampedFinalScore > 0);
     setStats(updatedStats);
     savePlayerStats(updatedStats);
     if (authSession.mode === 'user' && authSession.user) {
@@ -1670,7 +1683,7 @@ export default function App() {
           playedMode === 'rare_call')
           ? activeDailyDateKey
           : cetDateKey,
-      totalScore: finalScore,
+      totalScore: clampedFinalScore,
       maxPossibleScore: totalMax,
       rank,
       records: finalRecords,
@@ -1928,10 +1941,14 @@ export default function App() {
   };
 
   const resolvedFullTimeMode = resolveMatchModeFromRecords(records, selectedMode, isDailyMatch);
-  const maxPossibleScore =
-    records.reduce((acc, r) => acc + r.grade.maxPoints, 0) ||
-    (!isDailyMatch && resolvedFullTimeMode === 'rare_call' ? RARE_CALL_MAX_SCORE : 1000);
-  const fullTimeRank = computeRankTitle(runningScore, maxPossibleScore);
+  const isStandaloneRareCallSummary = !isDailyMatch && resolvedFullTimeMode === 'rare_call';
+  const maxPossibleScore = isStandaloneRareCallSummary
+    ? RARE_CALL_MAX_SCORE
+    : records.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
+  const fullTimeScore = isStandaloneRareCallSummary
+    ? Math.min(RARE_CALL_MAX_SCORE, Math.max(0, runningScore))
+    : runningScore;
+  const fullTimeRank = computeRankTitle(fullTimeScore, maxPossibleScore);
   const activeTab: NavDestination | null =
     screen === 'MYSTERY_PLAYER' ||
     screen === 'TRANSFER_CHAIN' ||
@@ -2206,7 +2223,7 @@ export default function App() {
         <FullTimeTransitionCard
           modeLabel={isDailyMatch ? 'Daily Quiz' : MODE_LABELS[resolvedFullTimeMode]}
           isDailyMatch={isDailyMatch}
-          totalScore={runningScore}
+          totalScore={fullTimeScore}
           maxPossibleScore={maxPossibleScore}
         />
       )}
@@ -2217,7 +2234,7 @@ export default function App() {
             key={`${resolvedFullTimeMode}-${isDailyMatch ? 'daily' : activeDailyDateKey}`}
             mode={resolvedFullTimeMode}
             records={records}
-            totalScore={runningScore}
+            totalScore={fullTimeScore}
             maxPossibleScore={maxPossibleScore}
             rank={fullTimeRank}
             isNewBest={isNewBest}

@@ -17,7 +17,8 @@ export type PackModeKey =
   | 'transfer_chain'
   | 'higher_lower_stats'
   | 'higher_lower_off_pitch'
-  | 'higher_lower_transfers';
+  | 'higher_lower_transfers'
+  | 'higher_lower_mix';
 
 export interface PackModeEntry {
   key: PackModeKey;
@@ -172,6 +173,14 @@ export const MODE_PACKS: ModePackDefinition[] = [
         category: 'Higher or Lower',
         schedule: 'unlimited',
         metaLabel: '10 rounds · Value (€M)',
+      },
+      {
+        key: 'higher_lower_mix',
+        title: 'Higher or Lower: Mix',
+        oneLineRule: 'Random mix across Stats, Off-Pitch, and Transfer valuation categories every round.',
+        category: 'Higher or Lower',
+        schedule: 'unlimited',
+        metaLabel: '10 rounds · All categories',
       },
     ],
   },

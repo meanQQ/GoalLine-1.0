@@ -268,7 +268,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           ? 'Higher or Lower: Off-Pitch'
           : hlVariant === 'transfers'
             ? 'Higher or Lower: Transfers'
-            : 'Higher or Lower: Stats';
+            : hlVariant === 'mix'
+              ? 'Higher or Lower: Mix'
+              : 'Higher or Lower: Stats';
 
       return (
         <Wrapper className={detailNarrowClass}>
@@ -634,7 +636,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       ? 'Higher or Lower: Off-Pitch'
                       : entry.higherLowerSummary?.variant === 'transfers'
                         ? 'Higher or Lower: Transfers'
-                        : 'Higher or Lower: Stats'
+                        : entry.higherLowerSummary?.variant === 'mix'
+                          ? 'Higher or Lower: Mix'
+                          : 'Higher or Lower: Stats'
                     : entry.isDailyMatch
                       ? 'Daily Quiz'
                       : (MODE_LABELS[entry.mode] ?? 'Classic Match');

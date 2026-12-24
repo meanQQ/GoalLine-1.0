@@ -277,7 +277,7 @@ export interface MysteryPlayerHistorySummary {
   maxAttempts: number;
 }
 
-export type HigherLowerVariant = 'stats' | 'off_pitch' | 'transfers';
+export type HigherLowerVariant = 'stats' | 'off_pitch' | 'transfers' | 'mix';
 
 export interface HigherLowerHistoryRound {
   roundNumber: number;

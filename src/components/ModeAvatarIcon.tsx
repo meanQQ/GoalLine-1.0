@@ -6,6 +6,7 @@ import {
   Compass,
   Scale,
   Shield,
+  Shuffle,
   Timer,
   TrendingUp,
   UserRoundSearch,
@@ -76,6 +77,11 @@ const MODE_ICON_CONFIG: Record<
     Icon: TrendingUp,
     surfaceClass: 'bg-[#201E19]',
     iconClass: 'text-[#D8C18B]',
+  },
+  higher_lower_mix: {
+    Icon: Shuffle,
+    surfaceClass: 'bg-[#181F26]',
+    iconClass: 'text-[#A3E635]',
   },
 };
 

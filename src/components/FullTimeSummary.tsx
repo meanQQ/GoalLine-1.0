@@ -30,6 +30,7 @@ import { AdSlot } from './AdSlot';
 import { DataDisclaimerNote } from './shared/DataDisclaimerNote';
 import { getResolvedRareCallAnswers } from '../data/rareCallRuleEngine';
 import { getPointsForDistance, getRarityTierFromDistance } from '../utils/instantGrader';
+import { RARE_CALL_MAX_SCORE } from '../utils/dailyRareCall';
 import {
   type PlayableRarityTier,
   RARITY_TIER_ORDER,
@@ -762,6 +763,18 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
   const effectiveModeLabel = isDailyMatch ? 'Daily Quiz' : MODE_LABELS[effectiveMode];
   const isRareCallMode = effectiveMode === 'rare_call' && !isDailyMatch;
+  const effectiveMaxScore = isRareCallMode ? RARE_CALL_MAX_SCORE : maxPossibleScore;
+  const effectiveTotalScore = isRareCallMode
+    ? maxPossibleScore > RARE_CALL_MAX_SCORE && maxPossibleScore > 0
+      ? Math.min(
+          RARE_CALL_MAX_SCORE,
+          Math.max(0, Math.round((totalScore / maxPossibleScore) * RARE_CALL_MAX_SCORE)),
+        )
+      : Math.min(RARE_CALL_MAX_SCORE, Math.max(0, Math.round(totalScore)))
+    : totalScore;
+  const effectiveRank: RankTitle = isRareCallMode
+    ? rankForScore(effectiveTotalScore, RARE_CALL_MAX_SCORE)
+    : rank;
   const isDailySoloMode =
     !isDailyMatch &&
     (effectiveMode === 'rare_call' ||
@@ -873,20 +886,27 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
     const debugMeta: ShareCopyDebugMeta = {
       modeSlug,
-      score: totalScore,
-      maxScore: maxPossibleScore,
-      result: `${rank} (${records.filter((r) => r.grade.isCorrect).length}/${records.length})`,
+      score: effectiveTotalScore,
+      maxScore: effectiveMaxScore,
+      result: `${effectiveRank} (${records.filter((r) => r.grade.isCorrect).length}/${records.length})`,
       timestamp: new Date().toISOString(),
       authState,
       historySource,
       shareUrl,
     };
 
-    const text = formatShareableResult(effectiveMode, records, totalScore, maxPossibleScore, rank, {
-      isDailyMatch,
-      dateKey: displayDateKey,
-      shareUrl,
-    });
+    const text = formatShareableResult(
+      effectiveMode,
+      records,
+      effectiveTotalScore,
+      effectiveMaxScore,
+      effectiveRank,
+      {
+        isDailyMatch,
+        dateKey: displayDateKey,
+        shareUrl,
+      },
+    );
 
     const res = await copyShareTextWithDiagnostics(text, debugMeta);
     if (res.ok) {
@@ -1579,17 +1599,17 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
               )}
             </div>
             <h1 className="font-display text-3xl font-bold tracking-tight text-[#F8FAFC] sm:text-4xl">
-              {rank}
+              {effectiveRank}
             </h1>
           </div>
 
           <div className="text-right">
             <div className="text-xs text-[#94A3B8]">Total Score</div>
             <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
-              {totalScore.toLocaleString('en-US')}
+              {effectiveTotalScore.toLocaleString('en-US')}
               <span className="text-sm font-normal text-[#64748B]">
                 {' '}
-                / {maxPossibleScore.toLocaleString('en-US')} pts
+                / {RARE_CALL_MAX_SCORE.toLocaleString('en-US')} pts
               </span>
             </div>
           </div>
@@ -1612,7 +1632,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           <div className="col-span-2 sm:col-span-1 rounded-lg border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/75 px-3.5 py-2.5">
             <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">Avg / Round</div>
             <div className="font-mono text-base sm:text-lg font-bold text-[#A3E635] tabular-nums">
-              {records.length > 0 ? Math.round(totalScore / records.length) : 0} pts
+              {records.length > 0 ? Math.round(effectiveTotalScore / records.length) : 0} pts
             </div>
           </div>
         </div>
@@ -1623,13 +1643,13 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           records={records}
           dateKey={displayDateKey}
           isDailyMatch={isDailyMatch}
-          totalScore={totalScore}
-          maxPossibleScore={maxPossibleScore}
+          totalScore={effectiveTotalScore}
+          maxPossibleScore={RARE_CALL_MAX_SCORE}
           shouldUpsert={shouldUpsertSeedRun}
           footerSlot={
             <KrillionRankBrackets
-              activeRank={rankForScore(totalScore, maxPossibleScore)}
-              maxPossibleScore={maxPossibleScore}
+              activeRank={rankForScore(effectiveTotalScore, RARE_CALL_MAX_SCORE)}
+              maxPossibleScore={RARE_CALL_MAX_SCORE}
             />
           }
         />
@@ -1803,7 +1823,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         isOpen={reportOpen}
         defaultType="bug"
         modeName={reportModeName}
-        contextNote={`Full Time · ${totalScore}/${maxPossibleScore} pts`}
+        contextNote={`Full Time · ${effectiveTotalScore}/${RARE_CALL_MAX_SCORE} pts`}
         onClose={() => setReportOpen(false)}
       />
     </main>

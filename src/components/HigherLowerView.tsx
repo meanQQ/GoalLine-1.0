@@ -328,7 +328,9 @@ export const HigherLowerView: React.FC<HigherLowerViewProps> = ({
       ? 'Higher or Lower: Off-Pitch'
       : activeVariant === 'transfers'
         ? 'Higher or Lower: Transfers'
-        : 'Higher or Lower: Stats';
+        : activeVariant === 'mix'
+          ? 'Higher or Lower: Mix'
+          : 'Higher or Lower: Stats';
 
   const contextNote = isCompleted
     ? `Full Time · ${scoreCount}/${rounds.length}`

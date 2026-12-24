@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -65,6 +65,7 @@ function getHigherLowerVariant(key: PackModeKey): HigherLowerVariant | null {
   if (key === 'higher_lower_stats') return 'stats';
   if (key === 'higher_lower_off_pitch') return 'off_pitch';
   if (key === 'higher_lower_transfers') return 'transfers';
+  if (key === 'higher_lower_mix') return 'mix';
   return null;
 }
 
@@ -95,8 +96,17 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     [activePackId],
   );
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [activePackId]);
+
   const navigatePack = (packId: PackId | null) => {
     setFocusedModeKey(null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
     if (onChangeActivePack) {
       onChangeActivePack(packId);
     } else {
@@ -488,55 +498,104 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
 
   /* Dedicated Pack Page View */
   if (activePack) {
+    const hasImgError = Boolean(failedImages[activePack.id]);
+
     return (
-      <main className="mx-auto max-w-[780px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-9 space-y-6">
-        <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => navigatePack(null)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Packs</span>
-          </button>
+      <div key={activePack.id} className="w-full animate-pack-enter">
+        {/* Full-Width Slim Hero Strip (distinct from the tall index pack card) */}
+        <section
+          aria-label={`${activePack.title} header`}
+          className="relative w-full overflow-hidden border-b border-[rgba(148,163,184,0.16)] bg-[#090D14]"
+        >
+          {!hasImgError ? (
+            <img
+              src={activePack.headerImage}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() =>
+                setFailedImages((prev) => ({
+                  ...prev,
+                  [activePack.id]: true,
+                }))
+              }
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 blur-md scale-110 select-none"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${activePack.fallbackGradient} opacity-80`}
+            />
+          )}
 
-          <article className="overflow-hidden rounded-2xl border border-[rgba(148,163,184,0.18)] bg-[#111824]">
-            {renderPackBanner(activePack, false)}
+          {/* Subtle dark atmospheric gradient veil for crisp legibility */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080C13]/95 via-[#0B0F17]/82 to-[#080C13]/90"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-[#080C13]/70"
+          />
 
-            <div className="px-5 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5 space-y-2">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC]">
-                {activePack.title}
-              </h1>
-              <p className="text-sm leading-relaxed text-[#94A3B8] max-w-[62ch]">
-                {activePack.subtitle}
-              </p>
+          <div className="relative z-10 mx-auto max-w-[780px] px-4 py-4 sm:px-6 sm:py-6 space-y-2.5">
+            {/* Breadcrumb navigation */}
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => navigatePack(null)}
+                className="inline-flex items-center gap-1.5 text-[#CBD5E1] hover:text-[#A3E635] transition-colors cursor-pointer min-h-[36px]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Packs</span>
+              </button>
+              <span className="text-[#475569]" aria-hidden="true">/</span>
+              <span className="text-[#94A3B8] truncate">{activePack.title}</span>
+            </nav>
 
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-2 text-xs font-mono tabular-nums text-[#94A3B8]">
-                <span className="text-[#F8FAFC] font-medium">
-                  {activePack.modes.length} {activePack.modes.length === 1 ? 'mode' : 'modes'}
-                </span>
-                <span className="text-[#334155]" aria-hidden="true">·</span>
-                <span>{activePack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
-                {activePack.schedule === 'daily' && (!isGuest || activePack.id === 'recall') && (
-                  <>
-                    <span className="text-[#334155]" aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
-                      <Timer className="h-3 w-3 text-[#94A3B8]" />
-                      <span>{countdownStr}</span>
-                    </span>
-                  </>
-                )}
+            {/* Compact Hero Title, Description & Meta */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC] leading-tight">
+                    {activePack.title}
+                  </h1>
+                  {renderStatusBadge(activePack)}
+                </div>
+                <p className="text-xs sm:text-sm leading-snug text-[#CBD5E1]/90 max-w-[60ch]">
+                  {activePack.subtitle}
+                </p>
               </div>
             </div>
-          </article>
-        </div>
 
-        <section aria-label={`${activePack.title} modes`} className="space-y-3.5">
-          {activePack.modes.map(renderModeCard)}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-mono tabular-nums text-[#94A3B8]">
+              <span className="text-[#F8FAFC] font-medium">
+                {activePack.modes.length} {activePack.modes.length === 1 ? 'mode' : 'modes'}
+              </span>
+              <span className="text-[#475569]" aria-hidden="true">·</span>
+              <span>{activePack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
+              {activePack.schedule === 'daily' && (!isGuest || activePack.id === 'recall') && (
+                <>
+                  <span className="text-[#475569]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
+                    <Timer className="h-3 w-3 text-[#A3E635]" />
+                    <span>{countdownStr}</span>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
         </section>
 
-        <AdSlot placement="modes_directory" format="banner" />
-      </main>
+        {/* Mode Cards Immediately in Focus */}
+        <main className="mx-auto max-w-[780px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-7 space-y-6">
+          <section aria-label={`${activePack.title} modes`} className="space-y-3.5">
+            {activePack.modes.map(renderModeCard)}
+          </section>
+
+          <AdSlot placement="modes_directory" format="banner" />
+        </main>
+      </div>
     );
   }
 

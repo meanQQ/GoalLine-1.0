@@ -30,7 +30,8 @@ export type ReportableModeName =
   | 'Higher or Lower'
   | 'Higher or Lower: Stats'
   | 'Higher or Lower: Off-Pitch'
-  | 'Higher or Lower: Transfers';
+  | 'Higher or Lower: Transfers'
+  | 'Higher or Lower: Mix';
 
 export const REPORT_MODE_KEY_BY_NAME: Record<ReportableModeName, FeedbackTargetMode> = {
   'Daily Quiz': 'daily_quiz',
@@ -45,6 +46,7 @@ export const REPORT_MODE_KEY_BY_NAME: Record<ReportableModeName, FeedbackTargetM
   'Higher or Lower: Stats': 'higher_lower',
   'Higher or Lower: Off-Pitch': 'higher_lower',
   'Higher or Lower: Transfers': 'higher_lower',
+  'Higher or Lower: Mix': 'higher_lower',
 };
 
 interface ReportIssueTriggerButtonProps {

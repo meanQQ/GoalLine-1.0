@@ -265,6 +265,16 @@ const DEFAULT_GAME_MODES_PROVIDER: SiteSearchProvider = ({ dailyCompleted, isGue
       icon: ArrowUpDown,
       action: { type: 'launch_higher_lower', variant: 'transfers' },
     },
+    {
+      id: 'mode-hl-mix',
+      group: 'game_modes',
+      title: 'Higher or Lower: Mix',
+      description: 'Random mix across Stats, Off-Pitch, and Transfer valuations.',
+      badge: 'Unlimited',
+      keywords: ['higher', 'lower', 'mix', 'random', 'all', 'stats', 'age', 'instagram', 'transfers'],
+      icon: ArrowUpDown,
+      action: { type: 'launch_higher_lower', variant: 'mix' },
+    },
   ];
 
   // Put daily modes cleanly up front, followed by unlimited modes

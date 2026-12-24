@@ -52,6 +52,14 @@ export interface HigherLowerRoundResult extends HigherLowerRound {
 
 const STATS_METRICS: HigherLowerMetric[] = ['goals', 'assists', 'ga'];
 const OFF_PITCH_METRICS: HigherLowerMetric[] = ['age', 'instagram'];
+const MIX_METRICS: HigherLowerMetric[] = [
+  'goals',
+  'assists',
+  'ga',
+  'age',
+  'instagram',
+  'market_value',
+];
 
 function isGoalkeeper(player: Pick<SharedPlayer, 'position' | 'positionGroup'>): boolean {
   const pos = String(player.position ?? '').trim().toUpperCase();
@@ -86,6 +94,14 @@ export function getHigherLowerVariantMeta(variant: HigherLowerVariant): HigherLo
       title: 'Higher or Lower: Transfers',
       shortLabel: 'Higher or Lower: Transfers',
       subtitle: 'Verified player transfer market valuations (€M) across active squads.',
+    };
+  }
+  if (variant === 'mix') {
+    return {
+      id: 'mix',
+      title: 'Higher or Lower: Mix',
+      shortLabel: 'Higher or Lower: Mix',
+      subtitle: 'Random mix across career Stats, Off-Pitch, and Transfer market value (€M).',
     };
   }
   return {
@@ -248,6 +264,97 @@ export function generateHigherLowerMatch(
 
   if (pool.length < 2) {
     return [];
+  }
+
+  if (variant === 'mix') {
+    const outfieldPool = pool.filter((p) => !isGoalkeeper(p));
+    const cleanAttackingPool = outfieldPool.filter(
+      (p) => p.careerGoals > 0 && p.careerAssists > 0,
+    );
+    const statsPool =
+      cleanAttackingPool.length >= 2
+        ? cleanAttackingPool
+        : outfieldPool.length >= 2
+          ? outfieldPool
+          : pool;
+
+    const availableMixMetrics = MIX_METRICS.filter((metric) => {
+      if (metric === 'instagram') return igPool.length >= 2;
+      if (metric === 'market_value') return transferPool.length >= 2;
+      if (isAttackingMetric(metric)) return statsPool.length >= 2;
+      return pool.length >= 2;
+    });
+
+    const metricPoolSource =
+      availableMixMetrics.length > 0 ? availableMixMetrics : (['age'] as HigherLowerMetric[]);
+    const scheduledMetrics: HigherLowerMetric[] = [];
+    while (scheduledMetrics.length < totalRounds) {
+      scheduledMetrics.push(...fisherYatesShuffle(metricPoolSource));
+    }
+    const plannedMetrics = fisherYatesShuffle(scheduledMetrics.slice(0, totalRounds));
+
+    const usedPlayerIds = new Set<string>();
+    const pickPairForMetric = (metric: HigherLowerMetric): [SharedPlayer, SharedPlayer] | null => {
+      const basePool =
+        metric === 'instagram'
+          ? igPool
+          : metric === 'market_value'
+            ? transferPool
+            : isAttackingMetric(metric)
+              ? statsPool
+              : pool;
+      if (basePool.length < 2) return null;
+
+      const unseenCandidates = fisherYatesShuffle(
+        pickUnseenWithCycle({
+          items: basePool,
+          count: Math.min(basePool.length, totalRounds * 2),
+          modeKey: `higher_lower_mix_${metric}`,
+          getId: (p) => p.id,
+        }),
+      );
+      const fresh = unseenCandidates.filter((p) => !usedPlayerIds.has(p.id));
+      const fallbackFresh =
+        fresh.length >= 2 ? fresh : fisherYatesShuffle(basePool.filter((p) => !usedPlayerIds.has(p.id)));
+      const candidates = fallbackFresh.length >= 2 ? fallbackFresh : fisherYatesShuffle(basePool);
+
+      const playerA = candidates[0];
+      const valA = getPlayerStatForMetric(playerA, metric);
+      const attacking = isAttackingMetric(metric);
+
+      let playerB = candidates.slice(1).find((cand) => {
+        const valB = getPlayerStatForMetric(cand, metric);
+        return valB !== valA && (!attacking || !isExtremeOutlierPair(valA, valB));
+      });
+      if (!playerB) {
+        playerB = candidates.slice(1).find((cand) => getPlayerStatForMetric(cand, metric) !== valA);
+      }
+      if (!playerB) {
+        playerB = candidates[1];
+      }
+      if (!playerA || !playerB || playerA.id === playerB.id) return null;
+
+      usedPlayerIds.add(playerA.id);
+      usedPlayerIds.add(playerB.id);
+      return [playerA, playerB];
+    };
+
+    const rounds: HigherLowerRound[] = [];
+    for (const metric of plannedMetrics) {
+      const pair = pickPairForMetric(metric);
+      if (!pair) continue;
+      const [playerA, playerB] = pair;
+      rounds.push({
+        roundNumber: rounds.length + 1,
+        variant: 'mix',
+        metric,
+        playerA,
+        playerB,
+        statA: getPlayerStatForMetric(playerA, metric),
+        statB: getPlayerStatForMetric(playerB, metric),
+      });
+    }
+    return rounds;
   }
 
   if (variant === 'transfers') {

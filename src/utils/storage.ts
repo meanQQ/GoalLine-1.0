@@ -863,6 +863,7 @@ const VALID_HIGHER_LOWER_VARIANTS = new Set<HigherLowerVariant>([
   'stats',
   'off_pitch',
   'transfers',
+  'mix',
 ]);
 
 const VALID_PROFILE_TABS = new Set<'career' | 'history' | 'settings'>([
