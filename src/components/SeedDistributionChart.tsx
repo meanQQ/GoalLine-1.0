@@ -131,41 +131,97 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     shouldUpsert,
   ]);
 
+  const displayMax = maxPossibleScore > 0 ? maxPossibleScore : 1000;
+  const xTicks = useMemo(() => {
+    if (displayMax === 700) {
+      return [0, 100, 200, 300, 400, 500, 600, 700];
+    }
+    if (displayMax === 1000) {
+      return [0, 200, 400, 600, 800, 1000];
+    }
+    return [0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(r * displayMax));
+  }, [displayMax]);
+
   const geometry = useMemo(() => {
-    const startX = 44;
-    const endX = 668;
+    const startX = 24;
+    const endX = 676;
     const plotWidth = endX - startX;
-    const topY = 30;
-    const baseY = 128;
+    const topY = 38;
+    const baseY = 132;
     const plotHeight = baseY - topY;
     const binWidth = plotWidth / distribution.bins.length;
-    const barGap = 6;
-    const maxCount = Math.max(1, ...distribution.bins.map((b) => b.count));
 
-    const bars = distribution.bins.map((bin, idx) => {
-      const x = startX + idx * binWidth + barGap / 2;
-      const w = Math.max(8, binWidth - barGap);
-      const rawH = bin.count > 0 ? (bin.count / maxCount) * plotHeight : 0;
-      const h = bin.count > 0 ? Math.max(6, rawH) : 0;
-      const y = baseY - h;
-      const cx = x + w / 2;
-      return { bin, x, w, y, h, cx };
-    });
+    const hitColumns = distribution.bins.map((bin, idx) => ({
+      bin,
+      x: startX + idx * binWidth,
+      w: binWidth,
+    }));
 
-    const curvePath =
-      distribution.total >= 2
-        ? bars
-            .map((bar, idx) => {
-              const cy = bar.bin.count > 0 ? bar.y : baseY;
-              return `${idx === 0 ? 'M' : 'L'} ${bar.cx.toFixed(1)} ${cy.toFixed(1)}`;
-            })
-            .join(' ')
+    // Smooth Gaussian/KDE bell-curve contour across 0..1000 normalized score space
+    const sampleCount = 80;
+    const bandwidth =
+      distribution.total <= 1
+        ? 155
+        : distribution.total <= 4
+          ? 140
+          : 112;
+
+    const evalDensity = (scoreAtX: number): number => {
+      let sum = 0;
+      for (const s of distribution.scores) {
+        const diff = (scoreAtX - s) / bandwidth;
+        sum += Math.exp(-0.5 * diff * diff);
+      }
+      // Subtle edge taper so the curve settles smoothly toward the baseline at 0 and max
+      const leftEdge = Math.min(1, Math.max(0, scoreAtX / 75));
+      const rightEdge = Math.min(1, Math.max(0, (1000 - scoreAtX) / 75));
+      const smoothLeft = leftEdge * leftEdge * (3 - 2 * leftEdge);
+      const smoothRight = rightEdge * rightEdge * (3 - 2 * rightEdge);
+      return sum * (0.2 + 0.8 * smoothLeft) * (0.2 + 0.8 * smoothRight);
+    };
+
+    const rawCurve: Array<{ x: number; density: number }> = [];
+    let maxDensity = 0;
+
+    for (let i = 0; i <= sampleCount; i += 1) {
+      const t = i / sampleCount;
+      const scoreAtX = t * 1000;
+      const x = startX + t * plotWidth;
+      const density = evalDensity(scoreAtX);
+      if (density > maxDensity) maxDensity = density;
+      rawCurve.push({ x, density });
+    }
+
+    const safeMaxDensity = maxDensity > 0 ? maxDensity : 1;
+    const densityToY = (d: number) =>
+      baseY - (d / safeMaxDensity) * (plotHeight * 0.9);
+
+    const curvePoints = rawCurve.map((pt) => ({
+      x: pt.x,
+      y: densityToY(pt.density),
+    }));
+
+    const curvePath = curvePoints
+      .map((pt, idx) => {
+        if (idx === 0) return `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+        const prev = curvePoints[idx - 1];
+        const midX = ((prev.x + pt.x) / 2).toFixed(1);
+        return `C ${midX} ${prev.y.toFixed(1)}, ${midX} ${pt.y.toFixed(1)}, ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+      })
+      .join(' ');
+
+    const areaPath =
+      curvePoints.length > 0
+        ? `${curvePath} L ${curvePoints[curvePoints.length - 1].x.toFixed(1)} ${baseY} L ${curvePoints[0].x.toFixed(1)} ${baseY} Z`
         : '';
 
-    const userX = startX + (distribution.userScore / 1000) * plotWidth;
-    const avgX = startX + (distribution.avgScore / 1000) * plotWidth;
-    const clampedYouLabelX = Math.max(startX + 18, Math.min(endX - 18, userX));
-    const clampedAvgLabelX = Math.max(startX + 26, Math.min(endX - 26, avgX));
+    const userClamped = Math.max(0, Math.min(1000, distribution.userScore));
+    const userX = startX + (userClamped / 1000) * plotWidth;
+    const userCurveY = densityToY(evalDensity(userClamped));
+
+    const avgX = startX + (Math.max(0, Math.min(1000, distribution.avgScore)) / 1000) * plotWidth;
+    const clampedYouLabelX = Math.max(startX + 20, Math.min(endX - 20, userX));
+    const clampedAvgLabelX = Math.max(startX + 28, Math.min(endX - 28, avgX));
 
     return {
       startX,
@@ -174,10 +230,11 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       topY,
       baseY,
       plotHeight,
-      maxCount,
-      bars,
+      hitColumns,
       curvePath,
+      areaPath,
       userX,
+      userCurveY,
       avgX,
       clampedYouLabelX,
       clampedAvgLabelX,
@@ -193,7 +250,6 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     ? `Daily Quiz · ${identity.seedKey}`
     : `Rare Call · ${identity.seedKey}`;
 
-  const displayMax = maxPossibleScore > 0 ? maxPossibleScore : 1000;
   const toDisplayPts = (normalizedVal: number) =>
     Math.round((normalizedVal / 1000) * displayMax);
   const displayUserScore = Math.max(0, Math.min(displayMax, Math.round(totalScore)));
@@ -201,12 +257,13 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
   const displayHighScore = toDisplayPts(distribution.maxScore);
   const formatBinLabel = (bin: SeedDistributionBin) => {
     const low = toDisplayPts(bin.minScore);
-    const high = bin.index === distribution.bins.length - 1 ? displayMax : toDisplayPts(bin.maxScore);
+    const high =
+      bin.index === distribution.bins.length - 1 ? displayMax : toDisplayPts(bin.maxScore);
     return `${low.toLocaleString('en-US')}–${high.toLocaleString('en-US')}`;
   };
 
   return (
-    <div className="rounded-xl border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/80 p-4 sm:p-5 space-y-3.5">
+    <div className="rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#070B12] p-4 sm:p-5 space-y-3">
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-0.5">
@@ -221,62 +278,78 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         </div>
 
         <div className="text-right font-mono tabular-nums">
-          <div className="text-lg sm:text-xl font-bold text-[#A3E635] leading-tight">
-            Beats {distribution.beatPercent}%
+          <div className="text-sm sm:text-base font-bold text-[#A3E635]">
+            {displayUserScore.toLocaleString('en-US')}
+            <span className="text-xs font-normal text-[#64748B]">
+              {' '}
+              / {displayMax.toLocaleString('en-US')} pts
+            </span>
           </div>
           <div className="text-[11px] text-[#94A3B8]">
-            {distribution.total <= 1
-              ? 'First score on this seed'
-              : `${distribution.strictlyLowerCount} of ${distribution.total} lower`}
+            {activeBin
+              ? `${formatBinLabel(activeBin)} pts · ${activeBin.count} ${activeBin.count === 1 ? 'player' : 'players'}`
+              : distribution.total <= 1
+                ? 'First score on this seed'
+                : `${distribution.strictlyLowerCount} of ${distribution.total} lower`}
           </div>
         </div>
       </div>
 
-      {/* Interactive Bucket Readout (only on hover/focus to stay calm) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70 px-3 py-2 text-xs font-mono tabular-nums">
-        {activeBin ? (
-          <>
-            <span className="text-[#F8FAFC] font-medium">
-              {formatBinLabel(activeBin)} pts
-              {activeBin.isUserBin && (
-                <span className="ml-2 text-[#A3E635] font-semibold">Your bucket</span>
-              )}
-            </span>
-            <span className="text-[#CBD5E1]">
-              {activeBin.count} {activeBin.count === 1 ? 'player' : 'players'}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-[#CBD5E1]">
-              Your score:{' '}
-              <strong className="text-[#A3E635]">{displayUserScore.toLocaleString('en-US')}</strong>
-              <span className="text-[#64748B]"> / {displayMax.toLocaleString('en-US')} pts</span>
-            </span>
-            <span className="text-[#94A3B8]">
-              {distribution.total <= 1
-                ? '1st recorded score'
-                : `${distribution.total} runs compared`}
-            </span>
-          </>
-        )}
-      </div>
-
-      {/* Single Global Distribution Histogram with "YOU" Marker */}
+      {/* Smooth Glowing Bell-Curve Area Chart with "YOU" Marker */}
       <svg
         viewBox="0 0 700 162"
         className="w-full h-auto block select-none"
         role="img"
-        aria-label={`Global score distribution for ${seedTitle}. Your score is ${displayUserScore.toLocaleString('en-US')} out of ${displayMax.toLocaleString('en-US')} points, beating ${distribution.beatPercent}% of ${distribution.total} players.`}
+        aria-label={`Global score distribution curve for ${seedTitle}. Your score is ${displayUserScore.toLocaleString('en-US')} out of ${displayMax.toLocaleString('en-US')} points, better than ${distribution.beatPercent}% of today's players.`}
       >
-        {/* Subtle horizontal baseline and mid gridline */}
+        <defs>
+          <linearGradient id="seed-bell-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#22D3EE" />
+            <stop offset="55%" stopColor="#34D399" />
+            <stop offset="100%" stopColor="#A3E635" />
+          </linearGradient>
+          <linearGradient id="seed-bell-area-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.22" />
+            <stop offset="55%" stopColor="#34D399" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#A3E635" stopOpacity="0.24" />
+          </linearGradient>
+          <linearGradient id="seed-bell-vertical-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.06" />
+          </linearGradient>
+          <mask id="seed-bell-area-mask">
+            <rect
+              x={geometry.startX}
+              y={geometry.topY - 8}
+              width={geometry.plotWidth}
+              height={geometry.baseY - geometry.topY + 12}
+              fill="url(#seed-bell-vertical-fade)"
+            />
+          </mask>
+          <filter id="seed-bell-glow" x="-10%" y="-30%" width="120%" height="160%">
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="seed-you-dot-glow" x="-120%" y="-120%" width="340%" height="340%">
+            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {/* Minimal Horizontal Gridlines */}
         <line
           x1={geometry.startX}
           y1={geometry.topY}
           x2={geometry.endX}
           y2={geometry.topY}
           stroke="rgba(148,163,184,0.08)"
-          strokeDasharray="3 3"
+          strokeDasharray="3 4"
           strokeWidth="1"
         />
         <line
@@ -284,8 +357,8 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
           y1={(geometry.topY + geometry.baseY) / 2}
           x2={geometry.endX}
           y2={(geometry.topY + geometry.baseY) / 2}
-          stroke="rgba(148,163,184,0.09)"
-          strokeDasharray="3 3"
+          stroke="rgba(148,163,184,0.08)"
+          strokeDasharray="3 4"
           strokeWidth="1"
         />
         <line
@@ -297,90 +370,31 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
           strokeWidth="1"
         />
 
-        {/* Y-axis count ticks */}
-        <text
-          x={geometry.startX - 8}
-          y={geometry.topY + 3.5}
-          textAnchor="end"
-          fill="#64748B"
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          {geometry.maxCount}
-        </text>
-        <text
-          x={geometry.startX - 8}
-          y={geometry.baseY + 3.5}
-          textAnchor="end"
-          fill="#64748B"
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          0
-        </text>
-
-        {/* Distribution Bars */}
-        {geometry.bars.map(({ bin, x, w, y, h }) => {
-          const isHovered = hoveredBin === bin.index;
-          const fill = bin.isUserBin
-            ? isHovered
-              ? '#BEF264'
-              : '#A3E635'
-            : isHovered
-              ? '#475569'
-              : '#263447';
-          const fillOpacity = bin.isUserBin ? 0.9 : 0.85;
-
-          return (
-            <g
-              key={bin.index}
-              tabIndex={0}
-              role="button"
-              aria-label={`${formatBinLabel(bin)} points: ${bin.count} ${bin.count === 1 ? 'player' : 'players'}`}
-              className="cursor-pointer outline-none"
-              onMouseEnter={() => setHoveredBin(bin.index)}
-              onMouseLeave={() => setHoveredBin(null)}
-              onFocus={() => setHoveredBin(bin.index)}
-              onBlur={() => setHoveredBin(null)}
-            >
-              {/* Invisible generous hit column */}
-              <rect
-                x={x - 3}
-                y={geometry.topY}
-                width={w + 6}
-                height={geometry.plotHeight}
-                fill="transparent"
-              />
-              {h > 0 && (
-                <rect
-                  x={x}
-                  y={y}
-                  width={w}
-                  height={h}
-                  rx="4"
-                  fill={fill}
-                  fillOpacity={fillOpacity}
-                />
-              )}
-            </g>
-          );
-        })}
-
-        {/* Actual density contour when 2+ scores exist */}
-        {geometry.curvePath && (
+        {/* Smooth Translucent Gradient Area Fill */}
+        {geometry.areaPath && (
           <path
-            d={geometry.curvePath}
-            fill="none"
-            stroke="#94A3B8"
-            strokeOpacity="0.45"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
+            d={geometry.areaPath}
+            fill="url(#seed-bell-area-fill)"
+            mask="url(#seed-bell-area-mask)"
             pointerEvents="none"
           />
         )}
 
-        {/* Real average vertical marker when 2+ players exist */}
+        {/* Smooth Glowing Cyan → Lime Curve */}
+        {geometry.curvePath && (
+          <path
+            d={geometry.curvePath}
+            fill="none"
+            stroke="url(#seed-bell-stroke)"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            filter="url(#seed-bell-glow)"
+            pointerEvents="none"
+          />
+        )}
+
+        {/* Subtle Average Vertical Guide when 2+ players exist */}
         {distribution.total >= 2 && (
           <g pointerEvents="none">
             <line
@@ -388,14 +402,14 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
               y1={geometry.topY}
               x2={geometry.avgX}
               y2={geometry.baseY}
-              stroke="rgba(203,213,225,0.45)"
+              stroke="rgba(203,213,225,0.38)"
               strokeDasharray="3 3"
               strokeWidth="1.2"
             />
-            {Math.abs(geometry.avgX - geometry.userX) > 42 && (
+            {Math.abs(geometry.avgX - geometry.userX) > 48 && (
               <text
                 x={geometry.clampedAvgLabelX}
-                y={geometry.topY - 8}
+                y={geometry.topY - 10}
                 textAnchor="middle"
                 fill="#94A3B8"
                 fontSize="9"
@@ -408,37 +422,59 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
           </g>
         )}
 
-        {/* "YOU" Vertical Score Marker */}
+        {/* Invisible Interactive Hover Columns for Score Range Readout */}
+        {geometry.hitColumns.map(({ bin, x, w }) => (
+          <rect
+            key={bin.index}
+            x={x}
+            y={geometry.topY - 6}
+            width={w}
+            height={geometry.plotHeight + 10}
+            fill="transparent"
+            tabIndex={0}
+            role="button"
+            aria-label={`${formatBinLabel(bin)} points: ${bin.count} ${bin.count === 1 ? 'player' : 'players'}`}
+            className="cursor-pointer outline-none"
+            onMouseEnter={() => setHoveredBin(bin.index)}
+            onMouseLeave={() => setHoveredBin(null)}
+            onFocus={() => setHoveredBin(bin.index)}
+            onBlur={() => setHoveredBin(null)}
+          />
+        ))}
+
+        {/* Crisp Vertical "YOU" Marker Line + Glowing Dot on Curve */}
         <g pointerEvents="none">
           <line
             x1={geometry.userX}
-            y1={geometry.topY - 4}
+            y1={24}
             x2={geometry.userX}
             y2={geometry.baseY}
             stroke="#A3E635"
             strokeWidth="2"
+            strokeOpacity="0.92"
           />
           <circle
             cx={geometry.userX}
-            cy={geometry.topY - 4}
-            r="3.5"
+            cy={geometry.userCurveY}
+            r="5.5"
             fill="#A3E635"
-            stroke="#0B0F17"
-            strokeWidth="1.5"
+            stroke="#070B12"
+            strokeWidth="2"
+            filter="url(#seed-you-dot-glow)"
           />
           <rect
-            x={geometry.clampedYouLabelX - 18}
-            y={4}
-            width="36"
-            height="16"
+            x={geometry.clampedYouLabelX - 20}
+            y={5}
+            width="40"
+            height="17"
             rx="4"
             fill="#A3E635"
           />
           <text
             x={geometry.clampedYouLabelX}
-            y={15}
+            y={16.5}
             textAnchor="middle"
-            fill="#0B0F17"
+            fill="#070B12"
             fontSize="9.5"
             fontWeight="800"
             fontFamily="JetBrains Mono, monospace"
@@ -447,34 +483,55 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
           </text>
         </g>
 
-        {/* X-axis score ticks */}
-        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-          const tick = Math.round(ratio * displayMax);
+        {/* Horizontal Axis Ticks (0..700 step 100 for Rare Call, 0..1000 step 200 for Daily Quiz) */}
+        {xTicks.map((tick, idx) => {
+          const ratio = displayMax > 0 ? tick / displayMax : 0;
           const tx = geometry.startX + ratio * geometry.plotWidth;
           return (
-            <text
-              key={ratio}
-              x={tx}
-              y="148"
-              textAnchor={ratio === 0 ? 'start' : ratio === 1 ? 'end' : 'middle'}
-              fill="#64748B"
-              fontSize="10"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {tick.toLocaleString('en-US')}
-            </text>
+            <g key={tick}>
+              <line
+                x1={tx}
+                y1={geometry.baseY}
+                x2={tx}
+                y2={geometry.baseY + 4}
+                stroke="rgba(148,163,184,0.35)"
+                strokeWidth="1"
+              />
+              <text
+                x={tx}
+                y="151"
+                textAnchor={idx === 0 ? 'start' : idx === xTicks.length - 1 ? 'end' : 'middle'}
+                fill="#94A3B8"
+                fontSize="10"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                {tick.toLocaleString('en-US')}
+              </text>
+            </g>
           );
         })}
       </svg>
 
+      {/* Krillion-Style Percentile Headline Underneath */}
+      <div className="pt-0.5 text-center font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.12em] text-[#A3E635]">
+        Better than {distribution.beatPercent}% of today&apos;s players
+      </div>
+
       {/* Footer Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(148,163,184,0.1)] pt-2.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(148,163,184,0.12)] pt-2.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
         <span>
           Avg <strong className="text-[#E2E8F0]">{displayAvgScore.toLocaleString('en-US')}</strong> pts · High{' '}
           <strong className="text-[#A3E635]">{displayHighScore.toLocaleString('en-US')}</strong> pts
         </span>
-        <span className="text-[#64748B]">
-          {distribution.synced ? 'Global · Same seed' : 'Local fallback · Saved offline'}
+        <span
+          className={distribution.synced ? 'text-[#64748B]' : 'text-amber-300/90'}
+          title={distribution.errorDetail}
+        >
+          {distribution.synced
+            ? 'Global · Same seed'
+            : distribution.errorDetail
+              ? `Sync error · ${distribution.errorDetail}`
+              : 'Offline · Saved locally'}
         </span>
       </div>
 

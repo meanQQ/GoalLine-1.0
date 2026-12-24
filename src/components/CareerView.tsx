@@ -114,7 +114,7 @@ export const CareerView: React.FC<CareerViewProps> = ({
                 Personal Bests
               </h2>
               <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
-                1,000 pts standard · 1,400 pts Rare Call
+                1,000 pts standard · 700 pts Rare Call
               </span>
             </div>
             <p className="mt-1 text-sm text-[#94A3B8]">
@@ -181,7 +181,7 @@ export const CareerView: React.FC<CareerViewProps> = ({
                               {record.bestScore.toLocaleString('en-US')}
                               <span className="text-xs font-normal text-[#64748B]">
                                 {' '}
-                                / {mode.id === 'rare_call' ? '1,400' : '1,000'}
+                                / {mode.id === 'rare_call' ? '700' : '1,000'}
                               </span>
                             </span>
                           ) : (

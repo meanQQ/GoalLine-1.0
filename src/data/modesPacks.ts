@@ -58,7 +58,7 @@ export const MODE_PACKS: ModePackDefinition[] = [
         oneLineRule: '7 daily prompts before the 30s clock expires—aim for 80m+ picks.',
         category: 'Recall',
         schedule: 'daily',
-        metaLabel: '7 daily · 30s · 1,400 pts',
+        metaLabel: '7 daily · 30s · 700 pts',
         hasArchive: true,
       },
     ],

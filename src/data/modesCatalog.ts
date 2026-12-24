@@ -54,7 +54,7 @@ export const MODES_CATALOG: ModeCatalogItem[] = [
     id: 'rare_call',
     title: 'Rare Call',
     subtitle: '7 daily prompts on a 30s shot clock—aim for 80m+ picks.',
-    mechanicTag: '7 daily · 30s clock · 1,400 pts',
+    mechanicTag: '7 daily · 30s clock · 700 pts',
     category: 'Recall',
     schedule: 'daily',
     featured: true,

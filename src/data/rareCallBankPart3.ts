@@ -457,7 +457,7 @@ export const RARE_CALL_ENTRIES_PART_3: CompactRarePromptInput[] = [
       ['James Milner', 66, '2 titles (2012, 2014)', ['milner']],
       ['Oleksandr Zinchenko', 68, '4 titles (2018–2022)', ['zinchenko']],
       ['Nicolás Otamendi', 68, '2 titles (2018, 2019)', ['otamendi']],
-      ['Ferran Torres', 70, '2021', ['ferran torres']],
+      ['Ferran Torres', 70, '2021', ['ferran', 'ferran torres']],
       ['Benjamin Mendy', 70, '3 titles (2018, 2019, 2021)', ['benjamin mendy']],
       ['Gareth Barry', 72, '2012', ['barry']],
       ['Aleksandar Kolarov', 72, '2 titles (2012, 2014)', ['kolarov']],

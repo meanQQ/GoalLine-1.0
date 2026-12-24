@@ -573,7 +573,10 @@ export function simulateMatchdayCrowd(
 
   const roundPointTotals = new Array<number>(analyzedRounds.length).fill(0);
   const simulatedScores: number[] = [];
-  const rawMax = Math.max(200, analyzedRounds.length * 200);
+  const rawMax = Math.max(
+    100,
+    analyzedRounds.reduce((sum, r) => sum + (r.question.type === 'rare_call' ? 100 : 200), 0),
+  );
 
   for (let p = 0; p < CROWD_SIZE; p++) {
     const skill = sampleVirtualPlayerSkill(rand);

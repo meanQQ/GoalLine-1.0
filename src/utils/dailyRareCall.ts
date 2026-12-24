@@ -4,7 +4,7 @@ import { getActiveUserId, getPersistedSupabaseUserId } from './auth';
 import { getCurrentCetDateKey, getOrCreateDeviceId } from './dailyQuiz';
 
 export const RARE_CALL_DAILY_ROUNDS = 7;
-export const RARE_CALL_POINTS_PER_ROUND = 200;
+export const RARE_CALL_POINTS_PER_ROUND = 100;
 export const RARE_CALL_MAX_SCORE = RARE_CALL_DAILY_ROUNDS * RARE_CALL_POINTS_PER_ROUND;
 
 const RARE_CALL_SESSION_STORAGE_PREFIX = 'goalline_rare_call_daily_v1_';

@@ -602,8 +602,8 @@ export function getRarityTierFromDistance(distanceMeters: number): RarityTier {
 
 export function getPointsForDistance(distanceMeters: number): number {
   if (distanceMeters <= 0) return 0;
-  if (distanceMeters >= 99) return 200;
-  return Math.max(20, Math.min(198, Math.round(distanceMeters * 2)));
+  if (distanceMeters >= 99) return 100;
+  return Math.max(10, Math.min(99, Math.round(distanceMeters)));
 }
 
 export function buildRareCallBreakdown(question: RareCallQuestion): {
@@ -624,15 +624,16 @@ export function gradeRareCallInstant(
   matchedOption: RareCallAnswerOption | null,
   timedOut: boolean,
   rescueMeta?: { rescuedOnTimeout?: boolean; autoCorrectedFrom?: string },
+  maxPoints = 100,
 ): GradeResponse {
   const { topRarePicks, commonPicks } = buildRareCallBreakdown(question);
-  const maxPoints = 200;
+  const effectiveMax = maxPoints > 0 ? maxPoints : 100;
 
   if (timedOut || !matchedOption) {
     return {
       isCorrect: false,
       pointsEarned: 0,
-      maxPoints,
+      maxPoints: effectiveMax,
       rarityTier: 'Timeout',
       rarityScore: 0,
       distanceMeters: 0,
@@ -644,7 +645,9 @@ export function gradeRareCallInstant(
   }
 
   const tier = getRarityTierFromDistance(matchedOption.distanceMeters);
-  const pointsEarned = getPointsForDistance(matchedOption.distanceMeters);
+  const basePts = getPointsForDistance(matchedOption.distanceMeters);
+  const pointsEarned =
+    effectiveMax === 100 ? basePts : Math.round((basePts / 100) * effectiveMax);
   const autoCorrectedPrefix = rescueMeta?.autoCorrectedFrom
     ? `Auto-corrected "${rescueMeta.autoCorrectedFrom}" on timeout → `
     : rescueMeta?.rescuedOnTimeout
@@ -654,7 +657,7 @@ export function gradeRareCallInstant(
   return {
     isCorrect: true,
     pointsEarned,
-    maxPoints,
+    maxPoints: effectiveMax,
     rarityTier: tier,
     rarityScore: matchedOption.rarityScore,
     distanceMeters: matchedOption.distanceMeters,
@@ -865,5 +868,6 @@ export function gradeRoundInstant(
       rescuedOnTimeout: submission.rescuedOnTimeout,
       autoCorrectedFrom: submission.autoCorrectedFrom,
     },
+    submission.maxPointsOverride ?? 100,
   );
 }

@@ -31,8 +31,8 @@ export const DAILY_MODE_META: Record<DailyModeId, DailyModeMeta> = {
   rare_call: {
     id: 'rare_call',
     title: 'Rare Call',
-    subtitle: '7 daily prompts · 1,400 pts max',
-    maxLabel: '1,400 pts',
+    subtitle: '7 daily prompts · 700 pts max',
+    maxLabel: '700 pts',
   },
   mystery_player: {
     id: 'mystery_player',

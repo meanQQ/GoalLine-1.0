@@ -211,7 +211,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     onInputChange: (nextValue) => {
       if (rejectedMessage) setRejectedMessage(null);
       setHighlightedIndex(-1);
-      setDropdownOpen(nextValue.trim().length >= 1);
+      setDropdownOpen(nextValue.trim().length >= 2);
     },
     onUnmatched: () => {
       if (grade || lockedOption || hasEndedRef.current) return;
@@ -230,7 +230,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
 
   const autocompleteResults = useMemo<RareCallAutocompleteOption[]>(() => {
     const trimmed = typoInput.value.trim();
-    if (trimmed.length < 1) return [];
+    if (trimmed.length < 2) return [];
     return searchRareCallEntities(trimmed, { limit: 8 });
   }, [typoInput.value, playersVersion]);
 
@@ -239,7 +239,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     !grade &&
     !lockedOption &&
     !typoInput.pendingSuggestion &&
-    typoInput.value.trim().length >= 1;
+    typoInput.value.trim().length >= 2;
 
   const handleSelectAutocomplete = useCallback(
     (option: RareCallAutocompleteOption) => {
@@ -503,7 +503,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                 <span className="text-[#CBD5E1]">{question.topic}</span>
                 <span aria-hidden="true" className="hidden min-[400px]:inline">·</span>
                 <span className="font-mono tabular-nums text-[#94A3B8] hidden min-[400px]:inline">
-                  {totalRounds} rounds · up to {(totalRounds * 200).toLocaleString('en-US')} pts (200/round)
+                  {totalRounds} rounds · up to {(totalRounds * 100).toLocaleString('en-US')} pts (100/round)
                 </span>
               </div>
 
@@ -558,7 +558,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                 clearTimeout(blurTimerRef.current);
                 blurTimerRef.current = null;
               }
-              if (typoInput.value.trim().length >= 1) {
+              if (typoInput.value.trim().length >= 2) {
                 setDropdownOpen(true);
               }
             }}

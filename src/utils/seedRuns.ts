@@ -34,6 +34,7 @@ export interface SeedDistributionResult {
   bins: SeedDistributionBin[];
   source: 'rpc' | 'table' | 'local';
   synced: boolean;
+  errorDetail?: string;
 }
 
 interface FallbackSeedRunMap {
@@ -53,9 +54,27 @@ const MAX_FALLBACK_ENTRIES = 60;
 const BIN_COUNT = 10;
 
 let rpcUnavailable = false;
-let tableColumnFallback = false;
-let seedRunWarned = false;
+let rpcMissingLogged = false;
 const inFlightUpserts = new Map<string, Promise<boolean>>();
+
+interface SupabaseErrorLike {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  status?: number | null;
+}
+
+function formatSupabaseError(
+  error: SupabaseErrorLike | null | undefined,
+  status?: number | null,
+): { status: number | null; code: string | null; message: string; details: string | null } {
+  return {
+    status: typeof status === 'number' ? status : (typeof error?.status === 'number' ? error.status : null),
+    code: error?.code ?? null,
+    message: error?.message ? String(error.message) : 'Unknown Supabase error',
+    details: error?.details ?? null,
+  };
+}
 
 function fnv1aHex(input: string): string {
   let hash = 0x811c9dc5;
@@ -64,13 +83,6 @@ function fnv1aHex(input: string): string {
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
-}
-
-function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  if (error.code === '42703' || error.code === 'PGRST204') return true;
-  const msg = String(error.message ?? '');
-  return /column .* does not exist|could not find the .* column/i.test(msg);
 }
 
 function isMissingFunctionError(error: { code?: string; message?: string; status?: number } | null): boolean {
@@ -257,8 +269,9 @@ export function computeSeedDistributionStats(params: {
   scores: number[];
   source: 'rpc' | 'table' | 'local';
   synced: boolean;
+  errorDetail?: string;
 }): SeedDistributionResult {
-  const { mode, seedKey, actorKey, source, synced } = params;
+  const { mode, seedKey, actorKey, source, synced, errorDetail } = params;
   const clampedUser = Math.max(0, Math.min(1000, Math.round(params.userScore)));
   const validScores = params.scores
     .map((s) => isValidScoreNumber(s))
@@ -300,12 +313,13 @@ export function computeSeedDistributionStats(params: {
     bins: buildDistributionBins(finalScores, clampedUser),
     source,
     synced,
+    ...(errorDetail ? { errorDetail } : {}),
   };
 }
 
 /**
  * Upserts the completed match score into public.seed_runs using
- * UNIQUE (mode, seed_key, actor_key), with graceful fallback if optional columns differ.
+ * UNIQUE (mode, seed_key, actor_key) with exact snake_case columns.
  */
 export async function upsertSeedRun(params: {
   mode: string;
@@ -321,6 +335,7 @@ export async function upsertSeedRun(params: {
   writeFallbackRun(params.mode, params.seedKey, actorKey, normalizedScore);
 
   if (!isSupabaseConfigured || !supabase) {
+    console.error('[GoalLine:seed_runs] Upsert skipped: Supabase client is not configured.');
     return false;
   }
 
@@ -332,55 +347,34 @@ export async function upsertSeedRun(params: {
 
   const runPromise = (async (): Promise<boolean> => {
     try {
-      const minimalPayload = {
+      const payload = {
         mode: params.mode,
         seed_key: params.seedKey,
         actor_key: actorKey,
         score: normalizedScore,
       };
 
-      const fullPayload = tableColumnFallback
-        ? minimalPayload
-        : {
-            ...minimalPayload,
-            max_score: 1000,
-            ...(typeof params.correctCount === 'number' && Number.isFinite(params.correctCount)
-              ? { correct_count: Math.max(0, Math.round(params.correctCount)) }
-              : {}),
-            ...(typeof params.totalRounds === 'number' && Number.isFinite(params.totalRounds)
-              ? { total_rounds: Math.max(0, Math.round(params.totalRounds)) }
-              : {}),
-          };
-
-      let { error } = await supabase
+      const res = await supabase
         .from('seed_runs')
-        .upsert(fullPayload, { onConflict: 'mode,seed_key,actor_key' });
+        .upsert(payload, { onConflict: 'mode,seed_key,actor_key' });
 
-      if (error && !tableColumnFallback && isMissingColumnError(error)) {
-        tableColumnFallback = true;
-        const retry = await supabase
-          .from('seed_runs')
-          .upsert(minimalPayload, { onConflict: 'mode,seed_key,actor_key' });
-        error = retry.error;
-      }
-
-      if (error) {
-        if (!seedRunWarned) {
-          seedRunWarned = true;
-          console.warn('[GoalLine:seed_runs] Upsert skipped (using local fallback):', {
-            code: error.code,
-            message: error.message,
-          });
-        }
+      if (res.error) {
+        console.error(
+          '[GoalLine:seed_runs] Upsert failed:',
+          formatSupabaseError(res.error, res.status),
+        );
         return false;
       }
 
       return true;
     } catch (err) {
-      if (!seedRunWarned) {
-        seedRunWarned = true;
-        console.warn('[GoalLine:seed_runs] Upsert error (using local fallback):', err);
-      }
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[GoalLine:seed_runs] Upsert exception:', {
+        status: null,
+        code: null,
+        message,
+        details: err instanceof Error ? err.stack ?? null : null,
+      });
       return false;
     } finally {
       inFlightUpserts.delete(dedupeKey);
@@ -430,11 +424,12 @@ function parseRpcDistributionPayload(
     return scores.length > 0 ? scores : null;
   }
 
-  // Case 2: Single summary object { scores: [...] } or { buckets: [...] }
+  // Case 2: Single summary object { scores: [...] } or { buckets: [...] } or { bins: [...] }
   if (typeof data === 'object') {
     const obj = data as {
       scores?: unknown;
       buckets?: unknown;
+      bins?: unknown;
     };
     if (Array.isArray(obj.scores)) {
       return parseRpcDistributionPayload(obj.scores, fallbackUserScore);
@@ -442,14 +437,90 @@ function parseRpcDistributionPayload(
     if (Array.isArray(obj.buckets)) {
       return parseRpcDistributionPayload(obj.buckets, fallbackUserScore);
     }
+    if (Array.isArray(obj.bins)) {
+      return parseRpcDistributionPayload(obj.bins, fallbackUserScore);
+    }
   }
 
   return null;
 }
 
+function parseRpcAggregateSummary(params: {
+  data: unknown;
+  mode: string;
+  seedKey: string;
+  actorKey: string;
+  userScore: number;
+}): SeedDistributionResult | null {
+  const { data, mode, seedKey, actorKey, userScore } = params;
+  const candidate = Array.isArray(data) && data.length === 1 && data[0] && typeof data[0] === 'object'
+    ? (data[0] as Record<string, unknown>)
+    : data && typeof data === 'object' && !Array.isArray(data)
+      ? (data as Record<string, unknown>)
+      : null;
+  if (!candidate) return null;
+
+  const rawTotal = Number(candidate.total ?? candidate.total_count ?? candidate.count);
+  if (!Number.isFinite(rawTotal) || rawTotal <= 0) return null;
+  const total = Math.max(1, Math.round(rawTotal));
+
+  const rawLower = Number(
+    candidate.strictly_lower_count ?? candidate.lower_count ?? candidate.beaten_count,
+  );
+  const rawEqual = Number(candidate.equal_count);
+  const rawHigher = Number(candidate.higher_count);
+  const rawBeat = Number(candidate.beat_percent ?? candidate.percentile);
+  const rawAvg = isValidScoreNumber(candidate.avg_score ?? candidate.mean_score);
+  const rawMin = isValidScoreNumber(candidate.min_score);
+  const rawMax = isValidScoreNumber(candidate.max_score);
+
+  const clampedUser = Math.max(0, Math.min(1000, Math.round(userScore)));
+  const strictlyLowerCount = Number.isFinite(rawLower) && rawLower >= 0 ? Math.round(rawLower) : 0;
+  const equalCount = Number.isFinite(rawEqual) && rawEqual >= 0 ? Math.round(rawEqual) : 1;
+  const higherCount =
+    Number.isFinite(rawHigher) && rawHigher >= 0
+      ? Math.round(rawHigher)
+      : Math.max(0, total - strictlyLowerCount - equalCount);
+
+  const beatPercent =
+    total <= 1
+      ? 100
+      : Number.isFinite(rawBeat)
+        ? Math.max(0, Math.min(100, Math.round(rawBeat)))
+        : Math.round((strictlyLowerCount / total) * 100);
+
+  const parsedScores =
+    parseRpcDistributionPayload(candidate.scores ?? candidate.buckets ?? candidate.bins, clampedUser) ??
+    [];
+  const mergedScores =
+    parsedScores.length > 0
+      ? parsedScores
+      : [clampedUser];
+
+  return {
+    mode,
+    seedKey,
+    actorKey,
+    userScore: clampedUser,
+    total,
+    strictlyLowerCount,
+    equalCount,
+    higherCount,
+    beatPercent,
+    avgScore: rawAvg ?? clampedUser,
+    minScore: rawMin ?? clampedUser,
+    maxScore: rawMax ?? clampedUser,
+    scores: mergedScores,
+    bins: buildDistributionBins(mergedScores, clampedUser),
+    source: 'rpc',
+    synced: true,
+  };
+}
+
 /**
  * Fetches global score distribution for an exact (mode, seed_key) from RPC
- * get_seed_distribution (if available) or public.seed_runs directly.
+ * get_seed_distribution(p_mode, p_seed_key, p_score) if available, falling back
+ * directly to public.seed_runs select('score').eq('mode', mode).eq('seed_key', seed_key).
  */
 export async function fetchSeedDistribution(params: {
   mode: string;
@@ -468,6 +539,8 @@ export async function fetchSeedDistribution(params: {
   }
 
   if (!isSupabaseConfigured || !supabase) {
+    const errMsg = 'Supabase client is not configured';
+    console.error('[GoalLine:seed_runs] Distribution fetch skipped:', errMsg);
     return computeSeedDistributionStats({
       mode: params.mode,
       seedKey: params.seedKey,
@@ -476,20 +549,35 @@ export async function fetchSeedDistribution(params: {
       scores: [userScore],
       source: 'local',
       synced: false,
+      errorDetail: errMsg,
     });
   }
 
-  // 1) Try RPC get_seed_distribution if present
+  // 1) Try RPC get_seed_distribution(p_mode, p_seed_key, p_score) if present
   if (!rpcUnavailable) {
     try {
       const rpcRes = await supabase.rpc('get_seed_distribution', {
         p_mode: params.mode,
         p_seed_key: params.seedKey,
+        p_score: userScore,
       });
 
       if (rpcRes.error) {
-        if (isMissingFunctionError(rpcRes.error)) {
+        const missingFn = isMissingFunctionError(rpcRes.error) || rpcRes.status === 404;
+        if (missingFn) {
           rpcUnavailable = true;
+          if (!rpcMissingLogged) {
+            rpcMissingLogged = true;
+            console.warn(
+              '[GoalLine:seed_runs] RPC get_seed_distribution unavailable, using table fallback:',
+              formatSupabaseError(rpcRes.error, rpcRes.status),
+            );
+          }
+        } else {
+          console.error(
+            '[GoalLine:seed_runs] RPC get_seed_distribution failed:',
+            formatSupabaseError(rpcRes.error, rpcRes.status),
+          );
         }
       } else {
         const parsedScores = parseRpcDistributionPayload(rpcRes.data, userScore);
@@ -506,38 +594,48 @@ export async function fetchSeedDistribution(params: {
             synced: true,
           });
         }
+
+        const aggregate = parseRpcAggregateSummary({
+          data: rpcRes.data,
+          mode: params.mode,
+          seedKey: params.seedKey,
+          actorKey,
+          userScore,
+        });
+        if (aggregate) {
+          return aggregate;
+        }
       }
-    } catch {
+    } catch (err) {
       rpcUnavailable = true;
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('[GoalLine:seed_runs] RPC get_seed_distribution exception:', {
+        status: null,
+        code: null,
+        message,
+        details: err instanceof Error ? err.stack ?? null : null,
+      });
     }
   }
 
-  // 2) Query all rows for this exact (mode, seed_key) from public.seed_runs
+  // 2) Direct fallback: SELECT score FROM public.seed_runs WHERE mode = ? AND seed_key = ?
   try {
-    let queryRes = await supabase
+    const queryRes = await supabase
       .from('seed_runs')
-      .select('score, actor_key')
+      .select('score')
       .eq('mode', params.mode)
-      .eq('seed_key', params.seedKey)
-      .limit(5000);
-
-    if (queryRes.error && isMissingColumnError(queryRes.error)) {
-      queryRes = (await supabase
-        .from('seed_runs')
-        .select('score')
-        .eq('mode', params.mode)
-        .eq('seed_key', params.seedKey)
-        .limit(5000)) as typeof queryRes;
-    }
+      .eq('seed_key', params.seedKey);
 
     if (queryRes.error) {
-      if (!seedRunWarned) {
-        seedRunWarned = true;
-        console.warn('[GoalLine:seed_runs] Distribution fetch skipped (using local fallback):', {
-          code: queryRes.error.code,
-          message: queryRes.error.message,
-        });
-      }
+      const formatted = formatSupabaseError(queryRes.error, queryRes.status);
+      console.error('[GoalLine:seed_runs] Distribution fetch failed:', formatted);
+      const summary = [
+        formatted.status ? `HTTP ${formatted.status}` : null,
+        formatted.code,
+        formatted.message,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return computeSeedDistributionStats({
         mode: params.mode,
         seedKey: params.seedKey,
@@ -546,29 +644,20 @@ export async function fetchSeedDistribution(params: {
         scores: [userScore],
         source: 'local',
         synced: false,
+        errorDetail: summary,
       });
     }
 
     const rows = Array.isArray(queryRes.data) ? (queryRes.data as RawSeedRunRow[]) : [];
     const scores: number[] = [];
-    let sawCurrentActor = false;
 
     for (const row of rows) {
       const s = isValidScoreNumber(row.score);
-      if (s === null) continue;
-      if (typeof row.actor_key === 'string' && row.actor_key === actorKey) {
-        sawCurrentActor = true;
-        scores.push(s);
-      } else {
-        scores.push(s);
-      }
+      if (s !== null) scores.push(s);
     }
 
-    if (!sawCurrentActor) {
-      const hasExactUserScore = scores.some((s) => s === userScore);
-      if (rows.length === 0 || !hasExactUserScore) {
-        scores.push(userScore);
-      }
+    if (scores.length === 0 || !scores.some((s) => s === userScore)) {
+      scores.push(userScore);
     }
 
     return computeSeedDistributionStats({
@@ -581,10 +670,13 @@ export async function fetchSeedDistribution(params: {
       synced: true,
     });
   } catch (err) {
-    if (!seedRunWarned) {
-      seedRunWarned = true;
-      console.warn('[GoalLine:seed_runs] Distribution fetch error (using local fallback):', err);
-    }
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[GoalLine:seed_runs] Distribution fetch exception:', {
+      status: null,
+      code: null,
+      message,
+      details: err instanceof Error ? err.stack ?? null : null,
+    });
     return computeSeedDistributionStats({
       mode: params.mode,
       seedKey: params.seedKey,
@@ -593,6 +685,7 @@ export async function fetchSeedDistribution(params: {
       scores: [userScore],
       source: 'local',
       synced: false,
+      errorDetail: message,
     });
   }
 }

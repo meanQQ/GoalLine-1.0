@@ -494,20 +494,66 @@ export function isDisallowedByRulePosition(
   return false;
 }
 
+/**
+ * Explicit allowlist fallback for known valid Barcelona answers (including "Dro" / "Dro Fernandez"
+ * and "Ferran Torres") kept strictly in Rare Call validation logic without mutating public.players
+ * or SHARED_PLAYERS_POOL.
+ */
+const BARCELONA_RARE_CALL_ALLOWLIST: RuleRegistryCandidate[] = [
+  {
+    name: 'Dro Fernandez',
+    aliases: ['dro', 'dro fernandez', 'dro fernández', 'pedro fernandez', 'pedro fernández'],
+    distanceMeters: 92,
+    note: 'Barcelona & PSG crossover',
+    positionGroup: 'MID',
+  },
+  {
+    name: 'Ferran Torres',
+    aliases: ['ferran', 'ferran torres'],
+    distanceMeters: 42,
+    note: 'Barcelona & PSG crossover',
+    positionGroup: 'FWD',
+  },
+];
+
+function getBarcelonaAllowlistCandidates(question: RareCallQuestion): RareCallAnswerOption[] {
+  // Always apply to cur-rare-112 (Barcelona & PSG Crossovers)
+  if (question.id === 'cur-rare-112') {
+    return BARCELONA_RARE_CALL_ALLOWLIST.map((entry) => buildOption(entry));
+  }
+
+  // Also apply to general Barcelona player prompts that do not require a contradictory second club
+  const combinedText = normalizeRuleKey(`${question.topic} ${question.prompt} ${question.criteria ?? ''}`);
+  const mentionsBarcelona = /\b(barcelona|barca|fc barcelona)\b/.test(combinedText);
+  const asksForPlayer = /\bplayer\b/.test(combinedText);
+  const hasOtherRequiredClub =
+    /\b(atletico|liverpool|manchester united|man utd|arsenal|ajax|real madrid|chelsea|juventus|inter milan|ac milan|bayern|borussia|dortmund|tottenham|marseille|lyon|roma|napoli|milan|porto|benfica)\b/.test(
+      combinedText,
+    );
+
+  if (mentionsBarcelona && asksForPlayer && !hasOtherRequiredClub) {
+    return BARCELONA_RARE_CALL_ALLOWLIST.map((entry) => buildOption(entry));
+  }
+
+  return [];
+}
+
 const resolvedPoolCache = new Map<string, RareCallAnswerOption[]>();
 
 /**
- * Builds the unified validation/display answer pool for a rule-based Rare Call question:
+ * Builds the unified validation/display answer pool for a Rare Call question:
  * 1. Starts with `question.validAnswers` (preserving the canonical 100m GOAT pick and group metadata).
- * 2. Merges verified extended registry entries for `question.validationRule.id`.
- * 3. Merges live metadata-qualified entries from `SHARED_PLAYERS_POOL` (excluding disallowed positions).
+ * 2. Applies explicit non-mutating allowlist fallbacks (e.g., Barcelona answers "Dro" & "Ferran Torres").
+ * 3. For rule-backed prompts, merges verified extended registry entries and live metadata-qualified entries.
  */
 export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCallAnswerOption[] {
-  if (!question.validationRule) {
+  const barcaFallback = getBarcelonaAllowlistCandidates(question);
+  if (!question.validationRule && barcaFallback.length === 0) {
     return question.validAnswers;
   }
 
-  const cacheKey = `${question.id}::${question.validationRule.id}::${question.validAnswers.length}`;
+  const ruleTag = question.validationRule?.id ?? 'none';
+  const cacheKey = `${question.id}::${ruleTag}::${question.validAnswers.length}::${barcaFallback.length}`;
   const cached = resolvedPoolCache.get(cacheKey);
   if (cached) return cached;
 
@@ -528,36 +574,42 @@ export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCall
     register(ans, true);
   }
 
-  const ruleId = question.validationRule.id;
+  for (const fallbackAns of barcaFallback) {
+    register(fallbackAns, true);
+  }
 
-  if (isTeammateRuleId(ruleId)) {
-    for (const extra of EXTRA_HISTORICAL_TEAMMATES[ruleId] ?? []) {
-      register(buildOption(extra));
-    }
-    for (const live of getLiveTeammateCandidates(ruleId)) {
-      register(buildOption(live));
-    }
-  } else {
-    for (const extra of RULE_EXTRA_CANDIDATES[ruleId] ?? []) {
-      if (
-        question.validationRule.excludePositions &&
-        extra.positionGroup &&
-        question.validationRule.excludePositions.includes(extra.positionGroup)
-      ) {
-        continue;
-      }
-      if (
-        question.validationRule.requirePositionGroups?.length &&
-        extra.positionGroup &&
-        !question.validationRule.requirePositionGroups.includes(extra.positionGroup)
-      ) {
-        continue;
-      }
-      register(buildOption(extra));
-    }
+  if (question.validationRule) {
+    const ruleId = question.validationRule.id;
 
-    for (const live of getLiveDatasetCandidates(ruleId)) {
-      register(buildOption(live));
+    if (isTeammateRuleId(ruleId)) {
+      for (const extra of EXTRA_HISTORICAL_TEAMMATES[ruleId] ?? []) {
+        register(buildOption(extra));
+      }
+      for (const live of getLiveTeammateCandidates(ruleId)) {
+        register(buildOption(live));
+      }
+    } else {
+      for (const extra of RULE_EXTRA_CANDIDATES[ruleId] ?? []) {
+        if (
+          question.validationRule.excludePositions &&
+          extra.positionGroup &&
+          question.validationRule.excludePositions.includes(extra.positionGroup)
+        ) {
+          continue;
+        }
+        if (
+          question.validationRule.requirePositionGroups?.length &&
+          extra.positionGroup &&
+          !question.validationRule.requirePositionGroups.includes(extra.positionGroup)
+        ) {
+          continue;
+        }
+        register(buildOption(extra));
+      }
+
+      for (const live of getLiveDatasetCandidates(ruleId)) {
+        register(buildOption(live));
+      }
     }
   }
 
