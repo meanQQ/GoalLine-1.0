@@ -360,8 +360,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
             Global Score Distribution
           </div>
           <div className="font-mono text-[11px] text-[#64748B] tabular-nums">
-            {seedTitle} · {distribution.total}{' '}
-            {distribution.total === 1 ? 'player' : 'players'}
+            {seedTitle}
             {isLoading ? ' · Updating…' : ''}
           </div>
         </div>
@@ -374,13 +373,11 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
               / {displayMax.toLocaleString('en-US')} pts
             </span>
           </div>
-          <div className="text-[11px] text-[#94A3B8]">
-            {activeBin
-              ? `${formatBinLabel(activeBin)} pts · ${activeBin.count} ${activeBin.count === 1 ? 'player' : 'players'}`
-              : distribution.total <= 1
-                ? 'First score on this seed'
-                : `${distribution.strictlyLowerCount} of ${distribution.total} lower`}
-          </div>
+          {activeBin && (
+            <div className="text-[11px] text-[#94A3B8]">
+              {formatBinLabel(activeBin)} pts
+            </div>
+          )}
         </div>
       </div>
 
@@ -522,7 +519,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
             fill="transparent"
             tabIndex={0}
             role="button"
-            aria-label={`${formatBinLabel(bin)} points: ${bin.count} ${bin.count === 1 ? 'player' : 'players'}`}
+            aria-label={`${formatBinLabel(bin)} points`}
             className="cursor-pointer outline-none"
             onMouseEnter={() => setHoveredBin(bin.index)}
             onMouseLeave={() => setHoveredBin(null)}

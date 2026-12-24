@@ -103,63 +103,6 @@ const TIER_RANGE_LABELS: Record<PlayableRarityTier, string> = {
   'Tap-In': '0–29m',
 };
 
-interface QuizRatingMeta {
-  grade: string;
-  label: string;
-  badgeClass: string;
-  accentHex: string;
-}
-
-function computeQuizRating(score: number, maxScore: number): QuizRatingMeta {
-  const ratio = maxScore > 0 ? Math.max(0, Math.min(1, score / maxScore)) : 0;
-  if (ratio >= 0.92) {
-    return {
-      grade: 'S+',
-      label: 'World Class',
-      badgeClass: 'border-[#A3E635]/70 bg-[#A3E635]/18 text-[#A3E635] shadow-[0_0_24px_-8px_rgba(163,230,53,0.65)]',
-      accentHex: '#A3E635',
-    };
-  }
-  if (ratio >= 0.8) {
-    return {
-      grade: 'S',
-      label: 'Elite Form',
-      badgeClass: 'border-emerald-400/65 bg-emerald-500/15 text-emerald-300',
-      accentHex: '#34D399',
-    };
-  }
-  if (ratio >= 0.65) {
-    return {
-      grade: 'A',
-      label: 'First Team',
-      badgeClass: 'border-sky-400/60 bg-sky-500/15 text-sky-300',
-      accentHex: '#38BDF8',
-    };
-  }
-  if (ratio >= 0.45) {
-    return {
-      grade: 'B',
-      label: 'Squad Level',
-      badgeClass: 'border-amber-400/55 bg-amber-500/12 text-amber-300',
-      accentHex: '#FBBF24',
-    };
-  }
-  if (ratio >= 0.25) {
-    return {
-      grade: 'C',
-      label: 'Developing',
-      badgeClass: 'border-[rgba(148,163,184,0.35)] bg-[#192232] text-[#CBD5E1]',
-      accentHex: '#CBD5E1',
-    };
-  }
-  return {
-    grade: 'D',
-    label: 'Warm-Up',
-    badgeClass: 'border-red-400/40 bg-red-500/10 text-red-300',
-    accentHex: '#F87171',
-  };
-}
-
 const RoundDetailPanel: React.FC<{ record: RoundRecord }> = ({ record }) => {
   const q = record.question;
   const g = record.grade;
@@ -826,10 +769,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       effectiveMode === 'career_trail');
   const displayDateKey = activeDateKey ?? cetDateKey;
   const isViewingPastArchive = isDailySoloMode && displayDateKey !== cetDateKey;
-  const quizRating = useMemo(
-    () => computeQuizRating(totalScore, maxPossibleScore),
-    [totalScore, maxPossibleScore],
-  );
   const correctRoundCount = useMemo(
     () => records.filter((r) => r.grade.isCorrect).length,
     [records],
@@ -1340,23 +1279,14 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
               </h1>
             </div>
 
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="text-right">
-                <div className="text-xs text-[#94A3B8]">Total Score</div>
-                <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
-                  {totalScore}
-                  <span className="text-sm font-normal text-[#64748B]">
-                    {' '}
-                    / {maxPossibleScore} pts
-                  </span>
-                </div>
-              </div>
-              <div
-                aria-label={`Quiz rating grade ${quizRating.grade}: ${quizRating.label}`}
-                className={`inline-flex flex-col items-center justify-center rounded-xl border px-3 py-1.5 min-w-[58px] shrink-0 ${quizRating.badgeClass}`}
-              >
-                <span className="font-display text-xl font-extrabold leading-none">{quizRating.grade}</span>
-                <span className="font-mono text-[9px] uppercase tracking-wider mt-0.5 opacity-90">{quizRating.label.split(' ')[0]}</span>
+            <div className="text-right">
+              <div className="text-xs text-[#94A3B8]">Total Score</div>
+              <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
+                {totalScore}
+                <span className="text-sm font-normal text-[#64748B]">
+                  {' '}
+                  / {maxPossibleScore} pts
+                </span>
               </div>
             </div>
           </div>
@@ -1653,23 +1583,14 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             </h1>
           </div>
 
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <div className="text-right">
-              <div className="text-xs text-[#94A3B8]">Total Score</div>
-              <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
-                {totalScore.toLocaleString('en-US')}
-                <span className="text-sm font-normal text-[#64748B]">
-                  {' '}
-                  / {maxPossibleScore.toLocaleString('en-US')} pts
-                </span>
-              </div>
-            </div>
-            <div
-              aria-label={`Quiz rating grade ${quizRating.grade}: ${quizRating.label}`}
-              className={`inline-flex flex-col items-center justify-center rounded-xl border px-3 py-1.5 min-w-[58px] shrink-0 ${quizRating.badgeClass}`}
-            >
-              <span className="font-display text-xl font-extrabold leading-none">{quizRating.grade}</span>
-              <span className="font-mono text-[9px] uppercase tracking-wider mt-0.5 opacity-90">{quizRating.label.split(' ')[0]}</span>
+          <div className="text-right">
+            <div className="text-xs text-[#94A3B8]">Total Score</div>
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
+              {totalScore.toLocaleString('en-US')}
+              <span className="text-sm font-normal text-[#64748B]">
+                {' '}
+                / {maxPossibleScore.toLocaleString('en-US')} pts
+              </span>
             </div>
           </div>
         </div>
