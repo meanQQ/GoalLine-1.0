@@ -568,13 +568,22 @@ export function getCombinedSearchablePlayersPool(): SharedPlayerRaw[] {
     const existing = byKey.get(mergeKey);
     // Preserve richer non-empty local aliases/careerPath only when the remote row omitted them.
     if (existing) {
+      const mergedAliases = (() => {
+        const seen = new Set<string>();
+        const out: string[] = [];
+        for (const raw of [...(existing.aliases ?? []), ...(remotePlayer.aliases ?? [])]) {
+          const clean = typeof raw === 'string' ? raw.trim() : '';
+          const norm = normalizePlayerSearchText(clean);
+          if (!norm || seen.has(norm)) continue;
+          seen.add(norm);
+          out.push(clean);
+        }
+        return out;
+      })();
       byKey.set(mergeKey, {
         ...existing,
         ...remotePlayer,
-        aliases:
-          remotePlayer.aliases && remotePlayer.aliases.length > 0
-            ? remotePlayer.aliases
-            : existing.aliases,
+        aliases: mergedAliases,
         careerPath:
           remotePlayer.careerPath && remotePlayer.careerPath.length > 0
             ? remotePlayer.careerPath

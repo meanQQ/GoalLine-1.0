@@ -4,6 +4,7 @@ import {
   type RareCallAutocompleteOption,
   searchRareCallEntities,
 } from '../../data/footballDirectory';
+import { getBarcelonaAllowlistCandidates } from '../../data/rareCallRuleEngine';
 import {
   type TypoEvaluationResult,
   useTypoSuggestion,
@@ -228,11 +229,19 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     },
   });
 
+  const allowlistCandidates = useMemo(
+    () => getBarcelonaAllowlistCandidates(question),
+    [question],
+  );
+
   const autocompleteResults = useMemo<RareCallAutocompleteOption[]>(() => {
     const trimmed = typoInput.value.trim();
     if (trimmed.length < 2) return [];
-    return searchRareCallEntities(trimmed, { limit: 8 });
-  }, [typoInput.value, playersVersion]);
+    return searchRareCallEntities(trimmed, {
+      limit: 8,
+      allowlistCandidates,
+    });
+  }, [typoInput.value, playersVersion, allowlistCandidates]);
 
   const showDropdown =
     dropdownOpen &&

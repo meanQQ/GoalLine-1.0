@@ -8,7 +8,6 @@ import {
   DAILY_QUIZ_KNOWLEDGE_BANK,
   buildDailyStatComparisonQuestion,
 } from '../data/dailyQuizBank';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   ChronologyQuestion,
   FootballIqQuestion,
@@ -65,8 +64,6 @@ export interface DailyQuizSessionState {
   completedResult?: DailyQuizResult;
   updatedAt: string;
 }
-
-let dailyQuizRemoteWarned = false;
 
 function getBerlinParts(date: Date): {
   year: number;
@@ -503,185 +500,39 @@ export function clearTodayDailyResult(): void {
 }
 
 /**
- * Best-effort sync of Daily Quiz progress/completion to Supabase `public.daily_quiz_attempts`.
- * Gracefully degrades to localStorage lock if the remote table/RPC is not yet provisioned.
+ * Best-effort sync of completed Daily Quiz score to Supabase `public.seed_runs`.
+ * Never queries or writes the non-existent `daily_quiz_attempts` table.
  */
 export async function syncDailyQuizSessionToSupabase(
   session: DailyQuizSessionState,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase || !session.userId) return false;
+  if (session.status !== 'completed') return false;
   try {
-    const {
-      data: { session: sbSession },
-    } = await supabase.auth.getSession();
-    const verifiedUid = sbSession?.user?.id;
-    if (!verifiedUid || verifiedUid !== session.userId) {
-      return false;
-    }
-
-    const payload = {
-      user_id: verifiedUid,
-      date_key: session.dateKey,
-      puzzle_id: session.puzzleId,
-      status: session.status,
-      current_index: session.currentIndex,
-      score: session.completedResult?.score ?? session.runningScore,
-      max_score: session.completedResult?.maxScore ?? 1000,
-      correct_count:
-        session.completedResult?.correctCount ??
-        session.records.filter((r) => r.grade.isCorrect).length,
-      total_rounds: session.completedResult?.totalRounds ?? session.deck.length,
-      records: session.records,
-      completed_at:
-        session.status === 'completed'
-          ? session.completedResult?.completedAt ?? new Date().toISOString()
-          : null,
-      updated_at: session.updatedAt,
-    };
-
-    const { error } = await supabase
-      .from('daily_quiz_attempts')
-      .upsert(payload, { onConflict: 'user_id,date_key' });
-
-    if (error) {
-      if (!dailyQuizRemoteWarned) {
-        dailyQuizRemoteWarned = true;
-        console.warn('[GoalLine:DailyQuiz] Supabase sync skipped:', {
-          code: error.code,
-          message: error.message,
-        });
-      }
-      return false;
-    }
-    return true;
+    const { upsertSeedRun } = await import('./seedRuns');
+    const score = session.completedResult?.score ?? session.runningScore;
+    const maxScore = session.completedResult?.maxScore ?? 1000;
+    const actorKey = getDailyQuizOwnerKey(session.userId);
+    return await upsertSeedRun({
+      mode: 'daily_quiz',
+      seedKey: session.dateKey,
+      score,
+      maxScore,
+      actorKey,
+    });
   } catch (err) {
-    if (!dailyQuizRemoteWarned) {
-      dailyQuizRemoteWarned = true;
-      console.warn('[GoalLine:DailyQuiz] Supabase sync error:', err);
-    }
+    console.error('[GoalLine:DailyQuiz] seed_runs sync error:', err);
     return false;
   }
 }
 
+/**
+ * Returns local Daily Quiz session only (never queries non-existent `daily_quiz_attempts`).
+ */
 export async function fetchDailyQuizSessionFromSupabase(
   userId: string,
   dateKey: string = getCurrentCetDateKey(),
 ): Promise<DailyQuizSessionState | null> {
-  if (!isSupabaseConfigured || !supabase || !userId) return null;
-  try {
-    const {
-      data: { session: sbSession },
-    } = await supabase.auth.getSession();
-    if (!sbSession?.user?.id || sbSession.user.id !== userId) {
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from('daily_quiz_attempts')
-      .select(
-        'user_id, date_key, puzzle_id, status, current_index, score, max_score, correct_count, total_rounds, records, completed_at, updated_at',
-      )
-      .eq('user_id', userId)
-      .eq('date_key', dateKey)
-      .maybeSingle();
-
-    if (error) {
-      if (!dailyQuizRemoteWarned) {
-        dailyQuizRemoteWarned = true;
-        console.warn('[GoalLine:DailyQuiz] Supabase fetch skipped:', {
-          code: error.code,
-          message: error.message,
-        });
-      }
-      return null;
-    }
-    if (!data) return null;
-
-    const row = data as {
-      date_key: string;
-      puzzle_id?: string | null;
-      status?: string | null;
-      current_index?: number | null;
-      score?: number | null;
-      max_score?: number | null;
-      correct_count?: number | null;
-      total_rounds?: number | null;
-      records?: unknown;
-      completed_at?: string | null;
-      updated_at?: string | null;
-    };
-
-    const records = Array.isArray(row.records)
-      ? row.records.filter(isValidRoundRecord)
-      : [];
-    const deck =
-      records.length > 0 && row.status === 'completed'
-        ? records.map((r) => r.question)
-        : buildDailyQuizDeck(dateKey);
-    const totalRounds =
-      typeof row.total_rounds === 'number' && row.total_rounds > 0
-        ? row.total_rounds
-        : deck.length;
-    const score = typeof row.score === 'number' && Number.isFinite(row.score) ? row.score : 0;
-    const maxScore =
-      typeof row.max_score === 'number' && Number.isFinite(row.max_score) ? row.max_score : 1000;
-    const correctCount =
-      typeof row.correct_count === 'number' && Number.isFinite(row.correct_count)
-        ? row.correct_count
-        : records.filter((r) => r.grade.isCorrect).length;
-    const isCompleted = row.status === 'completed' || records.length >= deck.length;
-    const pct = maxScore > 0 ? score / maxScore : 0;
-    const derivedRank: RankTitle =
-      pct >= 0.78
-        ? 'Touchline Legend'
-        : pct >= 0.6
-          ? 'First-Team Pundit'
-          : pct >= 0.42
-            ? 'Tactical Analyst'
-            : pct >= 0.24
-              ? 'Academy Prospect'
-              : 'Sunday League';
-
-    const completedResult: DailyQuizResult | undefined = isCompleted
-      ? {
-          dateKey,
-          score,
-          maxScore,
-          correctCount,
-          totalRounds,
-          roundStates: records.map((r) =>
-            r.grade.isCorrect ? 'correct' : r.grade.isPartial ? 'partial' : 'miss',
-          ),
-          rank: derivedRank,
-          completedAt: row.completed_at || new Date().toISOString(),
-          records: records.length > 0 ? records : undefined,
-        }
-      : undefined;
-
-    return saveDailyQuizSession(
-      {
-        dateKey,
-        status: isCompleted ? 'completed' : 'in_progress',
-        deck,
-        currentIndex: isCompleted
-          ? Math.max(0, deck.length - 1)
-          : Math.max(
-              0,
-              Math.min(
-                Math.max(row.current_index ?? 0, records.length),
-                Math.max(0, deck.length - 1),
-              ),
-            ),
-        records,
-        runningScore: score,
-        matchStreak: 0,
-        completedResult,
-      },
-      userId,
-    );
-  } catch {
-    return null;
-  }
+  return loadDailyQuizSession(dateKey, userId);
 }
 
 function deterministicShuffleChronology(

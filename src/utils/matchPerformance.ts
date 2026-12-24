@@ -1,4 +1,3 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { GameMode, MatchHistoryEntry, RankTitle, RoundRecord } from '../types/game';
 import { MODE_LABELS, computeRankTitle, loadMatchHistory } from './storage';
 
@@ -39,19 +38,6 @@ export interface CurrentMatchSnapshot {
   records: RoundRecord[];
   rank: RankTitle;
 }
-
-interface SupabaseDailyAttemptRow {
-  user_id?: string | null;
-  date_key?: string | null;
-  status?: string | null;
-  score?: number | null;
-  max_score?: number | null;
-  correct_count?: number | null;
-  total_rounds?: number | null;
-  completed_at?: string | null;
-}
-
-let remotePerfWarned = false;
 
 const SUPPORTED_MODES = new Set<GameMode>([
   'chronology',
@@ -98,80 +84,12 @@ function isValidPlayedPoint(
 }
 
 /**
- * Fetches fresh completed Daily Quiz attempts from Supabase for the authenticated user.
- * Gracefully falls back to an empty array when offline, signed out, or if the table is unavailable.
+ * Personal cross-day history is served from localStorage; global seed distributions
+ * live in `public.seed_runs` (and `get_seed_distribution` RPC). The legacy
+ * `daily_quiz_attempts` table is not queried so no 404 errors occur.
  */
 export async function fetchFreshPlayedPerformancesFromSupabase(): Promise<PlayedPerformancePoint[]> {
-  if (!isSupabaseConfigured || !supabase) return [];
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const userId = session?.user?.id;
-    if (!userId) return [];
-
-    const { data, error } = await supabase
-      .from('daily_quiz_attempts')
-      .select('user_id, date_key, status, score, max_score, correct_count, total_rounds, completed_at')
-      .eq('user_id', userId)
-      .eq('status', 'completed')
-      .not('completed_at', 'is', null)
-      .order('completed_at', { ascending: true })
-      .limit(60);
-
-    if (error) {
-      if (!remotePerfWarned) {
-        remotePerfWarned = true;
-        console.warn('[GoalLine:StatsChart] Supabase completed performances fetch skipped:', {
-          code: error.code,
-          message: error.message,
-        });
-      }
-      return [];
-    }
-
-    if (!Array.isArray(data)) return [];
-
-    const points: PlayedPerformancePoint[] = [];
-    for (const raw of data as SupabaseDailyAttemptRow[]) {
-      if (raw.status !== 'completed') continue;
-      const valid = isValidPlayedPoint(raw.score, raw.max_score, raw.completed_at);
-      if (!valid.ok) continue;
-      const dateKey = getDateKeyFromIso(valid.iso, raw.date_key ?? undefined);
-      const totalRounds =
-        typeof raw.total_rounds === 'number' && Number.isFinite(raw.total_rounds) && raw.total_rounds > 0
-          ? Math.round(raw.total_rounds)
-          : 5;
-      const correctCount =
-        typeof raw.correct_count === 'number' && Number.isFinite(raw.correct_count) && raw.correct_count >= 0
-          ? Math.min(totalRounds, Math.round(raw.correct_count))
-          : 0;
-
-      points.push({
-        id: `daily:${dateKey || valid.iso}`,
-        completedAt: valid.iso,
-        timestampMs: valid.timestampMs,
-        dateKey,
-        mode: 'daily_quiz',
-        label: 'Daily Quiz',
-        score: valid.score,
-        maxScore: valid.maxScore,
-        normalizedScore: normalizeScoreTo1000(valid.score, valid.maxScore),
-        correctCount,
-        totalRounds,
-        rank: computeRankTitle(valid.score, valid.maxScore),
-        source: 'supabase',
-      });
-    }
-
-    return points;
-  } catch (err) {
-    if (!remotePerfWarned) {
-      remotePerfWarned = true;
-      console.warn('[GoalLine:StatsChart] Supabase fetch error (using local fallback):', err);
-    }
-    return [];
-  }
+  return [];
 }
 
 function mapHistoryEntryToPoint(entry: MatchHistoryEntry): PlayedPerformancePoint | null {

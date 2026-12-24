@@ -494,48 +494,119 @@ export function isDisallowedByRulePosition(
   return false;
 }
 
+interface ClubMetadataAllowlistEntry extends RuleRegistryCandidate {
+  clubs: string[];
+}
+
 /**
- * Explicit allowlist fallback for known valid Barcelona answers (including "Dro" / "Dro Fernandez"
- * and "Ferran Torres") kept strictly in Rare Call validation logic without mutating public.players
- * or SHARED_PLAYERS_POOL.
+ * Client-side metadata allowlist/alias fallback for known valid Barcelona answers
+ * (including "Dro" / "Dro Fernandez" and "Ferran Torres") so they are recognized
+ * and accepted even when `public.players` only lists a single club (e.g. PSG).
+ * Never mutates `public.players` or `SHARED_PLAYERS_POOL`.
  */
-const BARCELONA_RARE_CALL_ALLOWLIST: RuleRegistryCandidate[] = [
+const BARCELONA_RARE_CALL_ALLOWLIST: ClubMetadataAllowlistEntry[] = [
   {
     name: 'Dro Fernandez',
-    aliases: ['dro', 'dro fernandez', 'dro fernández', 'pedro fernandez', 'pedro fernández'],
+    aliases: [
+      'dro',
+      'dro fernandez',
+      'dro fernández',
+      'pedro fernandez',
+      'pedro fernández',
+      'dro fernandez sarmiento',
+      'pedro fernandez sarmiento',
+    ],
+    clubs: ['barcelona', 'fc barcelona', 'barca', 'paris saint germain', 'psg', 'paris sg', 'paris'],
     distanceMeters: 92,
-    note: 'Barcelona & PSG crossover',
+    note: 'Barcelona & Paris Saint-Germain',
     positionGroup: 'MID',
   },
   {
     name: 'Ferran Torres',
-    aliases: ['ferran', 'ferran torres'],
+    aliases: ['ferran', 'ferran torres', 'ferran torres garcia'],
+    clubs: [
+      'barcelona',
+      'fc barcelona',
+      'barca',
+      'paris saint germain',
+      'psg',
+      'paris sg',
+      'paris',
+      'manchester city',
+      'man city',
+      'valencia',
+    ],
     distanceMeters: 42,
-    note: 'Barcelona & PSG crossover',
+    note: 'Barcelona & Paris Saint-Germain',
     positionGroup: 'FWD',
   },
 ];
 
-function getBarcelonaAllowlistCandidates(question: RareCallQuestion): RareCallAnswerOption[] {
+const KNOWN_CLUB_PATTERNS: Array<{ id: string; pattern: RegExp }> = [
+  { id: 'barcelona', pattern: /\b(?:fc )?(?:barcelona|barca)\b/ },
+  { id: 'paris saint germain', pattern: /\b(?:paris saint germain|paris sg|psg)\b/ },
+  { id: 'manchester city', pattern: /\b(?:manchester city|man city)\b/ },
+  { id: 'valencia', pattern: /\bvalencia\b/ },
+  { id: 'atletico madrid', pattern: /\batletico(?: madrid)?\b/ },
+  { id: 'real madrid', pattern: /\breal madrid\b/ },
+  { id: 'liverpool', pattern: /\bliverpool\b/ },
+  { id: 'manchester united', pattern: /\b(?:manchester united|man utd|man united)\b/ },
+  { id: 'arsenal', pattern: /\barsenal\b/ },
+  { id: 'ajax', pattern: /\bajax\b/ },
+  { id: 'chelsea', pattern: /\bchelsea\b/ },
+  { id: 'juventus', pattern: /\b(?:juventus|juve)\b/ },
+  { id: 'inter milan', pattern: /\b(?:inter milan|internazionale)\b/ },
+  { id: 'ac milan', pattern: /\bac milan\b/ },
+  { id: 'bayern munich', pattern: /\bbayern(?: munich)?\b/ },
+  { id: 'borussia dortmund', pattern: /\b(?:borussia dortmund|dortmund)\b/ },
+  { id: 'tottenham', pattern: /\b(?:tottenham|spurs)\b/ },
+  { id: 'marseille', pattern: /\bmarseille\b/ },
+  { id: 'lyon', pattern: /\blyon\b/ },
+  { id: 'roma', pattern: /\b(?:as )?roma\b/ },
+  { id: 'napoli', pattern: /\bnapoli\b/ },
+  { id: 'porto', pattern: /\bporto\b/ },
+  { id: 'benfica', pattern: /\bbenfica\b/ },
+];
+
+export function getBarcelonaAllowlistCandidates(question: RareCallQuestion): RareCallAnswerOption[] {
   // Always apply to cur-rare-112 (Barcelona & PSG Crossovers)
   if (question.id === 'cur-rare-112') {
     return BARCELONA_RARE_CALL_ALLOWLIST.map((entry) => buildOption(entry));
   }
 
-  // Also apply to general Barcelona player prompts that do not require a contradictory second club
   const combinedText = normalizeRuleKey(`${question.topic} ${question.prompt} ${question.criteria ?? ''}`);
-  const mentionsBarcelona = /\b(barcelona|barca|fc barcelona)\b/.test(combinedText);
-  const asksForPlayer = /\bplayer\b/.test(combinedText);
-  const hasOtherRequiredClub =
-    /\b(atletico|liverpool|manchester united|man utd|arsenal|ajax|real madrid|chelsea|juventus|inter milan|ac milan|bayern|borussia|dortmund|tottenham|marseille|lyon|roma|napoli|milan|porto|benfica)\b/.test(
-      combinedText,
-    );
+  const mentionsBarcelona = /\b(?:fc )?(?:barcelona|barca)\b/.test(combinedText);
+  if (!mentionsBarcelona) return [];
 
-  if (mentionsBarcelona && asksForPlayer && !hasOtherRequiredClub) {
-    return BARCELONA_RARE_CALL_ALLOWLIST.map((entry) => buildOption(entry));
+  // Only apply to player prompts (exclude pure club/team prompts)
+  const asksForPlayer = /\b(?:player|players|who has played|who played|footballer|scorer|teammate)\b/.test(
+    combinedText,
+  );
+  if (!asksForPlayer) return [];
+
+  // Rule-backed and teammate prompts are validated by their dedicated rules
+  if (question.validationRule) {
+    return [];
   }
 
-  return [];
+  const requiredClubs = KNOWN_CLUB_PATTERNS.filter(({ pattern }) => pattern.test(combinedText)).map(
+    ({ id }) => id,
+  );
+
+  const matching = BARCELONA_RARE_CALL_ALLOWLIST.filter((entry) =>
+    requiredClubs.every((club) => entry.clubs.includes(club)),
+  );
+
+  return matching.map((entry) => {
+    const dynamicNote =
+      requiredClubs.includes('manchester city') && !requiredClubs.includes('paris saint germain')
+        ? 'Barcelona & Manchester City'
+        : entry.note;
+    return buildOption({
+      ...entry,
+      note: dynamicNote,
+    });
+  });
 }
 
 const resolvedPoolCache = new Map<string, RareCallAnswerOption[]>();
@@ -543,7 +614,7 @@ const resolvedPoolCache = new Map<string, RareCallAnswerOption[]>();
 /**
  * Builds the unified validation/display answer pool for a Rare Call question:
  * 1. Starts with `question.validAnswers` (preserving the canonical 100m GOAT pick and group metadata).
- * 2. Applies explicit non-mutating allowlist fallbacks (e.g., Barcelona answers "Dro" & "Ferran Torres").
+ * 2. Applies explicit non-mutating client metadata allowlist fallbacks (e.g., "Dro" & "Ferran Torres" for Barcelona/PSG prompts).
  * 3. For rule-backed prompts, merges verified extended registry entries and live metadata-qualified entries.
  */
 export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCallAnswerOption[] {
@@ -575,7 +646,7 @@ export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCall
   }
 
   for (const fallbackAns of barcaFallback) {
-    register(fallbackAns, true);
+    register(fallbackAns, false);
   }
 
   if (question.validationRule) {
@@ -618,11 +689,10 @@ export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCall
 }
 
 /**
- * Computes additional valid matches beyond `question.validAnswers` (e.g., for showing
- * extended rule-engine counts or merged explorer options in the Full Time summary).
+ * Computes additional valid matches beyond `question.validAnswers` (including
+ * extended rule-engine entries and client-side metadata allowlist fallbacks).
  */
 export function getExtraRuleMatchCount(question: RareCallQuestion): number {
-  if (!question.validationRule) return 0;
   const resolved = getResolvedRareCallAnswers(question);
   return Math.max(0, resolved.length - question.validAnswers.length);
 }

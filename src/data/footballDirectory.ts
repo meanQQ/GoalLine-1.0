@@ -324,7 +324,10 @@ function buildStaticRareCallEntries(): RareCallSearchIndexEntry[] {
  */
 export function searchRareCallEntities(
   rawQuery: string,
-  options?: { limit?: number },
+  options?: {
+    limit?: number;
+    allowlistCandidates?: Array<{ name: string; aliases?: string[]; note?: string }>;
+  },
 ): RareCallAutocompleteOption[] {
   const normQuery = normalizePlayerSearchText(rawQuery);
   if (!normQuery) return [];
@@ -371,7 +374,39 @@ export function searchRareCallEntities(
     });
   }
 
-  // 2) Add static classic players, clubs, and nations (without overwriting richer pool entries)
+  // 2) Merge client-side metadata allowlist entries (e.g. Dro / Ferran Torres on Barcelona & PSG prompts)
+  // so they always appear in the dropdown with full aliases even if public.players only lists one club.
+  for (const allow of options?.allowlistCandidates ?? []) {
+    const cleanName = allow.name.trim();
+    const norm = normalizePlayerSearchText(cleanName);
+    if (!norm) continue;
+    const extraTerms = new Set<string>();
+    for (const rawTerm of [cleanName, ...(Array.isArray(allow.aliases) ? allow.aliases : [])]) {
+      const cleaned = normalizePlayerSearchText(rawTerm);
+      if (!cleaned) continue;
+      extraTerms.add(cleaned);
+      const spaced = cleaned.replace(/[-_]+/g, ' ').trim();
+      if (spaced) extraTerms.add(spaced);
+    }
+    const existing = byKey.get(norm);
+    if (existing) {
+      existing.identityTerms = Array.from(new Set([...existing.identityTerms, ...extraTerms]));
+      if (allow.note) {
+        existing.meta = allow.note;
+      }
+    } else {
+      byKey.set(norm, {
+        id: `allowlist:${norm}`,
+        name: cleanName,
+        kind: 'player',
+        meta: allow.note,
+        identityTerms: Array.from(extraTerms),
+        clubTerms: allow.note ? [normalizePlayerSearchText(allow.note)] : [],
+      });
+    }
+  }
+
+  // 3) Add static classic players, clubs, and nations (without overwriting richer pool entries)
   for (const entry of buildStaticRareCallEntries()) {
     const norm = normalizePlayerSearchText(entry.name);
     if (!byKey.has(norm)) {

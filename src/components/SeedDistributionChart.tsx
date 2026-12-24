@@ -157,67 +157,156 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       w: binWidth,
     }));
 
-    // Smooth Gaussian/KDE bell-curve contour across 0..1000 normalized score space
-    const sampleCount = 80;
-    const bandwidth =
-      distribution.total <= 1
-        ? 155
-        : distribution.total <= 4
-          ? 140
-          : 112;
+    // High-resolution Gaussian KDE grid (201 samples) with smooth adaptive bandwidth
+    // so multi-player scores form a silky bell curve with zero jagged ripples or stair-stepping.
+    const scoreSamples = distribution.scores.length > 0 ? distribution.scores : [distribution.userScore];
+    const meanScore =
+      scoreSamples.reduce((acc, s) => acc + s, 0) / scoreSamples.length;
+    const variance =
+      scoreSamples.length > 1
+        ? scoreSamples.reduce((acc, s) => acc + (s - meanScore) ** 2, 0) / scoreSamples.length
+        : 0;
+    const stdDev = Math.sqrt(variance);
+    const silvermanBandwidth =
+      scoreSamples.length > 1 && stdDev > 0
+        ? 1.06 * stdDev * Math.pow(scoreSamples.length, -0.2)
+        : 175;
+    const bandwidth = Math.max(150, Math.min(230, silvermanBandwidth));
 
-    const evalDensity = (scoreAtX: number): number => {
+    const evalGaussianKde = (scoreAtX: number): number => {
       let sum = 0;
-      for (const s of distribution.scores) {
-        const diff = (scoreAtX - s) / bandwidth;
-        sum += Math.exp(-0.5 * diff * diff);
+      for (const s of scoreSamples) {
+        const z = (scoreAtX - s) / bandwidth;
+        sum += Math.exp(-0.5 * z * z);
       }
-      // Subtle edge taper so the curve settles smoothly toward the baseline at 0 and max
-      const leftEdge = Math.min(1, Math.max(0, scoreAtX / 75));
-      const rightEdge = Math.min(1, Math.max(0, (1000 - scoreAtX) / 75));
-      const smoothLeft = leftEdge * leftEdge * (3 - 2 * leftEdge);
-      const smoothRight = rightEdge * rightEdge * (3 - 2 * rightEdge);
-      return sum * (0.2 + 0.8 * smoothLeft) * (0.2 + 0.8 * smoothRight);
+      // For very sparse samples (1-3 players), softly widen into a balanced bell shape
+      if (scoreSamples.length <= 3) {
+        const zMean = (scoreAtX - meanScore) / 185;
+        const prior = Math.exp(-0.5 * zMean * zMean) * 0.45;
+        return sum / scoreSamples.length + prior;
+      }
+      return sum / scoreSamples.length;
     };
 
-    const rawCurve: Array<{ x: number; density: number }> = [];
+    const sampleCount = 200;
+    const rawValues: Array<{ score: number; x: number; density: number }> = [];
     let maxDensity = 0;
 
     for (let i = 0; i <= sampleCount; i += 1) {
       const t = i / sampleCount;
       const scoreAtX = t * 1000;
       const x = startX + t * plotWidth;
-      const density = evalDensity(scoreAtX);
+      // Smooth cosine windowing at the extreme outer 6% edges avoids abrupt cutoffs
+      const edgeTaper =
+        scoreAtX < 60
+          ? 0.5 - 0.5 * Math.cos((Math.max(0, scoreAtX) / 60) * Math.PI)
+          : scoreAtX > 940
+            ? 0.5 - 0.5 * Math.cos(((1000 - Math.min(1000, scoreAtX)) / 60) * Math.PI)
+            : 1;
+      const density = evalGaussianKde(scoreAtX) * (0.04 + 0.96 * edgeTaper);
       if (density > maxDensity) maxDensity = density;
-      rawCurve.push({ x, density });
+      rawValues.push({ score: scoreAtX, x, density });
     }
 
     const safeMaxDensity = maxDensity > 0 ? maxDensity : 1;
     const densityToY = (d: number) =>
       baseY - (d / safeMaxDensity) * (plotHeight * 0.9);
 
-    const curvePoints = rawCurve.map((pt) => ({
+    const curvePoints = rawValues.map((pt) => ({
       x: pt.x,
       y: densityToY(pt.density),
     }));
 
-    const curvePath = curvePoints
-      .map((pt, idx) => {
-        if (idx === 0) return `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
-        const prev = curvePoints[idx - 1];
-        const midX = ((prev.x + pt.x) / 2).toFixed(1);
-        return `C ${midX} ${prev.y.toFixed(1)}, ${midX} ${pt.y.toFixed(1)}, ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
-      })
-      .join(' ');
+    // Fritsch-Carlson monotone cubic Hermite spline (identical math to type="monotone")
+    // Downsample to 40 evenly spaced knots for compact, silky cubic Bezier segments.
+    const knotStep = 5;
+    const knots: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < curvePoints.length; i += knotStep) {
+      knots.push(curvePoints[i]);
+    }
+    if (knots[knots.length - 1] !== curvePoints[curvePoints.length - 1]) {
+      knots.push(curvePoints[curvePoints.length - 1]);
+    }
+
+    const n = knots.length;
+    const dx: number[] = new Array(n - 1);
+    const dy: number[] = new Array(n - 1);
+    const slopes: number[] = new Array(n - 1);
+    for (let i = 0; i < n - 1; i += 1) {
+      dx[i] = knots[i + 1].x - knots[i].x;
+      dy[i] = knots[i + 1].y - knots[i].y;
+      slopes[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+    }
+
+    const tangents: number[] = new Array(n);
+    tangents[0] = slopes[0] ?? 0;
+    tangents[n - 1] = slopes[n - 2] ?? 0;
+    for (let i = 1; i < n - 1; i += 1) {
+      const m0 = slopes[i - 1];
+      const m1 = slopes[i];
+      if (m0 * m1 <= 0) {
+        tangents[i] = 0;
+      } else {
+        tangents[i] = (m0 + m1) / 2;
+      }
+    }
+    // Enforce monotonicity so the spline never overshoots or oscillates
+    for (let i = 0; i < n - 1; i += 1) {
+      if (slopes[i] === 0) {
+        tangents[i] = 0;
+        tangents[i + 1] = 0;
+      } else {
+        const a = tangents[i] / slopes[i];
+        const b = tangents[i + 1] / slopes[i];
+        const sumSq = a * a + b * b;
+        if (sumSq > 9) {
+          const tau = 3 / Math.sqrt(sumSq);
+          tangents[i] = tau * a * slopes[i];
+          tangents[i + 1] = tau * b * slopes[i];
+        }
+      }
+    }
+
+    let curvePath = '';
+    if (n > 0) {
+      curvePath = `M ${knots[0].x.toFixed(2)} ${knots[0].y.toFixed(2)}`;
+      for (let i = 0; i < n - 1; i += 1) {
+        const h = dx[i] / 3;
+        const cp1x = knots[i].x + h;
+        const cp1y = knots[i].y + tangents[i] * h;
+        const cp2x = knots[i + 1].x - h;
+        const cp2y = knots[i + 1].y - tangents[i + 1] * h;
+        curvePath += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${knots[i + 1].x.toFixed(2)} ${knots[i + 1].y.toFixed(2)}`;
+      }
+    }
 
     const areaPath =
-      curvePoints.length > 0
-        ? `${curvePath} L ${curvePoints[curvePoints.length - 1].x.toFixed(1)} ${baseY} L ${curvePoints[0].x.toFixed(1)} ${baseY} Z`
+      n > 0
+        ? `${curvePath} L ${knots[n - 1].x.toFixed(2)} ${baseY} L ${knots[0].x.toFixed(2)} ${baseY} Z`
         : '';
 
     const userClamped = Math.max(0, Math.min(1000, distribution.userScore));
     const userX = startX + (userClamped / 1000) * plotWidth;
-    const userCurveY = densityToY(evalDensity(userClamped));
+    // Evaluate exact monotone Hermite spline Y coordinate at userX so the dot sits dead-on the line
+    let userCurveY = baseY;
+    for (let i = 0; i < n - 1; i += 1) {
+      if (userX >= knots[i].x && userX <= knots[i + 1].x) {
+        const span = dx[i] || 1;
+        const t = (userX - knots[i].x) / span;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const h00 = 2 * t3 - 3 * t2 + 1;
+        const h10 = t3 - 2 * t2 + t;
+        const h01 = -2 * t3 + 3 * t2;
+        const h11 = t3 - t2;
+        userCurveY =
+          h00 * knots[i].y +
+          h10 * span * tangents[i] +
+          h01 * knots[i + 1].y +
+          h11 * span * tangents[i + 1];
+        break;
+      }
+    }
 
     const avgX = startX + (Math.max(0, Math.min(1000, distribution.avgScore)) / 1000) * plotWidth;
     const clampedYouLabelX = Math.max(startX + 20, Math.min(endX - 20, userX));
