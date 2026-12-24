@@ -41,12 +41,7 @@ import {
   saveMatchRating,
   saveQuestionSuggestion,
 } from '../utils/storage';
-import {
-  type PlayedPerformancePoint,
-  buildPlayedPerformanceSeries,
-  computeActualPerformanceSummary,
-  fetchFreshPlayedPerformancesFromSupabase,
-} from '../utils/matchPerformance';
+import { SeedDistributionChart } from './SeedDistributionChart';
 import { RANK_LADDER } from '../data/modesCatalog';
 import {
   FEEDBACK_MAX_CHARS,
@@ -76,6 +71,7 @@ interface FullTimeSummaryProps {
   rank: RankTitle;
   isNewBest: boolean;
   isDailyMatch?: boolean;
+  shouldUpsertSeedRun?: boolean;
   cetDateKey: string;
   activeDateKey?: string;
   countdownStr?: string;
@@ -329,398 +325,6 @@ const RoundDetailPanel: React.FC<{ record: RoundRecord }> = ({ record }) => {
   );
 };
 
-function formatShortDate(iso: string, dateKey: string): string {
-  const parsed = new Date(iso);
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
-    return dateKey.slice(5);
-  }
-  return 'Played';
-}
-
-const ActualPerformanceChart: React.FC<{
-  mode: GameMode;
-  records: RoundRecord[];
-  cetDateKey: string;
-  isDailyMatch: boolean;
-  totalScore: number;
-  maxPossibleScore: number;
-}> = ({ mode, records, cetDateKey, isDailyMatch, totalScore, maxPossibleScore }) => {
-  const targetMode: GameMode | 'daily_quiz' = isDailyMatch ? 'daily_quiz' : mode;
-  const targetModeLabel = isDailyMatch ? 'Daily Quiz' : MODE_LABELS[mode];
-  const [scope, setScope] = useState<'mode' | 'all'>('mode');
-  const [remotePoints, setRemotePoints] = useState<PlayedPerformancePoint[]>([]);
-  const [historyVersion, setHistoryVersion] = useState(0);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      setHistoryVersion((v) => v + 1);
-      void fetchFreshPlayedPerformancesFromSupabase().then((rows) => {
-        if (!active) return;
-        setRemotePoints(rows);
-      });
-    };
-
-    refresh();
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('focus', refresh);
-      window.addEventListener('online', refresh);
-      window.addEventListener('storage', refresh);
-      return () => {
-        active = false;
-        window.removeEventListener('focus', refresh);
-        window.removeEventListener('online', refresh);
-        window.removeEventListener('storage', refresh);
-      };
-    }
-    return () => {
-      active = false;
-    };
-  }, [targetMode, cetDateKey]);
-
-  const points = useMemo(() => {
-    void historyVersion;
-    return buildPlayedPerformanceSeries({
-      remotePoints,
-      currentMatch:
-        records.length > 0 && maxPossibleScore > 0
-          ? {
-              mode,
-              isDailyMatch,
-              dateKey: cetDateKey,
-              score: totalScore,
-              maxScore: maxPossibleScore,
-              records,
-              rank: rankForScore(totalScore, maxPossibleScore),
-            }
-          : null,
-      scope,
-      targetMode,
-      maxPoints: 30,
-    });
-  }, [
-    historyVersion,
-    remotePoints,
-    records,
-    mode,
-    isDailyMatch,
-    cetDateKey,
-    totalScore,
-    maxPossibleScore,
-    scope,
-    targetMode,
-  ]);
-
-  const summary = useMemo(() => computeActualPerformanceSummary(points), [points]);
-
-  const chartGeometry = useMemo(() => {
-    const startX = 48;
-    const endX = 668;
-    const width = endX - startX;
-    const topY = 26;
-    const baseY = 128;
-    const height = baseY - topY;
-
-    const coords = points.map((pt, idx) => {
-      const x =
-        points.length === 1
-          ? startX + width / 2
-          : startX + (idx / (points.length - 1)) * width;
-      const y = baseY - (pt.normalizedScore / 1000) * height;
-      return { pt, x, y };
-    });
-
-    const linePath =
-      coords.length >= 2
-        ? coords
-            .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
-            .join(' ')
-        : '';
-    const areaPath =
-      coords.length >= 2
-        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baseY} L ${coords[0].x.toFixed(1)} ${baseY} Z`
-        : '';
-    const avgY = baseY - (summary.avgNormalized / 1000) * height;
-
-    return { startX, endX, topY, baseY, coords, linePath, areaPath, avgY };
-  }, [points, summary.avgNormalized]);
-
-  const activePoint = useMemo(() => {
-    if (points.length === 0) return null;
-    if (hoveredId) {
-      return points.find((p) => p.id === hoveredId) ?? points[points.length - 1];
-    }
-    return points.find((p) => p.isCurrentMatch) ?? points[points.length - 1];
-  }, [points, hoveredId]);
-
-  const firstCoord = chartGeometry.coords[0];
-  const lastCoord = chartGeometry.coords[chartGeometry.coords.length - 1];
-
-  return (
-    <div className="rounded-xl border border-[rgba(148,163,184,0.14)] bg-[#0B0F17]/80 p-4 sm:p-5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-            Played Performances (0 – 1,000 pts)
-          </span>
-          <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
-            {summary.count} {summary.count === 1 ? 'match' : 'matches'}
-          </span>
-        </div>
-
-        <div
-          className="inline-flex rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#131A26] p-0.5 text-[11px] font-medium"
-          role="group"
-          aria-label="Filter played performances"
-        >
-          <button
-            type="button"
-            onClick={() => setScope('mode')}
-            className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-              scope === 'mode'
-                ? 'bg-[#A3E635] text-[#0B0F17] font-semibold'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-            }`}
-          >
-            {targetModeLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => setScope('all')}
-            className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-              scope === 'all'
-                ? 'bg-[#A3E635] text-[#0B0F17] font-semibold'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC]'
-            }`}
-          >
-            All Played
-          </button>
-        </div>
-      </div>
-
-      {/* Selected / Hovered Actual Match Readout */}
-      {activePoint && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70 px-3 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2 text-[#CBD5E1]">
-            <span className="font-semibold text-[#F8FAFC]">{activePoint.label}</span>
-            <span aria-hidden="true" className="text-[#475569]">·</span>
-            <span className="font-mono text-[#94A3B8] tabular-nums">
-              {formatShortDate(activePoint.completedAt, activePoint.dateKey)}
-            </span>
-            {activePoint.isCurrentMatch && (
-              <>
-                <span aria-hidden="true" className="text-[#475569]">·</span>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#A3E635]">
-                  This Match
-                </span>
-              </>
-            )}
-          </div>
-          <div className="font-mono tabular-nums text-[#CBD5E1]">
-            <strong className="text-[#A3E635]">{activePoint.normalizedScore}</strong>
-            <span className="text-[#64748B]"> / 1,000 pts</span>
-            <span aria-hidden="true" className="mx-1.5 text-[#475569]">·</span>
-            <span>
-              {activePoint.correctCount}/{activePoint.totalRounds} correct
-            </span>
-          </div>
-        </div>
-      )}
-
-      {points.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[rgba(148,163,184,0.18)] bg-[#131A26]/40 px-4 py-8 text-center text-xs text-[#94A3B8]">
-          Complete a match to record your first actual played performance.
-        </div>
-      ) : (
-        <svg
-          viewBox="0 0 700 162"
-          className="w-full h-auto block select-none"
-          role="img"
-          aria-label={`Chronological chart of ${summary.count} completed ${scope === 'all' ? '' : `${targetModeLabel} `}matches. Actual average is ${summary.avgNormalized} out of 1,000 points and best score is ${summary.bestNormalized}.`}
-        >
-          <defs>
-            <linearGradient id="actualPerfLimeFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#A3E635" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#A3E635" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal Y-axis gridlines (0 – 1,000 actual points) */}
-          {[0, 250, 500, 750, 1000].map((tick) => {
-            const ty =
-              chartGeometry.baseY -
-              (tick / 1000) * (chartGeometry.baseY - chartGeometry.topY);
-            return (
-              <g key={tick}>
-                <line
-                  x1={chartGeometry.startX}
-                  y1={ty}
-                  x2={chartGeometry.endX}
-                  y2={ty}
-                  stroke={tick === 0 ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.1)'}
-                  strokeDasharray={tick === 0 ? undefined : '3 3'}
-                  strokeWidth="1"
-                />
-                <text
-                  x={chartGeometry.startX - 8}
-                  y={ty + 3.5}
-                  textAnchor="end"
-                  fill="#64748B"
-                  fontSize="10"
-                  fontFamily="JetBrains Mono, monospace"
-                >
-                  {tick === 1000 ? '1k' : tick}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Historical actual average reference line (only when 2+ real matches played) */}
-          {points.length >= 2 && (
-            <g>
-              <line
-                x1={chartGeometry.startX}
-                y1={chartGeometry.avgY}
-                x2={chartGeometry.endX}
-                y2={chartGeometry.avgY}
-                stroke="rgba(148,163,184,0.38)"
-                strokeDasharray="4 4"
-                strokeWidth="1.2"
-              />
-              <text
-                x={chartGeometry.endX}
-                y={Math.max(16, chartGeometry.avgY - 5)}
-                textAnchor="end"
-                fill="#94A3B8"
-                fontSize="9"
-                fontWeight="600"
-                fontFamily="JetBrains Mono, monospace"
-              >
-                AVG {summary.avgNormalized}
-              </text>
-            </g>
-          )}
-
-          {/* Actual played series area & connecting line */}
-          {chartGeometry.areaPath && (
-            <path d={chartGeometry.areaPath} fill="url(#actualPerfLimeFill)" />
-          )}
-          {chartGeometry.linePath && (
-            <path
-              d={chartGeometry.linePath}
-              fill="none"
-              stroke="#A3E635"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          )}
-
-          {/* Plotted actual match nodes */}
-          {chartGeometry.coords.map(({ pt, x, y }) => {
-            const isHighlighted = activePoint?.id === pt.id;
-            const isCurrent = Boolean(pt.isCurrentMatch);
-            return (
-              <g
-                key={pt.id}
-                tabIndex={0}
-                role="button"
-                aria-label={`${pt.label} on ${formatShortDate(pt.completedAt, pt.dateKey)}: ${pt.normalizedScore} out of 1,000 points`}
-                className="cursor-pointer outline-none"
-                onMouseEnter={() => setHoveredId(pt.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onFocus={() => setHoveredId(pt.id)}
-                onBlur={() => setHoveredId(null)}
-              >
-                <circle cx={x} cy={y} r="14" fill="transparent" />
-                {(isHighlighted || isCurrent) && (
-                  <circle
-                    cx={x}
-                    cy={y}
-                    r={isHighlighted ? 9 : 7}
-                    fill="#A3E635"
-                    fillOpacity="0.24"
-                  />
-                )}
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={isHighlighted ? 5.2 : isCurrent ? 4.6 : 3.8}
-                  fill={isCurrent || isHighlighted ? '#A3E635' : '#E2E8F0'}
-                  stroke="#0B0F17"
-                  strokeWidth="1.6"
-                />
-              </g>
-            );
-          })}
-
-          {/* Chronological X-axis endpoint dates */}
-          {firstCoord && (
-            <text
-              x={firstCoord.x}
-              y="149"
-              textAnchor={points.length === 1 ? 'middle' : 'start'}
-              fill="#64748B"
-              fontSize="10"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {formatShortDate(firstCoord.pt.completedAt, firstCoord.pt.dateKey)}
-            </text>
-          )}
-          {points.length >= 2 && lastCoord && (
-            <text
-              x={lastCoord.x}
-              y="149"
-              textAnchor="end"
-              fill="#94A3B8"
-              fontSize="10"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {formatShortDate(lastCoord.pt.completedAt, lastCoord.pt.dateKey)}
-            </text>
-          )}
-          {points.length === 1 && firstCoord && (
-            <text
-              x={firstCoord.x}
-              y={Math.max(15, firstCoord.y - 12)}
-              textAnchor="middle"
-              fill="#A3E635"
-              fontSize="10"
-              fontWeight="700"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              {firstCoord.pt.normalizedScore} pts
-            </text>
-          )}
-        </svg>
-      )}
-
-      {/* Actual Recorded Summary Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(148,163,184,0.1)] pt-2.5 text-[11px] font-mono tabular-nums text-[#94A3B8]">
-        <span>
-          Recorded avg <strong className="text-[#E2E8F0]">{summary.avgNormalized}</strong> pts · Best{' '}
-          <strong className="text-[#A3E635]">{summary.bestNormalized}</strong> pts
-        </span>
-        <span className="text-[#64748B]">
-          {points.length === 1
-            ? 'Play another match to build your timeline'
-            : 'Completed matches · Chronological'}
-        </span>
-      </div>
-
-      {/* Static Rank Scoring Thresholds */}
-      <KrillionRankBrackets
-        activeRank={rankForScore(totalScore, maxPossibleScore)}
-        maxPossibleScore={maxPossibleScore}
-      />
-    </div>
-  );
-};
 
 function rankForScore(totalScore: number, maxPossibleScore: number): RankTitle {
   const ratio = maxPossibleScore > 0 ? totalScore / maxPossibleScore : 0;
@@ -1179,6 +783,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
   rank,
   isNewBest,
   isDailyMatch = false,
+  shouldUpsertSeedRun = false,
   cetDateKey,
   activeDateKey,
   countdownStr,
@@ -1213,11 +818,14 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
   }, [isDailyMatch, mode, records]);
 
   const effectiveModeLabel = isDailyMatch ? 'Daily Quiz' : MODE_LABELS[effectiveMode];
+  const isRareCallMode = effectiveMode === 'rare_call' && !isDailyMatch;
   const isDailySoloMode =
-    !isDailyMatch && (effectiveMode === 'club_trail' || effectiveMode === 'career_trail');
+    !isDailyMatch &&
+    (effectiveMode === 'rare_call' ||
+      effectiveMode === 'club_trail' ||
+      effectiveMode === 'career_trail');
   const displayDateKey = activeDateKey ?? cetDateKey;
   const isViewingPastArchive = isDailySoloMode && displayDateKey !== cetDateKey;
-  const isRareCallMode = effectiveMode === 'rare_call' && !isDailyMatch;
   const quizRating = useMemo(
     () => computeQuizRating(totalScore, maxPossibleScore),
     [totalScore, maxPossibleScore],
@@ -1617,11 +1225,11 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           <span className="text-[#A3E635] font-semibold">Best {stats.bestScore}</span>
         </div>
 
-        {isDailyMatch && countdownStr && (
+        {(isDailyMatch || (isRareCallMode && !isViewingPastArchive)) && countdownStr && (
           <div className="inline-flex items-center gap-2 rounded-lg border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/80 px-3 py-1.5 text-xs font-mono tabular-nums text-[#CBD5E1]">
             <Clock className="h-3.5 w-3.5 text-[#A3E635]" />
             <span>
-              Next Daily Quiz in{' '}
+              Next {isDailyMatch ? 'Daily Quiz' : 'Rare Call'} in{' '}
               <strong className="text-[#A3E635] font-bold">{countdownStr}</strong> CET
             </span>
           </div>
@@ -1771,15 +1379,22 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             </div>
           </div>
 
-          {/* Chronological Actual Played Performances Chart (Daily Quiz) */}
+          {/* Global Seed Distribution & Percentile Chart (Daily Quiz) */}
           {isDailyMatch && (
-            <ActualPerformanceChart
+            <SeedDistributionChart
               mode={effectiveMode}
               records={records}
-              cetDateKey={cetDateKey}
+              dateKey={displayDateKey}
               isDailyMatch={isDailyMatch}
               totalScore={totalScore}
               maxPossibleScore={maxPossibleScore}
+              shouldUpsert={shouldUpsertSeedRun}
+              footerSlot={
+                <KrillionRankBrackets
+                  activeRank={rankForScore(totalScore, maxPossibleScore)}
+                  maxPossibleScore={maxPossibleScore}
+                />
+              }
             />
           )}
 
@@ -2014,6 +1629,18 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
               <span>Full Time</span>
               <span aria-hidden="true">·</span>
               <span className="font-semibold text-[#A3E635]">{effectiveModeLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono text-[#CBD5E1] tabular-nums">
+                {isViewingPastArchive ? `Archive · ${displayDateKey}` : `Daily · ${displayDateKey}`}
+              </span>
+              {!isViewingPastArchive && countdownStr && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-[#A3E635] tabular-nums">
+                    Next in {countdownStr} CET
+                  </span>
+                </>
+              )}
               {isNewBest && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -2030,10 +1657,10 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
             <div className="text-right">
               <div className="text-xs text-[#94A3B8]">Total Score</div>
               <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A3E635] tabular-nums">
-                {totalScore}
+                {totalScore.toLocaleString('en-US')}
                 <span className="text-sm font-normal text-[#64748B]">
                   {' '}
-                  / {maxPossibleScore} pts
+                  / {maxPossibleScore.toLocaleString('en-US')} pts
                 </span>
               </div>
             </div>
@@ -2069,27 +1696,46 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
           </div>
         </div>
 
-        {/* Chronological Actual Played Performances Chart (Rare Call) */}
-        <ActualPerformanceChart
+        {/* Global Seed Distribution & Percentile Chart (Rare Call) */}
+        <SeedDistributionChart
           mode={effectiveMode}
           records={records}
-          cetDateKey={cetDateKey}
+          dateKey={displayDateKey}
           isDailyMatch={isDailyMatch}
           totalScore={totalScore}
           maxPossibleScore={maxPossibleScore}
+          shouldUpsert={shouldUpsertSeedRun}
+          footerSlot={
+            <KrillionRankBrackets
+              activeRank={rankForScore(totalScore, maxPossibleScore)}
+              maxPossibleScore={maxPossibleScore}
+            />
+          }
         />
 
-        {/* Action Row */}
+        {/* Action Row — strictly one ranked attempt per date (no replay/reset) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onPlayAgain(effectiveMode)}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Play Again</span>
-            </button>
+            {onOpenArchive && (
+              <button
+                type="button"
+                onClick={onOpenArchive}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[46px]"
+              >
+                <Archive className="h-4 w-4" />
+                <span>Archive</span>
+              </button>
+            )}
+
+            {isViewingPastArchive && onSelectTodayChallenge && (
+              <button
+                type="button"
+                onClick={onSelectTodayChallenge}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/45 bg-[#A3E635]/10 px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/20 transition-colors cursor-pointer min-h-[46px]"
+              >
+                <span>Today&apos;s Challenge</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -57,6 +57,7 @@ interface MatchArenaProps {
     answerLabel: string,
   ) => void;
   onNextRound: () => void;
+  onOpenArchive?: () => void;
 }
 
 const RoundSkeleton: React.FC<{ fullScreen?: boolean }> = ({ fullScreen = false }) => (
@@ -87,6 +88,7 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
   notice,
   onSubmitRound,
   onNextRound,
+  onOpenArchive,
 }) => {
   const [reportOpen, setReportOpen] = useState(false);
   const activeQuestion = questions[currentIndex];
@@ -162,6 +164,7 @@ export const MatchArena: React.FC<MatchArenaProps> = ({
             isLastRound={isLastRound}
             onSubmit={onSubmitRound}
             onNextRound={onNextRound}
+            onOpenArchive={!isDailyMatch ? onOpenArchive : undefined}
           />
         </Suspense>
       </main>

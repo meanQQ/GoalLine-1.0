@@ -28,6 +28,15 @@ export interface SmartAnswerInputProps<T> {
   /** Toggles shake / error border state on rejected input in 'inline' variant. */
   hasError?: boolean;
   shakeKey?: number;
+  /** Optional floating autocomplete dropdown rendered outside the overflow-hidden input container. */
+  dropdown?: React.ReactNode;
+  inputRole?: React.AriaRole;
+  ariaExpanded?: boolean;
+  ariaControls?: string;
+  ariaActiveDescendant?: string;
+  onInputKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  onInputFocus?: () => void;
+  onInputBlur?: () => void;
 }
 
 /**
@@ -55,6 +64,14 @@ export function SmartAnswerInput<T>({
   secondaryActions,
   hasError = false,
   shakeKey = 0,
+  dropdown,
+  inputRole,
+  ariaExpanded,
+  ariaControls,
+  ariaActiveDescendant,
+  onInputKeyDown,
+  onInputFocus,
+  onInputBlur,
 }: SmartAnswerInputProps<T>) {
   useEffect(() => {
     if (disabled) return;
@@ -102,49 +119,61 @@ export function SmartAnswerInput<T>({
         {suggestionBadge}
         {!pendingSuggestion && statusBanner}
 
-        <div
-          key={shakeKey}
-          className={`overflow-hidden rounded-2xl border bg-[#0B0F17]/86 backdrop-blur-md shadow-[0_18px_50px_-10px_rgba(0,0,0,0.88)] transition-colors ${
-            hasError
-              ? 'animate-shake border-red-500/80'
-              : pendingSuggestion
-              ? 'border-[#A3E635]/80'
-              : 'border-[rgba(148,163,184,0.28)] focus-within:border-[#A3E635]'
-          }`}
-        >
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2.5">
-            <div className="flex flex-1 items-center gap-2 min-w-0">
-              <Search className="ml-2.5 h-4 w-4 text-[#64748B] shrink-0" />
-              <label htmlFor={inputId} className="sr-only">
-                {label}
-              </label>
-              <input
-                ref={inputRef}
-                id={inputId}
-                type="text"
-                enterKeyHint="send"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                disabled={disabled}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                placeholder={placeholder}
-                className="w-full min-w-0 bg-transparent px-2 py-3 text-base text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none min-h-[44px]"
-              />
-              {inlineRightSlot}
+        <div className="relative z-40">
+          <div
+            key={shakeKey}
+            className={`overflow-hidden rounded-2xl border bg-[#0B0F17]/86 backdrop-blur-md shadow-[0_18px_50px_-10px_rgba(0,0,0,0.88)] transition-colors ${
+              hasError
+                ? 'animate-shake border-red-500/80'
+                : pendingSuggestion
+                ? 'border-[#A3E635]/80'
+                : 'border-[rgba(148,163,184,0.28)] focus-within:border-[#A3E635]'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2.5">
+              <div className="flex flex-1 items-center gap-2 min-w-0">
+                <Search className="ml-2.5 h-4 w-4 text-[#64748B] shrink-0" />
+                <label htmlFor={inputId} className="sr-only">
+                  {label}
+                </label>
+                <input
+                  ref={inputRef}
+                  id={inputId}
+                  type="text"
+                  role={inputRole}
+                  aria-autocomplete={inputRole === 'combobox' ? 'list' : undefined}
+                  aria-expanded={ariaExpanded}
+                  aria-controls={ariaControls}
+                  aria-activedescendant={ariaActiveDescendant}
+                  enterKeyHint="send"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  disabled={disabled}
+                  value={value}
+                  onChange={(e) => onChange(e.target.value)}
+                  onKeyDown={onInputKeyDown}
+                  onFocus={onInputFocus}
+                  onBlur={onInputBlur}
+                  placeholder={placeholder}
+                  className="w-full min-w-0 bg-transparent px-2 py-3 text-base text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none min-h-[44px]"
+                />
+                {inlineRightSlot}
+              </div>
+
+              <button
+                type="submit"
+                disabled={disabled || !value.trim()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#A3E635] px-6 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] hover:shadow-[0_0_24px_-4px_rgba(163,230,53,0.55)] disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer min-h-[48px] shrink-0 whitespace-nowrap"
+              >
+                <span>{pendingSuggestion ? confirmLabel : submitLabel}</span>
+              </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={disabled || !value.trim()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#A3E635] px-6 py-3 text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] hover:shadow-[0_0_24px_-4px_rgba(163,230,53,0.55)] disabled:opacity-45 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer min-h-[48px] shrink-0 whitespace-nowrap"
-            >
-              <span>{pendingSuggestion ? confirmLabel : submitLabel}</span>
-            </button>
+            {inlineBottomSlot}
           </div>
 
-          {inlineBottomSlot}
+          {dropdown}
         </div>
       </form>
     );

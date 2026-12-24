@@ -19,6 +19,12 @@ import {
 import type { DailyModeId, GameMode, HigherLowerVariant, PlayerStats } from '../types/game';
 import { loadDailyArchiveEntry } from '../utils/dailyArchive';
 import {
+  RARE_CALL_DAILY_ROUNDS,
+  RARE_CALL_MAX_SCORE,
+  loadRareCallArchiveEntry,
+  loadRareCallDailySession,
+} from '../utils/dailyRareCall';
+import {
   MAX_MYSTERY_PLAYER_ATTEMPTS,
   loadMysteryPlayerProgress,
 } from '../utils/mysteryPlayerEngine';
@@ -119,7 +125,17 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     [cetDateKey, isGuest],
   );
 
+  const rareCallTodaySession = useMemo(
+    () => loadRareCallDailySession(cetDateKey),
+    [cetDateKey],
+  );
+  const rareCallTodayArchive = useMemo(
+    () => loadRareCallArchiveEntry(cetDateKey),
+    [cetDateKey],
+  );
+
   const getDailyArchiveForMode = (key: PackModeKey) => {
+    if (key === 'rare_call') return rareCallTodayArchive;
     if (isGuest) return null;
     if (key === 'mystery_player') return mysteryTodayArchive;
     if (key === 'transfer_chain') return transferTodayArchive;
@@ -128,7 +144,13 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     return null;
   };
 
+  const isModeLockedForGuest = (mode: PackModeEntry): boolean =>
+    isGuest && mode.schedule === 'daily' && mode.key !== 'rare_call';
+
   const isModeCompletedToday = (key: PackModeKey): boolean => {
+    if (key === 'rare_call') {
+      return Boolean(rareCallTodayArchive) || rareCallTodaySession?.status === 'completed';
+    }
     if (isGuest) return false;
     if (key === 'mystery_player') {
       return (
@@ -142,16 +164,17 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
 
   const getPackStatus = (pack: ModePackDefinition) => {
     const dailyModes = pack.modes.filter((m) => m.schedule === 'daily');
-    const isAllDaily = dailyModes.length > 0 && dailyModes.length === pack.modes.length;
+    const allLockedForGuest =
+      isGuest && pack.modes.length > 0 && pack.modes.every((m) => isModeLockedForGuest(m));
 
-    if (isAllDaily && isGuest) {
+    if (allLockedForGuest) {
       return {
         label: 'Locked',
         tone: 'locked' as const,
       };
     }
 
-    if (dailyModes.length > 0 && !isGuest) {
+    if (dailyModes.length > 0) {
       const doneCount = dailyModes.filter((m) => isModeCompletedToday(m.key)).length;
       if (doneCount === dailyModes.length) {
         return {
@@ -178,8 +201,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   };
 
   const handleSelectModeCard = (mode: PackModeEntry) => {
-    const isDailyLocked = isGuest && mode.schedule === 'daily';
-    if (isDailyLocked) {
+    if (isModeLockedForGuest(mode)) {
       onRequireAuth(`Sign up or log in to unlock ${mode.title} and all daily challenges.`);
       return;
     }
@@ -190,8 +212,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   };
 
   const handleLaunchMode = (mode: PackModeEntry) => {
-    const isDailyLocked = isGuest && mode.schedule === 'daily';
-    if (isDailyLocked) {
+    if (isModeLockedForGuest(mode)) {
       onRequireAuth(`Sign up or log in to unlock ${mode.title} and all daily challenges.`);
       return;
     }
@@ -221,6 +242,12 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     if (archiveEntry) {
       return { text: `Done · ${archiveEntry.compactSummary}`, tone: 'done' as const };
     }
+    if (mode.key === 'rare_call' && rareCallTodaySession?.status === 'in_progress') {
+      return {
+        text: `In progress · ${rareCallTodaySession.records.length}/${RARE_CALL_DAILY_ROUNDS}`,
+        tone: 'active' as const,
+      };
+    }
     if (mode.key === 'mystery_player' && !isGuest && mysteryProgress) {
       if (mysteryProgress.status === 'won') {
         return {
@@ -244,8 +271,9 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
     if (isGameModeKey(mode.key)) {
       const bestRecord = stats.modeBests?.[mode.key];
       if (bestRecord && bestRecord.matchesPlayed > 0) {
+        const bestCap = mode.key === 'rare_call' ? RARE_CALL_MAX_SCORE.toLocaleString('en-US') : '1,000';
         return {
-          text: `Best ${bestRecord.bestScore} / 1,000`,
+          text: `Best ${bestRecord.bestScore.toLocaleString('en-US')} / ${bestCap}`,
           tone: 'best' as const,
         };
       }
@@ -324,8 +352,10 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   };
 
   const renderModeCard = (mode: PackModeEntry) => {
-    const isDailyLocked = isGuest && mode.schedule === 'daily';
+    const isDailyLocked = isModeLockedForGuest(mode);
     const isDoneToday = isModeCompletedToday(mode.key);
+    const isRareCallResume =
+      mode.key === 'rare_call' && !isDoneToday && rareCallTodaySession?.status === 'in_progress';
     const isSelected =
       !isDailyLocked &&
       (focusedModeKey === mode.key ||
@@ -394,7 +424,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
               >
                 {meta.text}
               </span>
-              {mode.schedule === 'daily' && !isGuest && (
+              {mode.schedule === 'daily' && !isDailyLocked && (
                 <>
                   <span className="text-[#334155]" aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 text-[#64748B]">
@@ -446,7 +476,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#A3E635] px-4 py-2 text-xs font-bold text-[#0B0F17] hover:bg-[#84CC16] transition-colors cursor-pointer min-h-[44px] whitespace-nowrap shrink-0"
               >
-                <span>{isDoneToday ? 'View Result' : 'Kick Off'}</span>
+                <span>{isDoneToday ? 'View Result' : isRareCallResume ? 'Resume' : 'Kick Off'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </>
@@ -487,7 +517,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
                 </span>
                 <span className="text-[#334155]" aria-hidden="true">·</span>
                 <span>{activePack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
-                {activePack.schedule === 'daily' && !isGuest && (
+                {activePack.schedule === 'daily' && (!isGuest || activePack.id === 'recall') && (
                   <>
                     <span className="text-[#334155]" aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
@@ -572,7 +602,7 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
                   </span>
                   <span className="text-[#334155]" aria-hidden="true">·</span>
                   <span>{pack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
-                  {pack.schedule === 'daily' && !isGuest && (
+                  {pack.schedule === 'daily' && (!isGuest || pack.id === 'recall') && (
                     <>
                       <span className="text-[#334155]" aria-hidden="true">·</span>
                       <span className="inline-flex items-center gap-1 text-[#CBD5E1]">

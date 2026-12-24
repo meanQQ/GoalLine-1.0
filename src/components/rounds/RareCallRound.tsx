@@ -1,9 +1,17 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Flame, Timer, Trophy, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Archive, ArrowRight, Check, Flame, Loader2, Timer, Trophy, X } from 'lucide-react';
+import {
+  type RareCallAutocompleteOption,
+  searchRareCallEntities,
+} from '../../data/footballDirectory';
 import {
   type TypoEvaluationResult,
   useTypoSuggestion,
 } from '../../hooks/useTypoSuggestion';
+import {
+  hydratePlayersFromSupabase,
+  subscribePlayersPoolUpdated,
+} from '../../services/playersData';
 import type {
   GradeResponse,
   RareCallAnswerOption,
@@ -41,6 +49,7 @@ interface RareCallRoundProps {
   matchStreak: number;
   notice?: string;
   isLastRound: boolean;
+  onOpenArchive?: () => void;
   onSubmit: (
     submission: {
       matchedOption: RareCallAnswerOption | null;
@@ -67,6 +76,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
   matchStreak,
   notice,
   isLastRound,
+  onOpenArchive,
   onSubmit,
   onNextRound,
 }) => {
@@ -74,6 +84,11 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [reportOpen, setReportOpen] = useState(false);
+  const [playersVersion, setPlayersVersion] = useState(0);
+  const [isLoadingPlayers, setIsLoadingPlayers] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Flight animation lock state scoped to question.id so it never leaks onto the next round
   const [lockedState, setLockedState] = useState<{
@@ -106,9 +121,32 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     setFlyingQuestionId(null);
     setRescuedMeta(null);
     setReportOpen(false);
+    setDropdownOpen(false);
+    setHighlightedIndex(-1);
     setTimeLeftMs(SHOT_CLOCK_SECONDS * 1000);
     hasEndedRef.current = false;
   }, [question.id]);
+
+  // Keep autocomplete fresh with live Supabase public.players rows
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribePlayersPoolUpdated(() => {
+      if (active) setPlayersVersion((v) => v + 1);
+    });
+    setIsLoadingPlayers(true);
+    void hydratePlayersFromSupabase()
+      .then(() => {
+        if (active) setPlayersVersion((v) => v + 1);
+      })
+      .finally(() => {
+        if (active) setIsLoadingPlayers(false);
+      });
+    return () => {
+      active = false;
+      unsubscribe();
+      if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    };
+  }, []);
 
   const ensureAmbienceActive = () => {
     soundFX.startStadiumAmbience();
@@ -170,8 +208,10 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
     disabled: Boolean(grade || lockedOption),
     evaluate: evaluateCandidate,
     onConfirm: handleConfirmOption,
-    onInputChange: () => {
+    onInputChange: (nextValue) => {
       if (rejectedMessage) setRejectedMessage(null);
+      setHighlightedIndex(-1);
+      setDropdownOpen(nextValue.trim().length >= 1);
     },
     onUnmatched: () => {
       if (grade || lockedOption || hasEndedRef.current) return;
@@ -179,12 +219,86 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
       soundFX.playWrong();
       setShakeTrigger((prev) => prev + 1);
       setRejectedMessage('Off target! Try again');
+      setDropdownOpen(false);
+      setHighlightedIndex(-1);
       typoInput.setValue('');
       if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
         typoInput.focusInput();
       }
     },
   });
+
+  const autocompleteResults = useMemo<RareCallAutocompleteOption[]>(() => {
+    const trimmed = typoInput.value.trim();
+    if (trimmed.length < 1) return [];
+    return searchRareCallEntities(trimmed, { limit: 8 });
+  }, [typoInput.value, playersVersion]);
+
+  const showDropdown =
+    dropdownOpen &&
+    !grade &&
+    !lockedOption &&
+    !typoInput.pendingSuggestion &&
+    typoInput.value.trim().length >= 1;
+
+  const handleSelectAutocomplete = useCallback(
+    (option: RareCallAutocompleteOption) => {
+      if (grade || lockedOption || hasEndedRef.current) return;
+      ensureAmbienceActive();
+      typoInput.setValue(option.name);
+      setDropdownOpen(false);
+      setHighlightedIndex(-1);
+      typoInput.submit(option.name);
+    },
+    [grade, lockedOption, typoInput],
+  );
+
+  const handleInputKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Escape') {
+        if (dropdownOpen) {
+          e.preventDefault();
+          setDropdownOpen(false);
+          setHighlightedIndex(-1);
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        if (autocompleteResults.length === 0) return;
+        e.preventDefault();
+        setDropdownOpen(true);
+        setHighlightedIndex((prev) =>
+          prev < autocompleteResults.length - 1 ? prev + 1 : 0,
+        );
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        if (autocompleteResults.length === 0) return;
+        e.preventDefault();
+        setDropdownOpen(true);
+        setHighlightedIndex((prev) =>
+          prev > 0 ? prev - 1 : autocompleteResults.length - 1,
+        );
+        return;
+      }
+      if (
+        e.key === 'Enter' &&
+        showDropdown &&
+        highlightedIndex >= 0 &&
+        autocompleteResults[highlightedIndex]
+      ) {
+        e.preventDefault();
+        handleSelectAutocomplete(autocompleteResults[highlightedIndex]);
+      }
+    },
+    [
+      dropdownOpen,
+      autocompleteResults,
+      showDropdown,
+      highlightedIndex,
+      handleSelectAutocomplete,
+    ],
+  );
 
   const resolveOnTimeoutRef = useRef(typoInput.resolveOnTimeout);
   resolveOnTimeoutRef.current = typoInput.resolveOnTimeout;
@@ -306,7 +420,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
         }}
       />
 
-      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 w-full pt-3 pb-6 sm:pt-4 sm:pb-8">
+      <div className="relative z-10 flex flex-col gap-3 sm:gap-4 w-full pt-3 pb-28 sm:pt-4 sm:pb-32">
         {/* 1 & 2. Progress Bar + Question Card (centered cleanly above wide camera stage) */}
         <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 lg:px-6 flex flex-col gap-2.5 sm:gap-3">
           {/* Progress Bar & Stats Header */}
@@ -334,6 +448,17 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                 <div className="font-mono text-xs sm:text-sm font-bold text-[#A3E635] tabular-nums">
                   {runningScore} pts
                 </div>
+                {!isDailyMatch && onOpenArchive && (
+                  <button
+                    type="button"
+                    onClick={onOpenArchive}
+                    aria-label="Open Rare Call archive"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[rgba(148,163,184,0.22)] bg-[#0B0F17]/80 px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1] hover:border-[rgba(148,163,184,0.45)] hover:text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Archive className="h-3 w-3 shrink-0" />
+                    <span className="hidden sm:inline">Archive</span>
+                  </button>
+                )}
                 <ReportIssueTriggerButton
                   compact
                   reportOnly
@@ -378,7 +503,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
                 <span className="text-[#CBD5E1]">{question.topic}</span>
                 <span aria-hidden="true" className="hidden min-[400px]:inline">·</span>
                 <span className="font-mono tabular-nums text-[#94A3B8] hidden min-[400px]:inline">
-                  Up to 1,000 pts per match
+                  {totalRounds} rounds · up to {(totalRounds * 200).toLocaleString('en-US')} pts (200/round)
                 </span>
               </div>
 
@@ -400,7 +525,7 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
         />
 
         {/* 4. Answer Input / In-Flight Status / Post-Landing Distance Badge & Result Card (always below pitch) */}
-        <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 lg:px-6">
+        <div className="relative z-30 w-full max-w-4xl mx-auto px-3 sm:px-4 lg:px-6">
         {!grade && !lockedOption && (
           <SmartAnswerInput
             variant="inline"
@@ -414,18 +539,114 @@ export const RareCallRound: React.FC<RareCallRoundProps> = ({
             }}
             onSubmit={() => {
               ensureAmbienceActive();
+              setDropdownOpen(false);
+              setHighlightedIndex(-1);
               typoInput.submit();
             }}
             inputRef={typoInput.inputRef}
+            inputRole="combobox"
+            ariaExpanded={showDropdown}
+            ariaControls="rare-call-autocomplete-listbox"
+            ariaActiveDescendant={
+              showDropdown && highlightedIndex >= 0 && autocompleteResults[highlightedIndex]
+                ? `rare-call-option-${highlightedIndex}`
+                : undefined
+            }
+            onInputKeyDown={handleInputKeyDown}
+            onInputFocus={() => {
+              if (blurTimerRef.current) {
+                clearTimeout(blurTimerRef.current);
+                blurTimerRef.current = null;
+              }
+              if (typoInput.value.trim().length >= 1) {
+                setDropdownOpen(true);
+              }
+            }}
+            onInputBlur={() => {
+              blurTimerRef.current = setTimeout(() => {
+                setDropdownOpen(false);
+                setHighlightedIndex(-1);
+              }, 120);
+            }}
             pendingSuggestion={typoInput.pendingSuggestion}
             onConfirmSuggestion={() => {
               ensureAmbienceActive();
+              setDropdownOpen(false);
               typoInput.confirmSuggestion();
             }}
             submitLabel="Strike Shot"
             confirmLabel="Confirm Shot"
             hasError={Boolean(rejectedMessage)}
             shakeKey={shakeTrigger}
+            dropdown={
+              showDropdown ? (
+                <div
+                  id="rare-call-autocomplete-listbox"
+                  role="listbox"
+                  aria-label="Matching players, clubs, and countries"
+                  className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[38dvh] sm:max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-[rgba(148,163,184,0.28)] bg-[#0B0F17] p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)]"
+                >
+                  {isLoadingPlayers && autocompleteResults.length === 0 ? (
+                    <div className="flex items-center gap-2 px-3 py-3 text-xs text-[#94A3B8]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#A3E635]" />
+                      <span>Searching players...</span>
+                    </div>
+                  ) : autocompleteResults.length === 0 ? (
+                    <div className="px-3 py-3 text-xs text-[#94A3B8]">
+                      No player, club, or country matched “{typoInput.value.trim()}”.
+                    </div>
+                  ) : (
+                    autocompleteResults.map((option, idx) => {
+                      const active = idx === highlightedIndex;
+                      const kindLabel =
+                        option.kind === 'club'
+                          ? 'Club'
+                          : option.kind === 'country'
+                            ? 'Country'
+                            : 'Player';
+                      return (
+                        <button
+                          key={option.id}
+                          id={`rare-call-option-${idx}`}
+                          role="option"
+                          aria-selected={active}
+                          type="button"
+                          onMouseEnter={() => setHighlightedIndex(idx)}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectAutocomplete(option);
+                          }}
+                          onClick={(e) => {
+                            if (e.detail === 0) {
+                              handleSelectAutocomplete(option);
+                            }
+                          }}
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors cursor-pointer min-h-[44px] ${
+                            active
+                              ? 'bg-[#A3E635]/15 text-[#F8FAFC]'
+                              : 'text-[#CBD5E1] hover:bg-[#192232]'
+                          }`}
+                        >
+                          <div className="min-w-0 truncate">
+                            <span className="font-display text-sm font-semibold text-[#F8FAFC]">
+                              {option.name}
+                            </span>
+                            {option.meta && option.kind === 'player' && (
+                              <span className="ml-2 text-xs text-[#94A3B8]">
+                                {option.meta}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[#A3E635] shrink-0">
+                            {kindLabel}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              ) : undefined
+            }
             statusBanner={
               rejectedMessage ? (
                 <div

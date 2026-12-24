@@ -6,6 +6,7 @@ import {
   Clock,
   Compass,
   GitCommitHorizontal,
+  Sparkles,
   Table2,
   UserCheck,
   X,
@@ -19,6 +20,11 @@ import {
   getArchiveDateKeys,
   loadDailyArchiveMap,
 } from '../utils/dailyArchive';
+import {
+  RARE_CALL_DAILY_ROUNDS,
+  loadRareCallArchiveMap,
+  loadRareCallDailySession,
+} from '../utils/dailyRareCall';
 import { loadMysteryPlayerProgress } from '../utils/mysteryPlayerEngine';
 
 interface DailyArchiveModalProps {
@@ -33,6 +39,7 @@ interface DailyArchiveModalProps {
 type ArchiveFilter = 'all' | 'unplayed' | 'completed';
 
 const MODE_ICONS: Record<DailyModeId, React.ComponentType<{ className?: string }>> = {
+  rare_call: Sparkles,
   mystery_player: Table2,
   transfer_chain: GitCommitHorizontal,
   club_trail: Compass,
@@ -68,6 +75,12 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
 
   const archiveMap = useMemo(() => {
     if (!isOpen) return {} as Record<string, DailyArchiveEntry>;
+    if (modeId === 'rare_call') {
+      return {
+        ...loadDailyArchiveMap('rare_call'),
+        ...loadRareCallArchiveMap(),
+      };
+    }
     return loadDailyArchiveMap(modeId);
   }, [isOpen, modeId]);
 
@@ -78,16 +91,31 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
         !entry && modeId === 'mystery_player'
           ? loadMysteryPlayerProgress(dateKey)
           : null;
+      const inProgressRareCall =
+        !entry && modeId === 'rare_call'
+          ? loadRareCallDailySession(dateKey)
+          : null;
       const isCompleted = Boolean(entry);
-      const isInProgress = Boolean(
+      const isInProgressMystery = Boolean(
         inProgressMystery &&
           inProgressMystery.status === 'playing' &&
           inProgressMystery.guessIds.length > 0,
       );
+      const isInProgressRareCall = Boolean(
+        inProgressRareCall && inProgressRareCall.status === 'in_progress',
+      );
+      const isInProgress = isInProgressMystery || isInProgressRareCall;
+      const inProgressCount = isInProgressMystery
+        ? inProgressMystery!.guessIds.length
+        : isInProgressRareCall
+          ? inProgressRareCall!.records.length
+          : 0;
+      const inProgressTotal = modeId === 'rare_call' ? RARE_CALL_DAILY_ROUNDS : 8;
       return {
         dateKey,
         entry,
-        inProgressCount: isInProgress ? inProgressMystery!.guessIds.length : 0,
+        inProgressCount,
+        inProgressTotal,
         isCompleted,
         isInProgress,
       };
@@ -274,7 +302,9 @@ export const DailyArchiveModal: React.FC<DailyArchiveModalProps> = ({
                         <>
                           <div className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
                             <Clock className="h-3.5 w-3.5 shrink-0" />
-                            <span>In Progress ({item.inProgressCount}/8)</span>
+                            <span>
+                              In Progress ({item.inProgressCount}/{item.inProgressTotal})
+                            </span>
                           </div>
                           <ArrowRight className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
                         </>

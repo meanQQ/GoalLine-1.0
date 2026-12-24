@@ -6,6 +6,7 @@ export type GameMode =
   | 'career_trail';
 
 export type DailyModeId =
+  | 'rare_call'
   | 'mystery_player'
   | 'transfer_chain'
   | 'club_trail'

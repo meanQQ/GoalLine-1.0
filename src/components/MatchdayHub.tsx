@@ -30,6 +30,7 @@ import type {
   RecentPlayedMode,
 } from '../types/game';
 import { loadDailyArchiveEntry } from '../utils/dailyArchive';
+import { loadRareCallArchiveEntry } from '../utils/dailyRareCall';
 import type { DailyQuizResult } from '../utils/dailyQuiz';
 import { MODE_LABELS, computeRecentModesFromSources } from '../utils/storage';
 import { AdSlot } from './AdSlot';
@@ -186,13 +187,18 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
   const activeShelfMeta = PLAYABLE_MODE_META[activeShelfMode] ?? PLAYABLE_MODE_META.chronology;
   const activeShelfLocked = isGuest && activeShelfMeta.requiresAccount;
   const activeShelfArchiveDaily =
-    !isGuest &&
-    (activeShelfMode === 'club_trail' ||
-      activeShelfMode === 'career_trail' ||
-      activeShelfMode === 'mystery_player' ||
-      activeShelfMode === 'transfer_chain');
+    activeShelfMode === 'rare_call' ||
+    (!isGuest &&
+      (activeShelfMode === 'club_trail' ||
+        activeShelfMode === 'career_trail' ||
+        activeShelfMode === 'mystery_player' ||
+        activeShelfMode === 'transfer_chain'));
   const activeShelfDone = activeShelfArchiveDaily
-    ? Boolean(loadDailyArchiveEntry(activeShelfMode as DailyModeId, cetDateKey))
+    ? Boolean(
+        activeShelfMode === 'rare_call'
+          ? loadRareCallArchiveEntry(cetDateKey)
+          : loadDailyArchiveEntry(activeShelfMode as DailyModeId, cetDateKey),
+      )
     : activeShelfMode === 'daily_quiz' && Boolean(dailyResult);
 
   useEffect(() => {
@@ -743,13 +749,16 @@ export const MatchdayHub: React.FC<MatchdayHubProps> = ({
             const isSelected = activeShelfMode === modeId && !isLockedForGuest;
 
             const isArchiveDaily =
-              !isGuest &&
-              (modeId === 'club_trail' ||
-                modeId === 'career_trail' ||
-                modeId === 'mystery_player' ||
-                modeId === 'transfer_chain');
+              modeId === 'rare_call' ||
+              (!isGuest &&
+                (modeId === 'club_trail' ||
+                  modeId === 'career_trail' ||
+                  modeId === 'mystery_player' ||
+                  modeId === 'transfer_chain'));
             const dailyEntry = isArchiveDaily
-              ? loadDailyArchiveEntry(modeId as DailyModeId, cetDateKey)
+              ? modeId === 'rare_call'
+                ? loadRareCallArchiveEntry(cetDateKey)
+                : loadDailyArchiveEntry(modeId as DailyModeId, cetDateKey)
               : null;
             const isDailyQuizDone = modeId === 'daily_quiz' && Boolean(dailyResult);
             const isDoneToday = Boolean(dailyEntry) || isDailyQuizDone;

@@ -954,14 +954,7 @@ export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []):
     return pickFresh(CURATED_CHRONOLOGY, 5, 'chronology').map(shuffleChronologyItems);
   }
   if (mode === 'rare_call') {
-    return pickUnseenWithCycle({
-      items: CURATED_RARE_CALL,
-      count: 5,
-      modeKey: 'rare_call',
-      getId: (q) => q.id,
-      recentWindowRatio: 0.4,
-      persistLocalForGuest: true,
-    });
+    return buildDailyRareCallMatch();
   }
   if (mode === 'true_false') {
     return pickFresh(CURATED_TRUE_FALSE, 10, 'true_false');
@@ -973,14 +966,18 @@ export function buildCuratedMatch(mode: GameMode, recentPrompts: string[] = []):
     return buildDailyCareerTrailMatch();
   }
 
-  return pickUnseenWithCycle({
-    items: CURATED_RARE_CALL,
-    count: 5,
-    modeKey: 'rare_call',
-    getId: (q) => q.id,
-    recentWindowRatio: 0.4,
-    persistLocalForGuest: true,
-  });
+  return buildDailyRareCallMatch();
+}
+
+/**
+ * Deterministically builds a 7-round daily Rare Call challenge for a YYYY-MM-DD CET date.
+ * Preserves canonical IDs, prompts (including "Лига чемпионов"), and teammate rule allowlists.
+ */
+export function buildDailyRareCallMatch(
+  dateKey: string = getCurrentCetDateKey(),
+): RareCallQuestion[] {
+  const sortedPool = [...CURATED_RARE_CALL].sort((a, b) => a.id.localeCompare(b.id));
+  return pickBatchFromCycle(sortedPool, 7, 'rare-call', dateKey, (q) => q.id);
 }
 
 /**

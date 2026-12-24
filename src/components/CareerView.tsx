@@ -114,7 +114,7 @@ export const CareerView: React.FC<CareerViewProps> = ({
                 Personal Bests
               </h2>
               <span className="font-mono text-xs text-[#94A3B8] tabular-nums">
-                1,000 pts max per mode
+                1,000 pts standard · 1,400 pts Rare Call
               </span>
             </div>
             <p className="mt-1 text-sm text-[#94A3B8]">
@@ -178,8 +178,11 @@ export const CareerView: React.FC<CareerViewProps> = ({
                         <td className="py-3.5 pl-3 text-right font-mono text-sm font-semibold tabular-nums whitespace-nowrap">
                           {hasPlayed ? (
                             <span className="text-[#A3E635]">
-                              {record.bestScore}
-                              <span className="text-xs font-normal text-[#64748B]"> / 1,000</span>
+                              {record.bestScore.toLocaleString('en-US')}
+                              <span className="text-xs font-normal text-[#64748B]">
+                                {' '}
+                                / {mode.id === 'rare_call' ? '1,400' : '1,000'}
+                              </span>
                             </span>
                           ) : (
                             <span className="text-[#64748B]">—</span>

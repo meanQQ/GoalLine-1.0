@@ -425,10 +425,10 @@ var CAREER_TRAIL_ENTRIES_PART_1 = [
       "Italian defender who spent all 25 seasons of his senior career at a single club, following his father\u2019s footsteps.",
       "Transitioned seamlessly from world-class left-back into an imperious central defender in his thirties.",
       "Played 902 official matches for AC Milan and had his number 3 shirt retired.",
-      "Lifted five European Cup / Champions League trophies across three different decades (1989 to 2007)."
+      "Lifted five UEFA Champions League trophies across three different decades (1989 to 2007)."
     ],
     difficulty: 1,
-    note: "Paolo Maldini spent 25 seasons at AC Milan, winning seven Serie A titles and five European Cups."
+    note: "Paolo Maldini spent 25 seasons at AC Milan, winning seven Serie A titles and five UEFA Champions League titles."
   },
   {
     id: "cur-career-31",
@@ -1421,7 +1421,7 @@ var CAREER_TRAIL_ENTRIES_PART_2 = [
     aliases: ["hristo stoichkov", "stoichkov"],
     clues: [
       "Fiery left-footed Bulgarian forward signed from CSKA Sofia by Johan Cruyff in 1990.",
-      "Partnered Romario up front to power Barcelona\u2019s Dream Team to four straight La Liga titles and the 1992 European Cup.",
+      "Partnered Romario up front to power Barcelona\u2019s Dream Team to four straight La Liga titles and the 1992 UEFA Champions League.",
       "Led Bulgaria to an unforgettable fourth-place run at USA 1994, sharing the World Cup Golden Boot.",
       "Won the 1994 Ballon d\u2019Or and also spent a season in Italy with Parma."
     ],
@@ -1449,12 +1449,12 @@ var CAREER_TRAIL_ENTRIES_PART_2 = [
     aliases: ["johan cruyff", "cruyff"],
     clues: [
       "Dutch forward who embodied Total Football under Rinus Michels and made the number 14 shirt iconic.",
-      "Won three consecutive European Cups from 1971 to 1973 with Ajax before heading to Spain.",
+      "Won three consecutive UEFA Champions League titles from 1971 to 1973 with Ajax before heading to Spain.",
       "Led the Netherlands to the 1974 World Cup final and later won a league-and-cup double back at Feyenoord.",
-      "Won three Ballons d\u2019Or before coaching Barcelona to their first European Cup in 1992."
+      "Won three Ballons d\u2019Or before coaching Barcelona to their first UEFA Champions League in 1992."
     ],
     difficulty: 2,
-    note: "Johan Cruyff won three Ballons d\u2019Or and three straight European Cups as Ajax\u2019s Total Football pioneer."
+    note: "Johan Cruyff won three Ballons d\u2019Or and three straight UEFA Champions League titles as Ajax\u2019s Total Football pioneer."
   },
   {
     id: "cur-career-104",
@@ -1492,7 +1492,7 @@ var CAREER_TRAIL_ENTRIES_PART_2 = [
     clues: [
       "Graceful Dutch striker who scored 128 goals in 133 league games for Ajax before moving to Italy in 1987.",
       "Struck an unforgettable acute-angle volley in Munich to win the Euro 1988 final.",
-      "Won two European Cups with AC Milan under Arrigo Sacchi before ankle injuries ended his career at 28.",
+      "Won two UEFA Champions League titles with AC Milan under Arrigo Sacchi before ankle injuries ended his career at 28.",
       "Collected three Ballon d\u2019Or awards in 1988, 1989, and 1992."
     ],
     difficulty: 3,
@@ -10492,10 +10492,10 @@ var CHRONOLOGY_ENTRIES_PART_1 = [
     topic: "Manchester United Post-Busby Arc",
     prompt: "Order these Manchester United landmarks from earliest to latest.",
     difficulty: 3,
-    note: "1968 European Cup, 1986 Ferguson arrival, 2008 Moscow UCL, 2024 FA Cup.",
-    explanation: "Matt Busby\u2019s United lifted the European Cup in 1968, Alex Ferguson took over in 1986, United beat Chelsea in Moscow in 2008, and Kobbie Mainoo starred in the 2024 FA Cup final.",
+    note: "1968 UEFA Champions League, 1986 Ferguson arrival, 2008 Moscow UCL, 2024 FA Cup.",
+    explanation: "Matt Busby\u2019s United lifted the UEFA Champions League in 1968, Alex Ferguson took over in 1986, United beat Chelsea in Moscow in 2008, and Kobbie Mainoo starred in the 2024 FA Cup final.",
     events: [
-      ["Man Utd win European Cup at Wembley", 1968, "First English club to lift the trophy"],
+      ["Man Utd win UEFA Champions League at Wembley", 1968, "First English club to lift the trophy"],
       ["Alex Ferguson takes Man Utd job", 1986, "Arrives from Aberdeen in November"],
       ["Man Utd win Moscow UCL shootout", 2008, "Van der Sar saves from Anelka vs Chelsea"],
       ["Mainoo stars in FA Cup final win", 2024, "Man Utd beat Man City 2\u20131 at Wembley"]
@@ -10516,47 +10516,47 @@ var CHRONOLOGY_ENTRIES_PART_1 = [
     ]
   },
   // ==========================================
-  // 3. CHAMPIONS LEAGUE & EUROPEAN CUPS (10)
+  // 3. UEFA CHAMPIONS LEAGUE (10)
   // ==========================================
   {
     id: "cur-chron-29",
-    topic: "Founding European Cup Era",
-    prompt: "Order these historic early European Cup victories from earliest to latest.",
+    topic: "Founding UEFA Champions League Era",
+    prompt: "Order these historic early UEFA Champions League victories from earliest to latest.",
     difficulty: 3,
     note: "Real Madrid 1956, Benfica 1961, Inter 1964, Celtic 1967.",
     explanation: "Real Madrid won the inaugural final in 1956, Benfica ended Madrid\u2019s five-peat in 1961, Herrera\u2019s Inter won in 1964, and Celtic\u2019s Lisbon Lions became Britain\u2019s first winners in 1967.",
     events: [
-      ["Real Madrid win first European Cup", 1956, "Beat Stade de Reims 4\u20133 in Paris"],
-      ["Benfica win first European Cup", 1961, "Beat Barcelona 3\u20132 in Bern under Guttmann"],
-      ["Grande Inter win European Cup", 1964, "Mazzola nets twice vs Real Madrid in Vienna"],
-      ["Celtic\u2019s Lisbon Lions win Cup", 1967, "First British club to win European Cup"]
+      ["Real Madrid win first UEFA Champions League", 1956, "Beat Stade de Reims 4\u20133 in Paris"],
+      ["Benfica win first UEFA Champions League", 1961, "Beat Barcelona 3\u20132 in Bern under Guttmann"],
+      ["Grande Inter win UEFA Champions League", 1964, "Mazzola nets twice vs Real Madrid in Vienna"],
+      ["Celtic\u2019s Lisbon Lions win Cup", 1967, "First British club to win UEFA Champions League"]
     ]
   },
   {
     id: "cur-chron-30",
     topic: "Total Football & English Dominance",
-    prompt: "Order these 1970s\u20131980s European Cup milestones from earliest to latest.",
+    prompt: "Order these 1970s\u20131980s UEFA Champions League milestones from earliest to latest.",
     difficulty: 4,
     note: "Ajax 1971, Bayern 1974, Nottingham Forest 1979, Aston Villa 1982.",
     explanation: "Cruyff\u2019s Ajax began a three-peat in 1971, Bayern began theirs in 1974, Brian Clough\u2019s Forest won in 1979, and Aston Villa shocked Bayern in 1982.",
     events: [
-      ["Cruyff\u2019s Ajax win at Wembley", 1971, "Starts a three-year European Cup streak"],
-      ["Bayern win first European Cup", 1974, "Beat Atletico Madrid 4\u20130 in Brussels replay"],
-      ["Forest lift European Cup in Munich", 1979, "Trevor Francis heads winner vs Malmo"],
+      ["Cruyff\u2019s Ajax win at Wembley", 1971, "Starts a three-year UEFA Champions League streak"],
+      ["Bayern win first UEFA Champions League", 1974, "Beat Atletico Madrid 4\u20130 in Brussels replay"],
+      ["Forest lift UEFA Champions League in Munich", 1979, "Trevor Francis heads winner vs Malmo"],
       ["Aston Villa beat Bayern in final", 1982, "Peter Withe seals 1\u20130 win in Rotterdam"]
     ]
   },
   {
     id: "cur-chron-31",
     topic: "Eastern European & Dutch Classics",
-    prompt: "Order these classic 1986\u20131993 European Cup / UCL winners from earliest to latest.",
+    prompt: "Order these classic 1986\u20131993 UEFA Champions League winners from earliest to latest.",
     difficulty: 4,
     note: "Steaua 1986, PSV 1988, Red Star 1991, Marseille 1993.",
     explanation: "Steaua Bucharest won on penalties in 1986, Guus Hiddink\u2019s PSV won the treble in 1988, Red Star Belgrade won in Bari in 1991, and Marseille won the first rebranded UCL in 1993.",
     events: [
       ["Steaua stun Barcelona on penalties", 1986, "Helmuth Duckadam saves all four spot-kicks"],
-      ["PSV Eindhoven win European Cup", 1988, "Seals historic Dutch treble under Hiddink"],
-      ["Red Star Belgrade win European Cup", 1991, "Beat Marseille on penalties in Bari"],
+      ["PSV Eindhoven win UEFA Champions League", 1988, "Seals historic Dutch treble under Hiddink"],
+      ["Red Star Belgrade win UEFA Champions League", 1991, "Beat Marseille on penalties in Bari"],
       ["Marseille win first rebranded UCL", 1993, "Basile Boli heads past AC Milan in Munich"]
     ]
   },
@@ -10650,7 +10650,7 @@ var CHRONOLOGY_ENTRIES_PART_1 = [
     prompt: "Order these structural shifts in UEFA club competitions from earliest to latest.",
     difficulty: 4,
     note: "1992 UCL rebrand, 1999 Cup Winners\u2019 Cup ends, 2019 UCL VAR debut, 2024 36-team Swiss league phase.",
-    explanation: "The European Cup rebranded to the Champions League in 1992, the Cup Winners\u2019 Cup closed in 1999, VAR debuted in UCL knockouts in 2019, and the 36-team Swiss league phase launched in 2024.",
+    explanation: "Europe\u2019s top club tournament rebranded to the UEFA Champions League in 1992, the Cup Winners\u2019 Cup closed in 1999, VAR debuted in UCL knockouts in 2019, and the 36-team Swiss league phase launched in 2024.",
     events: [
       ["Champions League rebrand launches", 1992, "Introduces the group-stage anthem era"],
       ["Final Cup Winners\u2019 Cup played", 1999, "Lazio beat Mallorca 2\u20131 before merger"],
@@ -10961,7 +10961,7 @@ var CHRONOLOGY_ENTRIES_PART_2 = [
     events: [
       ["Matt Busby takes over Man Utd", 1945, "Rebuilds the club with the Busby Babes"],
       ["Bill Shankly joins Liverpool", 1959, "Takes over in the Second Division"],
-      ["Brian Clough joins Forest", 1975, "Leads club to back-to-back European Cups"],
+      ["Brian Clough joins Forest", 1975, "Leads club to back-to-back UEFA Champions League titles"],
       ["Bobby Robson takes England job", 1982, "Later guides Three Lions to World Cup semis"]
     ]
   },
@@ -11104,7 +11104,7 @@ var CHRONOLOGY_ENTRIES_PART_2 = [
     events: [
       ["Matthews wins first Ballon d\u2019Or", 1956, "Edges Alfredo Di Stefano at age 41"],
       ["Lev Yashin wins Ballon d\u2019Or", 1963, "Only goalkeeper ever to win the award"],
-      ["Johan Cruyff wins first Ballon d\u2019Or", 1971, "After Ajax lift European Cup at Wembley"],
+      ["Johan Cruyff wins first Ballon d\u2019Or", 1971, "After Ajax lift UEFA Champions League at Wembley"],
       ["Platini wins first Ballon d\u2019Or", 1983, "Starts three-year winning streak"]
     ]
   },
@@ -11473,7 +11473,7 @@ var CHRONOLOGY_ENTRIES_PART_2 = [
     explanation: "FIFA was founded in Paris in 1904, UEFA formed in Basel in 1954, the Bosman ruling reshaped European transfers in 1995, and the 48-team World Cup launched in 2026.",
     events: [
       ["FIFA founded in Paris", 1904, "Formed by seven European associations"],
-      ["UEFA established in Basel", 1954, "Creates the European Cup the next year"],
+      ["UEFA established in Basel", 1954, "Creates the UEFA Champions League the next year"],
       ["Bosman ruling changes transfers", 1995, "Grants EU players free movement on expiry"],
       ["World Cup expands to 48 teams", 2026, "Staged across USA, Canada, and Mexico"]
     ]
@@ -11613,7 +11613,7 @@ var CHRONOLOGY_ENTRIES_PART_2 = [
     prompt: "Order these dramatic major-final penalty shootouts from earliest to latest.",
     difficulty: 3,
     note: "Rome 1984 shootout, Euro 96 semi-final, Berlin 2006 World Cup final, Budapest 2026 Champions League final.",
-    explanation: "Bruce Grobbelaar\u2019s spaghetti legs won the 1984 European Cup in Rome, Germany beat England at Euro 96, Italy won the 2006 World Cup final on penalties, and PSG beat Arsenal in Budapest in 2026.",
+    explanation: "Bruce Grobbelaar\u2019s spaghetti legs won the 1984 UEFA Champions League in Rome, Germany beat England at Euro 96, Italy won the 2006 World Cup final on penalties, and PSG beat Arsenal in Budapest in 2026.",
     events: [
       ["Liverpool win shootout in Rome", 1984, "Grobbelaar\u2019s wobbly legs distract Roma"],
       ["Germany beat England at Wembley", 1996, "Andreas Moller nets after Southgate miss"],
@@ -11815,9 +11815,9 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["real madrid", "madrid", "los blancos"],
     clues: [
       "Originally known simply as Madrid Football Club until King Alfonso XIII granted royal patronage in 1920.",
-      "Won the first five editions of the European Cup consecutively from 1956 to 1960.",
+      "Won the first five editions of the UEFA Champions League consecutively from 1956 to 1960.",
       "Captured three straight UEFA Champions League titles from 2016 to 2018 under Zinedine Zidane.",
-      "Plays in iconic all-white kits at the Santiago Bernab\xE9u with a record 15 European Cups/Champions Leagues."
+      "Plays in iconic all-white kits at the Santiago Bernab\xE9u with a record 15 UEFA Champions League titles."
     ],
     explanation: "Real Madrid are the most decorated club in UEFA Champions League history with 15 titles."
   },
@@ -11830,7 +11830,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["barcelona", "fc barcelona", "barca", "fcb"],
     clues: [
       "Founded in 1899 by a group of Swiss, Catalan, German, and English footballers led by Joan Gamper.",
-      "Built the famed La Masia academy and won their first European Cup via Ronald Koeman\u2019s 1992 Wembley free-kick.",
+      "Built the famed La Masia academy and won their first UEFA Champions League via Ronald Koeman\u2019s 1992 Wembley free-kick.",
       "Won an unprecedented six trophies in 2009 under Pep Guardiola and added another treble in 2015.",
       'Wears Blaugrana stripes at Camp Nou with the motto "M\xE9s que un club."'
     ],
@@ -11845,7 +11845,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["manchester united", "man united", "man utd", "united"],
     clues: [
       "Founded in 1878 as Newton Heath LYR Football Club by railway workers before changing names in 1902.",
-      "Became the first English club to win the European Cup in 1968 under Sir Matt Busby.",
+      "Became the first English club to win the UEFA Champions League in 1968 under Sir Matt Busby.",
       "Completed an iconic Premier League, FA Cup, and Champions League treble in 1999 under Alex Ferguson.",
       "Nicknamed the Red Devils and plays at Old Trafford with 20 English top-flight titles."
     ],
@@ -11890,11 +11890,11 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["bayern munich", "bayern", "fc bayern", "fcb"],
     clues: [
       "Were omitted from the founding 16-team Bundesliga in 1963 despite winning the 1932 German championship.",
-      "Won three straight European Cups between 1974 and 1976 anchored by Franz Beckenbauer and Gerd M\xFCller.",
+      "Won three straight UEFA Champions League titles between 1974 and 1976 anchored by Franz Beckenbauer and Gerd M\xFCller.",
       "Won 11 consecutive Bundesliga titles from 2013 to 2023 and completed continental trebles in 2013 and 2020.",
       "Known as Die Roten / Rekordmeister and plays at the Allianz Arena."
     ],
-    explanation: "FC Bayern M\xFCnchen are Germany\u2019s all-time record champions with six European Cups and over 30 Bundesliga crowns."
+    explanation: "FC Bayern M\xFCnchen are Germany\u2019s all-time record champions with six UEFA Champions League titles and over 30 Bundesliga crowns."
   },
   {
     id: "cur-trail-25",
@@ -11905,7 +11905,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["juventus", "juve", "la vecchia signora"],
     clues: [
       "Originally wore pink shirts with black ties before ordering black-and-white replacements inspired by Notts County in 1903.",
-      "Won two European Cups/Champions Leagues (1985 and 1996) despite losing a record seven finals.",
+      "Won two UEFA Champions League titles (1985 and 1996) despite losing a record seven finals.",
       "Captured nine consecutive Serie A Scudetti from 2011\u201312 through 2019\u201320.",
       "Nicknamed La Vecchia Signora (The Old Lady) and plays in Turin."
     ],
@@ -11981,10 +11981,10 @@ var EXTRA_CLUB_TRAIL_BANK = [
     clues: [
       "Founded in 1865 by a group of shinney (bandy) players and once donated maroon shirts that inspired Arsenal\u2019s first kits.",
       "Appointed Brian Clough in 1975 and promoted straight into England\u2019s First Division to win the 1978 title.",
-      "Won back-to-back European Cups in 1979 and 1980\u2014more than their tally of English league titles.",
+      "Won back-to-back UEFA Champions League titles in 1979 and 1980\u2014more than their tally of English league titles.",
       "Plays in Garibaldi red at the City Ground beside the River Trent."
     ],
-    explanation: "Nottingham Forest remain the only club to have won more European Cups (2) than domestic top-flight titles (1)."
+    explanation: "Nottingham Forest remain the only club to have won more UEFA Champions League titles (2) than domestic top-flight titles (1)."
   },
   {
     id: "cur-trail-31",
@@ -12010,7 +12010,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["leeds united", "leeds", "lufc"],
     clues: [
       "Replaced Leeds City in 1919 and switched to all-white kits in the 1960s inspired by Real Madrid.",
-      "Dominated English football under Don Revie and reached the 1975 European Cup final.",
+      "Dominated English football under Don Revie and reached the 1975 UEFA Champions League final.",
       "Won the final old First Division title in 1991\u201392 under Howard Wilkinson and reached the 2001 UCL semi-finals.",
       "Plays in front of passionate Yorkshire support at Elland Road."
     ],
@@ -12025,7 +12025,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["wolverhampton wanderers", "wolves", "wolverhampton"],
     clues: [
       "Formed by pupils at St. Luke\u2019s Church School in 1877 and named after a Midlands town.",
-      "Staged pioneering floodlit friendlies against Honv\xE9d and Spartak Moscow in the 1950s that helped inspire the European Cup.",
+      "Staged pioneering floodlit friendlies against Honv\xE9d and Spartak Moscow in the 1950s that helped inspire the UEFA Champions League.",
       "Won three First Division titles under Stan Cullis between 1954 and 1959.",
       "Nicknamed Wolves, wearing old-gold and black shirts at Molineux."
     ],
@@ -12160,7 +12160,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["fiorentina", "acf fiorentina", "la viola"],
     clues: [
       "Created in 1926 from a merger of CS Firenze and PG Libertas, initially wearing halved red-and-white shirts.",
-      "Were the first Italian club to reach a European Cup final in 1957 (losing to Real Madrid) and won the 1961 Cup Winners\u2019 Cup.",
+      "Were the first Italian club to reach a UEFA Champions League final in 1957 (losing to Real Madrid) and won the 1961 Cup Winners\u2019 Cup.",
       "Famed for Gabriel Batistuta\u2019s golden 1990s era alongside Rui Costa.",
       "Known worldwide as La Viola, wearing purple kits at the Stadio Artemio Franchi in Florence."
     ],
@@ -12220,7 +12220,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["sampdoria", "uc sampdoria", "la samp"],
     clues: [
       "Formed in 1946 through a merger of Sampierdarenese and Andrea Doria, blending all four clubs\u2019 colours onto one shirt.",
-      "Won the 1990 Cup Winners\u2019 Cup and reached the 1992 European Cup final at Wembley.",
+      "Won the 1990 Cup Winners\u2019 Cup and reached the 1992 UEFA Champions League final at Wembley.",
       "Powered by strike duo Roberto Mancini and Gianluca Vialli to win their lone Scudetto in 1990\u201391.",
       "Sports an iconic horizontal blue-white-red-black chest band and shares Genoa\u2019s Marassi stadium."
     ],
@@ -12475,7 +12475,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["saint-etienne", "saint etienne", "asse", "as saint-etienne"],
     clues: [
       "Originated in 1919 as the works team of the Casino grocery store chain, adopting their green shirts from the chain\u2019s livery.",
-      "Reached the 1976 European Cup final against Bayern Munich, famously hitting square goalposts at Hampden Park.",
+      "Reached the 1976 UEFA Champions League final against Bayern Munich, famously hitting square goalposts at Hampden Park.",
       "Held the outright record of 10 French league titles for over 40 years until 2023.",
       'Nicknamed Les Verts ("The Greens") and plays at Le Chaudron (Stade Geoffroy-Guichard).'
     ],
@@ -12505,7 +12505,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["psv eindhoven", "psv"],
     clues: [
       "Founded in 1913 as a sports club for workers at the Philips electronics factory.",
-      "Won the 1978 UEFA Cup and lifted the 1988 European Cup on penalties in Stuttgart under Guus Hiddink.",
+      "Won the 1978 UEFA Cup and lifted the 1988 UEFA Champions League on penalties in Stuttgart under Guus Hiddink.",
       "Launched early European careers of Rom\xE1rio, Ronaldo Naz\xE1rio, Ruud van Nistelrooy, and Arjen Robben.",
       "Plays in red-and-white stripes at the Philips Stadion in the Netherlands."
     ],
@@ -12520,11 +12520,11 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["feyenoord", "feyenoord rotterdam"],
     clues: [
       "Founded in 1908 in the pub De Vereeniging and cycled through four club names before adopting their district\u2019s title.",
-      "Became the first Dutch club to win the European Cup by defeating Celtic in 1970.",
+      "Became the first Dutch club to win the UEFA Champions League by defeating Celtic in 1970.",
       "Won two UEFA Cups (1974, 2002) and lifted the 2022\u201323 Eredivisie under Arne Slot.",
       "Plays at the iconic De Kuip stadium in Rotterdam."
     ],
-    explanation: "Feyenoord won their 16th Dutch championship in 2023 and remain proud holders of the 1970 European Cup."
+    explanation: "Feyenoord won their 16th Dutch championship in 2023 and remain proud holders of the 1970 UEFA Champions League."
   },
   {
     id: "cur-trail-67",
@@ -12655,7 +12655,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["panathinaikos", "pao"],
     clues: [
       "Founded in 1908 by Giorgos Kalafatis and carries a green shamrock crest.",
-      "Remains the only Greek club ever to reach the European Cup / Champions League final, doing so at Wembley in 1971.",
+      "Remains the only Greek club ever to reach the UEFA Champions League final, doing so at Wembley in 1971.",
       "Managed in that famous 1971 European run by Hungarian legend Ferenc Pusk\xE1s.",
       "Nicknamed The Greens (To Trifylli) and contests Greece\u2019s Derby of the Eternal Enemies."
     ],
@@ -12670,8 +12670,8 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["club brugge", "brugge"],
     clues: [
       'Founded in 1891 in West Flanders and nicknamed Blauw-Zwart ("Blue-Black").',
-      "Coached by Ernst Happel in the late 1970s, losing both the 1976 UEFA Cup and 1978 European Cup finals to Liverpool.",
-      "Remain the only Belgian club ever to play in a European Cup final.",
+      "Coached by Ernst Happel in the late 1970s, losing both the 1976 UEFA Cup and 1978 UEFA Champions League finals to Liverpool.",
+      "Remain the only Belgian club ever to play in a UEFA Champions League final.",
       "Plays at the Jan Breydel Stadium in the medieval canal city of Bruges."
     ],
     explanation: "Club Brugge dominate modern Belgian football with nearly 20 Pro League championships."
@@ -12745,8 +12745,8 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["red star belgrade", "red star", "crvena zvezda"],
     clues: [
       "Founded in 1945 by a youth anti-fascist sports society in Serbia\u2019s capital.",
-      "Still the only Eastern European club besides Steaua Bucharest to win the European Cup.",
-      "Beat Bayern Munich in the semi-finals and Marseille on penalties in Bari to win the 1991 European Cup.",
+      "Still the only Eastern European club besides Steaua Bucharest to win the UEFA Champions League.",
+      "Beat Bayern Munich in the semi-finals and Marseille on penalties in Bari to win the 1991 UEFA Champions League.",
       "Nicknamed Crvena Zvezda and plays in front of the Delije at the Marakana."
     ],
     explanation: "Red Star Belgrade\u2019s 1991 golden generation starred Robert Prosine\u010Dki, Darko Pan\u010Dev, Dejan Savi\u0107evi\u0107, and Sini\u0161a Mihajlovi\u0107."
@@ -12791,10 +12791,10 @@ var EXTRA_CLUB_TRAIL_BANK = [
     clues: [
       "Founded in 1947 as the sports club of the Romanian Army before entering the modern Liga I era.",
       "Went a European-record 104 league matches undefeated between 1986 and 1989.",
-      "Stunned Barcelona in Seville to win the 1986 European Cup after Helmuth Duckadam saved all four shootout penalties.",
+      "Stunned Barcelona in Seville to win the 1986 UEFA Champions League after Helmuth Duckadam saved all four shootout penalties.",
       "Represents Romania\u2019s capital city in red-and-blue."
     ],
-    explanation: "Steaua Bucharest remain the first Eastern European club ever to lift the European Cup."
+    explanation: "Steaua Bucharest remain the first Eastern European club ever to lift the UEFA Champions League."
   },
   {
     id: "cur-trail-85",
@@ -12821,7 +12821,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     clues: [
       "Traced to 1887 as Germany\u2019s oldest football institution carrying a blue-and-black diamond crest.",
       "Were the sole founding Bundesliga side never to suffer relegation until dropping down in 2018.",
-      "Won the 1983 European Cup in Athens via Felix Magath\u2019s strike against Juventus.",
+      "Won the 1983 UEFA Champions League in Athens via Felix Magath\u2019s strike against Juventus.",
       "Nicknamed Der Dino and plays at the Volksparkstadion in northern Germany."
     ],
     explanation: "Hamburger SV won six German championships and signed Kevin Keegan during their golden 1970s\u201380s spell."
@@ -12865,7 +12865,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     acceptedAliases: ["eintracht frankfurt", "frankfurt", "sge"],
     clues: [
       "Carries the crowned red eagle of its city coat of arms on its crest.",
-      "Reached the 1960 European Cup final at Hampden Park, losing 7\u20133 to Real Madrid in one of football\u2019s greatest matches.",
+      "Reached the 1960 UEFA Champions League final at Hampden Park, losing 7\u20133 to Real Madrid in one of football\u2019s greatest matches.",
       "Won the 1980 UEFA Cup and ended a 42-year European wait by winning the 2022 Europa League undefeated.",
       'Known as Die Adler ("The Eagles") and plays at Deutsche Bank Park.'
     ],
@@ -12896,7 +12896,7 @@ var EXTRA_CLUB_TRAIL_BANK = [
     clues: [
       'Earned the nickname Die Fohlen ("The Foals") in the late 1960s for their fast, youthful attacking football.',
       "Won five Bundesliga titles in the 1970s powered by G\xFCnter Netzer, Jupp Heynckes, and Allan Simonsen.",
-      "Captured two UEFA Cups (1975, 1979) and reached the 1977 European Cup final.",
+      "Captured two UEFA Cups (1975, 1979) and reached the 1977 UEFA Champions League final.",
       "Plays in green, black, and white at Borussia-Park."
     ],
     explanation: "Borussia M\xF6nchengladbach remain one of German football\u2019s most historic 1970s powerhouses."
@@ -13573,8 +13573,8 @@ var RARE_CALL_ENTRIES_PART_1 = [
   {
     id: "cur-rare-24",
     topic: "Repeat UCL Final Bosses",
-    prompt: "Name any manager who reached AT LEAST TWO European Cup / UEFA Champions League finals as head coach (1956\u20132026).",
-    criteria: "Managed a club in 2 or more European Cup / Champions League finals from 1956 through 2026.",
+    prompt: "Name any manager who reached AT LEAST TWO UEFA Champions League finals as head coach (1956\u20132026).",
+    criteria: "Managed a club in 2 or more UEFA Champions League finals from 1956 through 2026.",
     hint: "Spans modern serial finalists (Ancelotti, Guardiola, Klopp, Zidane, Mourinho, Luis Enrique, Simeone, Allegri) and 1950s\u201390s legends.",
     difficulty: 3,
     note: "Luis Enrique reached his 2nd and 3rd UCL finals in 2025 and 2026 with PSG.",
@@ -13612,8 +13612,8 @@ var RARE_CALL_ENTRIES_PART_1 = [
   {
     id: "cur-rare-25",
     topic: "Finalists Without the Cup",
-    prompt: "Name a club that reached a European Cup / Champions League final WITHOUT ever winning the trophy.",
-    criteria: "Reached at least one final (1956\u20132026) and holds zero European Cup / UCL titles.",
+    prompt: "Name a club that reached a UEFA Champions League final WITHOUT ever winning the trophy.",
+    criteria: "Reached at least one final (1956\u20132026) and holds zero UEFA Champions League titles.",
     hint: "Remember PSG won in 2025\u2014look instead to Madrid, North London, Rome, France, and Eastern Europe.",
     difficulty: 2,
     note: "PSG left this list in 2025; Arsenal reached the 2026 final and lost on penalties to PSG.",
@@ -13704,7 +13704,7 @@ var RARE_CALL_ENTRIES_PART_1 = [
       ["Ukraine", 64, "Dynamo Kyiv (CWC), Shakhtar (UEL)"],
       ["Belgium", 70, "Anderlecht, Mechelen"],
       ["Russia", 74, "CSKA Moscow, Zenit (UEFA Cup)"],
-      ["Romania", 80, "Steaua Bucharest (1986 European Cup)"],
+      ["Romania", 80, "Steaua Bucharest (1986 UEFA Champions League)"],
       ["Serbia", 84, "Red Star Belgrade (1991)", ["yugoslavia"]],
       ["Sweden", 90, "IFK Gothenburg (1982, 1987 UEFA Cup)"],
       ["Slovakia", 95, "Slovan Bratislava (1969 CWC)", ["czechoslovakia"]],
@@ -15774,17 +15774,17 @@ var RARE_CALL_ENTRIES_PART_2 = [
     acceptedAnswers: [
       ["Ajax", 12, "4x UCL, UEL, CWC"],
       ["Porto", 16, "2x UCL, 2x UEL", ["fc porto"]],
-      ["Benfica", 20, "2x European Cup"],
-      ["PSV Eindhoven", 24, "1988 European Cup, 1978 UEFA Cup", ["psv"]],
-      ["Celtic", 26, "1967 European Cup"],
-      ["Feyenoord", 30, "1970 European Cup, 2x UEFA Cup"],
+      ["Benfica", 20, "2x UEFA Champions League"],
+      ["PSV Eindhoven", 24, "1988 UEFA Champions League, 1978 UEFA Cup", ["psv"]],
+      ["Celtic", 26, "1967 UEFA Champions League"],
+      ["Feyenoord", 30, "1970 UEFA Champions League, 2x UEFA Cup"],
       ["Rangers", 36, "1972 Cup Winners\u2019 Cup"],
       ["Sporting CP", 42, "1964 Cup Winners\u2019 Cup", ["sporting"]],
       ["Galatasaray", 46, "2000 UEFA Cup"],
       ["Olympiacos", 50, "2024 Conference League"],
       ["Shakhtar Donetsk", 56, "2009 UEFA Cup", ["shakhtar"]],
-      ["Steaua Bucharest", 62, "1986 European Cup", ["steaua"]],
-      ["Red Star Belgrade", 66, "1991 European Cup", ["red star"]],
+      ["Steaua Bucharest", 62, "1986 UEFA Champions League", ["steaua"]],
+      ["Red Star Belgrade", 66, "1991 UEFA Champions League", ["red star"]],
       ["Dynamo Kyiv", 70, "1975, 1986 Cup Winners\u2019 Cup"],
       ["Anderlecht", 74, "2x CWC, 1983 UEFA Cup"],
       ["Aberdeen", 78, "1983 Cup Winners\u2019 Cup"],
@@ -16226,11 +16226,11 @@ var RARE_CALL_ENTRIES_PART_2 = [
   {
     id: "cur-rare-102",
     topic: "Four-Goal UCL Nights",
-    prompt: "Name a player who scored 4 or more goals in a single UEFA Champions League / European Cup match.",
-    criteria: "Scored 4 or 5 goals in a single European Cup or Champions League match (1955\u20132026).",
+    prompt: "Name a player who scored 4 or more goals in a single UEFA Champions League match.",
+    criteria: "Scored 4 or 5 goals in a single UEFA Champions League match (1955\u20132026).",
     hint: "Includes five-goal blasts (Messi, Haaland, Luiz Adriano) plus 4-goal showcases by Lewandowski, Kane, Gnabry, Giroud, Haller, and Prso.",
     difficulty: 4,
-    note: "Covers all modern UCL four-goal hauls alongside European Cup classics like Van Basten and Ferenc Puskas.",
+    note: "Covers all modern UCL four-goal hauls alongside UEFA Champions League classics like Van Basten and Ferenc Puskas.",
     explanation: "Messi, Haaland, and Lewandowski jump out immediately, while 1992 pioneer Marco van Basten and 2000 hero Simone Inzaghi soar past 90m.",
     acceptedAnswers: [
       ["Lionel Messi", 12, "5 vs Bayer Leverkusen (2012)", ["messi"]],
@@ -16251,7 +16251,7 @@ var RARE_CALL_ENTRIES_PART_2 = [
       ["Dado Prso", 86, "4 vs Deportivo (2003)", ["prso"]],
       ["Simone Inzaghi", 90, "4 vs Marseille (2000)", ["inzaghi"]],
       ["Marco van Basten", 94, "4 vs Gothenburg (1992)", ["van basten"]],
-      ["Ferenc Puskas", 100, "4 in 1960 European Cup Final", ["puskas"]]
+      ["Ferenc Puskas", 100, "4 in 1960 UEFA Champions League Final", ["puskas"]]
     ]
   },
   {
@@ -18937,10 +18937,10 @@ var EXTRA_TRUE_FALSE_BANK = [
   {
     id: "cur-tf-19",
     type: "true_false",
-    topic: "European Cup Lore",
-    statement: "AC Milan have won more UEFA Champions League / European Cup titles than any other Italian club.",
+    topic: "UEFA Champions League Lore",
+    statement: "AC Milan have won more UEFA Champions League titles than any other Italian club.",
     isTrue: true,
-    explanation: "True! AC Milan lead Italy with 7 European Cups/Champions Leagues, ahead of Inter Milan (3) and Juventus (2)."
+    explanation: "True! AC Milan lead Italy with 7 UEFA Champions League titles, ahead of Inter Milan (3) and Juventus (2)."
   },
   {
     id: "cur-tf-20",
@@ -19020,7 +19020,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     topic: "Champions League Origins",
     statement: "Liverpool won the UEFA Champions League trophy during the 1990s.",
     isTrue: false,
-    explanation: "Myth! Liverpool won four European Cups between 1977 and 1984, then waited 21 years until Istanbul 2005."
+    explanation: "Myth! Liverpool won four UEFA Champions League titles between 1977 and 1984, then waited 21 years until Istanbul 2005."
   },
   {
     id: "cur-tf-30",
@@ -19098,7 +19098,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-39",
     type: "true_false",
     topic: "Champions League Finals",
-    statement: "Bayern Munich have lost more Champions League / European Cup finals than they have won.",
+    statement: "Bayern Munich have lost more UEFA Champions League finals than they have won.",
     isTrue: false,
     explanation: "Myth! Bayern Munich have won 6 titles (1974, 1975, 1976, 2001, 2013, 2020) and lost 5 finals (1982, 1987, 1999, 2010, 2012)."
   },
@@ -19114,7 +19114,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-41",
     type: "true_false",
     topic: "Scottish Football",
-    statement: "Celtic\u2019s 1967 European Cup-winning starting XI were all born within 30 miles of Celtic Park.",
+    statement: "Celtic\u2019s 1967 UEFA Champions League-winning starting XI were all born within 30 miles of Celtic Park.",
     isTrue: true,
     explanation: "True! Jock Stein\u2019s Lisbon Lions famously hailed from Glasgow and the surrounding towns within a 30-mile radius."
   },
@@ -19218,9 +19218,9 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-54",
     type: "true_false",
     topic: "Champions League Venues",
-    statement: "Barcelona won the 1992 European Cup final at Wembley Stadium via a Ronald Koeman free-kick.",
+    statement: "Barcelona won the 1992 UEFA Champions League final at Wembley Stadium via a Ronald Koeman free-kick.",
     isTrue: true,
-    explanation: "True! Koeman\u2019s extra-time strike against Sampdoria secured Barcelona\u2019s first European Cup in London."
+    explanation: "True! Koeman\u2019s extra-time strike against Sampdoria secured Barcelona\u2019s first UEFA Champions League in London."
   },
   {
     id: "cur-tf-55",
@@ -19282,7 +19282,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-62",
     type: "true_false",
     topic: "Dutch Eredivisie",
-    statement: "PSV Eindhoven won the European Cup in 1988 under manager Guus Hiddink.",
+    statement: "PSV Eindhoven won the UEFA Champions League in 1988 under manager Guus Hiddink.",
     isTrue: true,
     explanation: "True! PSV defeated Benfica on penalties in Stuttgart to seal an iconic 1987\u201388 European treble."
   },
@@ -19306,7 +19306,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-65",
     type: "true_false",
     topic: "Stadium Lore",
-    statement: "Wembley Stadium hosted more European Cup / Champions League finals than any other stadium.",
+    statement: "Wembley Stadium hosted more UEFA Champions League finals than any other stadium.",
     isTrue: true,
     explanation: "True! Old and new Wembley combined have hosted eight finals (1963, 1968, 1971, 1978, 1992, 2011, 2013, 2024)."
   },
@@ -19322,9 +19322,9 @@ var EXTRA_TRUE_FALSE_BANK = [
     id: "cur-tf-67",
     type: "true_false",
     topic: "Champions League History",
-    statement: "Real Madrid won the first five editions of the European Cup consecutively from 1956 to 1960.",
+    statement: "Real Madrid won the first five editions of the UEFA Champions League consecutively from 1956 to 1960.",
     isTrue: true,
-    explanation: "True! Alfredo Di St\xE9fano, Ferenc Pusk\xE1s, and Paco Gento powered Madrid to five straight European Cups."
+    explanation: "True! Alfredo Di St\xE9fano, Ferenc Pusk\xE1s, and Paco Gento powered Madrid to five straight UEFA Champions League titles."
   },
   {
     id: "cur-tf-68",
@@ -19404,7 +19404,7 @@ var EXTRA_TRUE_FALSE_BANK = [
     topic: "Italian Football",
     statement: "Sampdoria won their lone Serie A Scudetto in the 1990\u201391 season with Roberto Mancini and Gianluca Vialli.",
     isTrue: true,
-    explanation: "True! Vujadin Bo\u0161kov\u2019s Sampdoria captured the 1991 Scudetto before reaching the 1992 European Cup final."
+    explanation: "True! Vujadin Bo\u0161kov\u2019s Sampdoria captured the 1991 Scudetto before reaching the 1992 UEFA Champions League final."
   },
   {
     id: "cur-tf-78",
@@ -21011,12 +21011,12 @@ var EXTRA_FOOTBALL_IQ_BANK = [
   {
     id: "fiq-30",
     type: "football_iq",
-    topic: "European Cup Heritage",
-    prompt: "Which club won the very first European Cup final in 1956 by defeating Stade de Reims 4\u20133 in Paris?",
+    topic: "UEFA Champions League Heritage",
+    prompt: "Which club won the very first UEFA Champions League final in 1956 by defeating Stade de Reims 4\u20133 in Paris?",
     options: ["Real Madrid", "AC Milan", "Benfica", "Ajax"],
     correctIndex: 0,
     difficulty: 1,
-    explanation: "Real Madrid came from behind at the Parc des Princes to capture the first of five consecutive European Cups."
+    explanation: "Real Madrid came from behind at the Parc des Princes to capture the first of five consecutive UEFA Champions League titles."
   },
   {
     id: "fiq-31",
@@ -21177,7 +21177,7 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     id: "fiq-46",
     type: "football_iq",
     topic: "European Finals",
-    prompt: "Which Eastern European club shocked Barcelona on penalties in Seville to win the 1986 European Cup?",
+    prompt: "Which Eastern European club shocked Barcelona on penalties in Seville to win the 1986 UEFA Champions League?",
     options: ["Steaua Bucharest", "Red Star Belgrade", "Dynamo Kyiv", "Ferencv\xE1ros"],
     correctIndex: 0,
     difficulty: 3,
@@ -21422,7 +21422,7 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     id: "fiq-70",
     type: "football_iq",
     topic: "European Royalty",
-    prompt: "Which German club won three consecutive European Cups from 1974 to 1976 with Franz Beckenbauer and Gerd M\xFCller?",
+    prompt: "Which German club won three consecutive UEFA Champions League titles from 1974 to 1976 with Franz Beckenbauer and Gerd M\xFCller?",
     options: ["Bayern Munich", "Borussia M\xF6nchengladbach", "Hamburger SV", "Borussia Dortmund"],
     correctIndex: 0,
     difficulty: 1,
@@ -21476,13 +21476,13 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     options: ["Trevor Francis", "Kenny Burns", "Peter Shilton", "Liam Brady"],
     correctIndex: 0,
     difficulty: 2,
-    explanation: "Brian Clough signed Trevor Francis from Birmingham City before Francis headed Forest\u2019s 1979 European Cup winner."
+    explanation: "Brian Clough signed Trevor Francis from Birmingham City before Francis headed Forest\u2019s 1979 UEFA Champions League winner."
   },
   {
     id: "fiq-76",
     type: "football_iq",
     topic: "Champions League Records",
-    prompt: "Which Portuguese club did Benfica and Sporting rival Porto beat in the 1987 European Cup final with a Madjer backheel?",
+    prompt: "Which Portuguese club did Benfica and Sporting rival Porto beat in the 1987 UEFA Champions League final with a Madjer backheel?",
     options: ["Bayern Munich", "Real Madrid", "Juventus", "PSV Eindhoven"],
     correctIndex: 0,
     difficulty: 2,
@@ -21522,7 +21522,7 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     id: "fiq-80",
     type: "football_iq",
     topic: "Champions League History",
-    prompt: "Which Dutch club won the 1970 European Cup in Milan before Feyenoord\u2019s rivals Ajax won three in a row?",
+    prompt: "Which Dutch club won the 1970 UEFA Champions League in Milan before Feyenoord\u2019s rivals Ajax won three in a row?",
     options: ["Feyenoord", "PSV Eindhoven", "AZ Alkmaar", "FC Twente"],
     correctIndex: 0,
     difficulty: 2,
@@ -21592,7 +21592,7 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     id: "fiq-87",
     type: "football_iq",
     topic: "German Football",
-    prompt: "Which German club won the 1983 European Cup final in Athens by defeating Juventus 1\u20130?",
+    prompt: "Which German club won the 1983 UEFA Champions League final in Athens by defeating Juventus 1\u20130?",
     options: ["Hamburger SV", "Bayern Munich", "Borussia Dortmund", "Werder Bremen"],
     correctIndex: 0,
     difficulty: 3,
@@ -21672,7 +21672,7 @@ var EXTRA_FOOTBALL_IQ_BANK = [
     id: "fiq-95",
     type: "football_iq",
     topic: "Champions League Finals",
-    prompt: "Which Serbian club won the 1991 European Cup final on penalties against Marseille in Bari?",
+    prompt: "Which Serbian club won the 1991 UEFA Champions League final on penalties against Marseille in Bari?",
     options: ["Red Star Belgrade", "Partizan Belgrade", "Dinamo Zagreb", "Hajduk Split"],
     correctIndex: 0,
     difficulty: 2,
@@ -21855,12 +21855,12 @@ var CORE_DAILY_QUIZ_KNOWLEDGE_BANK = [
   {
     id: "fiq-7",
     type: "football_iq",
-    topic: "European Cup Heritage",
-    prompt: "Which English club won back-to-back European Cups in 1979 and 1980 under Brian Clough?",
+    topic: "UEFA Champions League Heritage",
+    prompt: "Which English club won back-to-back UEFA Champions League titles in 1979 and 1980 under Brian Clough?",
     options: ["Nottingham Forest", "Aston Villa", "Leeds United", "Derby County"],
     correctIndex: 0,
     difficulty: 2,
-    explanation: "Nottingham Forest beat Malm\xF6 in 1979 and Hamburg in 1980 to win consecutive European Cups."
+    explanation: "Nottingham Forest beat Malm\xF6 in 1979 and Hamburg in 1980 to win consecutive UEFA Champions League titles."
   },
   {
     id: "fiq-8",
@@ -22879,6 +22879,7 @@ function pickUnseenWithCycle(params) {
 var ACTIVE_SCREEN_TTL_MS = 24 * 60 * 60 * 1e3;
 var ACTIVE_ROUND_TTL_MS = 6 * 60 * 60 * 1e3;
 var MAX_FUTURE_SKEW_MS = 5 * 60 * 1e3;
+var DAILY_MODE_ROUND_TTL_MS = 24 * 60 * 60 * 1e3;
 
 // src/data/curatedPool.ts
 var LEGACY_CURATED_CHRONOLOGY = [
@@ -22993,7 +22994,7 @@ var LEGACY_CURATED_CHRONOLOGY = [
     topic: "European Giants",
     prompt: "Order these landmark European club breakthroughs from earliest to latest.",
     difficulty: 2,
-    note: "European Cup & UCL club milestones from Ajax (1995) to Man City (2023).",
+    note: "UEFA Champions League club milestones from Ajax (1995) to Man City (2023).",
     items: [
       { id: "c8-a", label: "Ajax win UCL in Vienna", year: 1995, detail: "Kluivert scores winner vs AC Milan" },
       { id: "c8-b", label: "Mourinho\u2019s Porto win UCL", year: 2004, detail: "Beat Monaco 3-0 in Gelsenkirchen" },
@@ -23012,8 +23013,8 @@ var LEGACY_CURATED_RARE_CALL = [
     id: "cur-rare-1",
     type: "rare_call",
     topic: "Cross-Border Elite",
-    prompt: "Name a player who won the UEFA Champions League / European Cup with at least two different clubs.",
-    criteria: "Must have won the Champions League or European Cup with 2+ different teams.",
+    prompt: "Name a player who won the UEFA Champions League with at least two different clubs.",
+    criteria: "Must have won the UEFA Champions League with 2+ different teams.",
     hint: "Think of versatile midfielders, defenders, or squad players across Real Madrid, Milan, Chelsea, Bayern, or Ajax.",
     difficulty: 2,
     note: "Includes PSG 2025/2026 repeat winners Achraf Hakimi and Lucas Hernandez.",
@@ -23305,8 +23306,8 @@ var LEGACY_CURATED_RARE_CALL = [
     id: "cur-rare-10",
     type: "rare_call",
     topic: "European Royalty",
-    prompt: "Name any club that has won the UEFA Champions League / European Cup at least once.",
-    criteria: "Must have lifted the European Cup or UEFA Champions League trophy.",
+    prompt: "Name any club that has won the UEFA Champions League at least once.",
+    criteria: "Must have lifted the UEFA Champions League trophy.",
     hint: "24 clubs have won it\u2014look beyond the biggest superclubs to England, France, Portugal, Scotland, Romania, Serbia, and the Netherlands.",
     difficulty: 1,
     note: "Complete list of 24 winning clubs including Paris Saint-Germain (2025, 2026).",
@@ -23356,9 +23357,9 @@ var LEGACY_CURATED_TRUE_FALSE = [
     id: "cur-tf-1",
     type: "true_false",
     topic: "Champions League Lore",
-    statement: "Nottingham Forest have won more European Cups / Champions League titles than English top-flight league titles.",
+    statement: "Nottingham Forest have won more UEFA Champions League titles than English top-flight league titles.",
     isTrue: true,
-    explanation: "True! Under Brian Clough, Forest won 1 First Division title (1977-78) and then won back-to-back European Cups in 1979 and 1980."
+    explanation: "True! Under Brian Clough, Forest won 1 First Division title (1977-78) and then won back-to-back UEFA Champions League titles in 1979 and 1980."
   },
   {
     id: "cur-tf-2",
@@ -23555,11 +23556,11 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["ajax", "afc ajax", "ajax amsterdam"],
     clues: [
       "Took their name from a figure in Homer\u2019s Iliad and switched from an all-red shirt to a single broad vertical stripe in 1911.",
-      "Won three consecutive European Cups from 1971 to 1973 led by Johan Cruyff.",
+      "Won three consecutive UEFA Champions League titles from 1971 to 1973 led by Johan Cruyff.",
       "Lifted the 1995 Champions League in Vienna with a golden generation including Clarence Seedorf and Patrick Kluivert.",
       "Record 36-time Dutch Eredivisie champions famous for De Toekomst academy and the Johan Cruyff Arena."
     ],
-    explanation: "AFC Ajax pioneered Total Football and remains Europe\u2019s benchmark for academy development with four European Cups."
+    explanation: "AFC Ajax pioneered Total Football and remains Europe\u2019s benchmark for academy development with four UEFA Champions League titles."
   },
   {
     id: "cur-trail-6",
@@ -23574,7 +23575,7 @@ var LEGACY_CURATED_CLUB_TRAIL = [
       "Won Italy\u2019s first continental treble in 2010 and later reclaimed the Scudetto and Coppa Italia double in 2026.",
       "Wears black-and-blue stripes (Nerazzurri) and shares the San Siro with its city rival."
     ],
-    explanation: "FC Internazionale Milano has won 21 Scudetti and three European Cups/Champions League trophies."
+    explanation: "FC Internazionale Milano has won 21 Scudetti and three UEFA Champions League trophies."
   },
   {
     id: "cur-trail-7",
@@ -23615,11 +23616,11 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["liverpool", "liverpool fc", "lfc", "the reds"],
     clues: [
       "First wore blue-and-white quartered shirts at a ground built for an existing rival before adopting all-red kits in the 1960s.",
-      "Won four European Cups between 1977 and 1984 before staging the 2005 Miracle of Istanbul.",
+      "Won four UEFA Champions League titles between 1977 and 1984 before staging the 2005 Miracle of Istanbul.",
       "Lifted a record-equalling 20th English top-flight title in 2024\u201325 under Arne Slot.",
       'Famous for "You\u2019ll Never Walk Alone" and the Kop stand at Anfield.'
     ],
-    explanation: "Liverpool hold six European Cups and 20 English league titles, matching Manchester United\u2019s all-time mark in 2025."
+    explanation: "Liverpool hold six UEFA Champions League titles and 20 English league titles, matching Manchester United\u2019s all-time mark in 2025."
   },
   {
     id: "cur-trail-10",
@@ -23630,7 +23631,7 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["porto", "fc porto"],
     clues: [
       "Adopted the royal house colours of their nation\u2019s former monarchy flag for their crest rather than the later republican palette.",
-      "Won the 1987 European Cup in Vienna thanks to Rabah Madjer\u2019s famous backheel.",
+      "Won the 1987 UEFA Champions League in Vienna thanks to Rabah Madjer\u2019s famous backheel.",
       "Shocked Europe by winning the 2003 UEFA Cup and 2004 Champions League in consecutive years under Jose Mourinho.",
       'Nicknamed Os Dragoes ("The Dragons") and plays at the Estadio do Dragao.'
     ],
@@ -23646,10 +23647,10 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     clues: [
       "Co-founder Herbert Kilpin chose the club\u2019s famous kit colours to symbolize players\u2019 fiery passion and opponents\u2019 fear.",
       "Built an all-time great pressing dynasty under Arrigo Sacchi with Van Basten, Gullit, and Rijkaard.",
-      "Won its seventh European Cup in 2007 and later signed veteran Luka Modric in 2025.",
+      "Won its seventh UEFA Champions League in 2007 and later signed veteran Luka Modric in 2025.",
       "Has the second-most Champions League titles in history (7) and shares the San Siro."
     ],
-    explanation: "AC Milan have lifted seven European Cups and 19 Serie A titles in their red-and-black stripes."
+    explanation: "AC Milan have lifted seven UEFA Champions League titles and 19 Serie A titles in their red-and-black stripes."
   },
   {
     id: "cur-trail-12",
@@ -23660,7 +23661,7 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["celtic", "celtic fc"],
     clues: [
       "Initially wore white shirts with a red cross and black shorts before adopting their iconic horizontal striped shirts in 1903.",
-      "Became the first British club to win the European Cup in 1967 with a squad born within 30 miles of the ground.",
+      "Became the first British club to win the UEFA Champions League in 1967 with a squad born within 30 miles of the ground.",
       "Completed a domestic treble in 2001 under Martin O\u2019Neill and have won 50+ Scottish league titles.",
       "Known as the Bhoys, wearing green-and-white hoops at Parkhead in Glasgow."
     ],
@@ -23675,11 +23676,11 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["aston villa", "villa", "avfc"],
     clues: [
       "Originally formed by members of a Wesleyan chapel cricket team who adopted a lion crest inspired by Scotland.",
-      "Won the 1982 European Cup in Rotterdam with a 1\u20130 final victory over Bayern Munich.",
+      "Won the 1982 UEFA Champions League in Rotterdam with a 1\u20130 final victory over Bayern Munich.",
       "Returned to the Champions League under Unai Emery and reached the 2026 UEFA Europa League winners\u2019 podium.",
       "Plays in claret-and-blue in front of the famous Holte End in Birmingham."
     ],
-    explanation: "Aston Villa are seven-time English champions, 1982 European Cup winners, and 2026 Europa League champions."
+    explanation: "Aston Villa are seven-time English champions, 1982 UEFA Champions League winners, and 2026 Europa League champions."
   },
   {
     id: "cur-trail-14",
@@ -23705,11 +23706,11 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["benfica", "sl benfica"],
     clues: [
       "Emerged from a meeting in the back room of a Bel\xE9m pharmacy and merged with a cycling club whose spoked wheel still sits on its badge.",
-      "Ended Real Madrid\u2019s five-year stranglehold to win consecutive European Cups in 1961 and 1962 with Eusebio.",
+      "Ended Real Madrid\u2019s five-year stranglehold to win consecutive UEFA Champions League titles in 1961 and 1962 with Eusebio.",
       "Infamously lost eight straight major European finals after Bela Guttmann\u2019s 1962 departure.",
       'Nicknamed As Aguias ("The Eagles") and plays at the Estadio da Luz.'
     ],
-    explanation: "SL Benfica have won a record 38 Portuguese Primeira Liga titles and two European Cups."
+    explanation: "SL Benfica have won a record 38 Portuguese Primeira Liga titles and two UEFA Champions League titles."
   },
   {
     id: "cur-trail-16",
@@ -23735,7 +23736,7 @@ var LEGACY_CURATED_CLUB_TRAIL = [
     acceptedAliases: ["marseille", "olympique de marseille", "om"],
     clues: [
       "Took their motto \u201CDroit au But\u201D from a rugby-and-athletics heritage shaped by founder Ren\xE9 Dufaure de Montmirail.",
-      "Reached the 1991 European Cup final before Basile Boli headed home the winner in Munich in 1993.",
+      "Reached the 1991 UEFA Champions League final before Basile Boli headed home the winner in Munich in 1993.",
       "Remained the only French club to win the Champions League for 32 years until 2025.",
       "Nicknamed Les Phoceens (OM) and plays in front of raucous crowds at the Stade Velodrome."
     ],
@@ -23786,14 +23787,7 @@ function buildCuratedMatch(mode, recentPrompts = []) {
     return pickFresh(CURATED_CHRONOLOGY, 5, "chronology").map(shuffleChronologyItems);
   }
   if (mode === "rare_call") {
-    return pickUnseenWithCycle({
-      items: CURATED_RARE_CALL,
-      count: 5,
-      modeKey: "rare_call",
-      getId: (q) => q.id,
-      recentWindowRatio: 0.4,
-      persistLocalForGuest: true
-    });
+    return buildDailyRareCallMatch();
   }
   if (mode === "true_false") {
     return pickFresh(CURATED_TRUE_FALSE, 10, "true_false");
@@ -23804,14 +23798,11 @@ function buildCuratedMatch(mode, recentPrompts = []) {
   if (mode === "career_trail") {
     return buildDailyCareerTrailMatch();
   }
-  return pickUnseenWithCycle({
-    items: CURATED_RARE_CALL,
-    count: 5,
-    modeKey: "rare_call",
-    getId: (q) => q.id,
-    recentWindowRatio: 0.4,
-    persistLocalForGuest: true
-  });
+  return buildDailyRareCallMatch();
+}
+function buildDailyRareCallMatch(dateKey = getCurrentCetDateKey()) {
+  const sortedPool = [...CURATED_RARE_CALL].sort((a, b) => a.id.localeCompare(b.id));
+  return pickBatchFromCycle(sortedPool, 7, "rare-call", dateKey, (q) => q.id);
 }
 function buildDailyClubTrailMatch(dateKey = getCurrentCetDateKey()) {
   const sortedPool = [...CURATED_CLUB_TRAIL].sort((a, b) => a.id.localeCompare(b.id));

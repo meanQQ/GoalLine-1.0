@@ -13,6 +13,7 @@ export const ARCHIVE_START_DATE_KEY = '2026-12-16';
 export const ARCHIVE_WINDOW_DAYS = 45;
 
 export const DAILY_MODE_IDS: DailyModeId[] = [
+  'rare_call',
   'mystery_player',
   'transfer_chain',
   'club_trail',
@@ -27,6 +28,12 @@ export interface DailyModeMeta {
 }
 
 export const DAILY_MODE_META: Record<DailyModeId, DailyModeMeta> = {
+  rare_call: {
+    id: 'rare_call',
+    title: 'Rare Call',
+    subtitle: '7 daily prompts · 1,400 pts max',
+    maxLabel: '1,400 pts',
+  },
   mystery_player: {
     id: 'mystery_player',
     title: 'Mystery Player',
@@ -55,6 +62,7 @@ export const DAILY_MODE_META: Record<DailyModeId, DailyModeMeta> = {
 
 export function isDailyModeId(mode: string): mode is DailyModeId {
   return (
+    mode === 'rare_call' ||
     mode === 'mystery_player' ||
     mode === 'transfer_chain' ||
     mode === 'club_trail' ||
@@ -323,6 +331,7 @@ type DailyArchiveStore = Record<DailyModeId, Record<string, DailyArchiveEntry>>;
 
 function emptyStore(): DailyArchiveStore {
   return {
+    rare_call: {},
     mystery_player: {},
     transfer_chain: {},
     club_trail: {},
@@ -337,6 +346,7 @@ function readArchiveStore(): DailyArchiveStore {
     if (!raw) return emptyStore();
     const parsed = JSON.parse(raw) as Partial<DailyArchiveStore>;
     return {
+      rare_call: parsed.rare_call ?? {},
       mystery_player: parsed.mystery_player ?? {},
       transfer_chain: parsed.transfer_chain ?? {},
       club_trail: parsed.club_trail ?? {},

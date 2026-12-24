@@ -53,12 +53,12 @@ export const MODES_CATALOG: ModeCatalogItem[] = [
   {
     id: 'rare_call',
     title: 'Rare Call',
-    subtitle: '30s shot clock—find valid answers and aim for 80m+ picks.',
-    mechanicTag: '5 rounds · 30s clock · 1,000 pts',
+    subtitle: '7 daily prompts on a 30s shot clock—aim for 80m+ picks.',
+    mechanicTag: '7 daily · 30s clock · 1,400 pts',
     category: 'Recall',
-    schedule: 'unlimited',
+    schedule: 'daily',
     featured: true,
-    keywords: ['shot clock', 'distance', 'goat', 'worldie', 'stadium', 'obscure', 'unlimited'],
+    keywords: ['shot clock', 'distance', 'goat', 'worldie', 'stadium', 'obscure', 'daily', 'archive'],
     icon: Sparkles,
   },
   {
@@ -123,10 +123,10 @@ export const PLAYABLE_MODE_META: Record<PlayableModeSlug, PlayableModeMeta> = {
   rare_call: {
     id: 'rare_call',
     title: 'Rare Call',
-    subtitle: '30s shot clock—find valid answers and aim for 80m+ picks.',
-    schedule: 'unlimited',
+    subtitle: '7 daily prompts on a 30s shot clock—aim for 80m+ picks.',
+    schedule: 'daily',
     requiresAccount: false,
-    badge: 'Unlimited',
+    badge: 'Daily',
     icon: Sparkles,
   },
   chronology: {

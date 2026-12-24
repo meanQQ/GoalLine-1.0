@@ -900,9 +900,11 @@ export interface PersistedActiveScreenState {
   higherLowerVariant?: HigherLowerVariant;
   profileTab?: 'career' | 'history' | 'settings';
   siteInfoPage?: 'about' | 'privacy' | 'contact';
+  rareCallDateKey?: string;
   mysteryDateKey?: string;
   transferDateKey?: string;
   isDailyResult?: boolean;
+  isRareCallResult?: boolean;
   savedAt: number;
 }
 
@@ -954,6 +956,9 @@ export function loadPersistedActiveScreen(
       ...(parsed.siteInfoPage && VALID_SITE_INFO_PAGES.has(parsed.siteInfoPage)
         ? { siteInfoPage: parsed.siteInfoPage }
         : {}),
+      ...(isValidIsoDateKey(parsed.rareCallDateKey)
+        ? { rareCallDateKey: parsed.rareCallDateKey }
+        : {}),
       ...(isValidIsoDateKey(parsed.mysteryDateKey)
         ? { mysteryDateKey: parsed.mysteryDateKey }
         : {}),
@@ -962,6 +967,9 @@ export function loadPersistedActiveScreen(
         : {}),
       ...(typeof parsed.isDailyResult === 'boolean'
         ? { isDailyResult: parsed.isDailyResult }
+        : {}),
+      ...(typeof parsed.isRareCallResult === 'boolean'
+        ? { isRareCallResult: parsed.isRareCallResult }
         : {}),
       savedAt: parsed.savedAt,
     };
@@ -994,6 +1002,9 @@ export function savePersistedActiveScreen(
       ...(state.siteInfoPage && VALID_SITE_INFO_PAGES.has(state.siteInfoPage)
         ? { siteInfoPage: state.siteInfoPage }
         : {}),
+      ...(isValidIsoDateKey(state.rareCallDateKey)
+        ? { rareCallDateKey: state.rareCallDateKey }
+        : {}),
       ...(isValidIsoDateKey(state.mysteryDateKey)
         ? { mysteryDateKey: state.mysteryDateKey }
         : {}),
@@ -1002,6 +1013,9 @@ export function savePersistedActiveScreen(
         : {}),
       ...(typeof state.isDailyResult === 'boolean'
         ? { isDailyResult: state.isDailyResult }
+        : {}),
+      ...(typeof state.isRareCallResult === 'boolean'
+        ? { isRareCallResult: state.isRareCallResult }
         : {}),
       savedAt: Date.now(),
     };

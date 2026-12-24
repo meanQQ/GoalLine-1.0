@@ -12,6 +12,7 @@ import {
   buildCuratedMatch,
   buildDailyCareerTrailMatch,
   buildDailyClubTrailMatch,
+  buildDailyRareCallMatch,
 } from './data/curatedPool';
 import { AuthModal } from './components/AuthModal';
 import { ChooseUsernameModal } from './components/ChooseUsernameModal';
@@ -78,11 +79,20 @@ import type {
   RecentPlayedMode,
   RoundRecord,
 } from './types/game';
-import type { DailyModeId } from './types/game';
+import type {
+  DailyModeId,
+  RareCallQuestion,
+} from './types/game';
 import {
   loadDailyArchiveEntry,
   saveDailyArchiveCompletion,
 } from './utils/dailyArchive';
+import {
+  RARE_CALL_MAX_SCORE,
+  loadRareCallArchiveEntry,
+  loadRareCallDailySession,
+  saveRareCallDailySession,
+} from './utils/dailyRareCall';
 import {
   buildDailyQuizDeck,
   type DailyQuizResult,
@@ -125,6 +135,7 @@ import {
   saveRecentPlayedModes,
   type ModePackSlug,
 } from './utils/storage';
+import { buildSeedRunIdentity, upsertSeedRun } from './utils/seedRuns';
 
 type AppScreen =
   | 'HOME'
@@ -266,8 +277,16 @@ export default function App() {
         ? normalizePlayableModeSlug(new URLSearchParams(window.location.search).get('mode'))
         : null;
     const isDailyUrlMode = urlModeParam === 'daily_quiz';
+    const isRareCallUrlMode = urlModeParam === 'rare_call';
 
     const savedScreen = initialRoute.kind === 'default' ? loadPersistedActiveScreen() : null;
+    const bootRareCallDateKey = savedScreen?.rareCallDateKey ?? initialBootCetDateKey;
+    const savedRareCallSession =
+      (savedScreen?.screen === 'HOME' && savedScreen.isRareCallResult) ||
+      (savedScreen?.screen === 'PLAYING' && savedScreen.selectedMode === 'rare_call') ||
+      isRareCallUrlMode
+        ? loadRareCallDailySession(bootRareCallDateKey, bootDailyUserId)
+        : null;
     const savedRound =
       savedScreen?.screen === 'PLAYING'
         ? loadActiveRoundState({
@@ -323,6 +342,40 @@ export default function App() {
       restoredScore = savedDailySession.runningScore;
       restoredStreak = savedDailySession.matchStreak;
       restoredDailyDateKey = savedDailySession.dateKey;
+    } else if (
+      savedRareCallSession?.status === 'completed' &&
+      ((savedScreen?.screen === 'HOME' && savedScreen.isRareCallResult) ||
+        (savedScreen?.screen === 'PLAYING' && savedScreen.selectedMode === 'rare_call') ||
+        isRareCallUrlMode)
+    ) {
+      const completed = savedRareCallSession.completedEntry;
+      const completedRecords =
+        completed?.records && completed.records.length > 0
+          ? completed.records
+          : savedRareCallSession.records;
+      resolvedScreen = 'FULL_TIME';
+      restoredIsDaily = false;
+      restoredQuestions =
+        completedRecords.length > 0
+          ? completedRecords.map((r) => r.question)
+          : savedRareCallSession.deck;
+      restoredRecords = completedRecords;
+      restoredIndex = Math.max(0, restoredQuestions.length - 1);
+      restoredScore = completed?.score ?? savedRareCallSession.runningScore;
+      restoredDailyDateKey = completed?.dateKey ?? savedRareCallSession.dateKey;
+    } else if (
+      savedRareCallSession?.status === 'in_progress' &&
+      ((savedScreen?.screen === 'PLAYING' && savedScreen.selectedMode === 'rare_call') ||
+        isRareCallUrlMode)
+    ) {
+      resolvedScreen = 'PLAYING';
+      restoredIsDaily = false;
+      restoredQuestions = savedRareCallSession.deck;
+      restoredIndex = savedRareCallSession.currentIndex;
+      restoredRecords = savedRareCallSession.records;
+      restoredScore = savedRareCallSession.runningScore;
+      restoredStreak = savedRareCallSession.matchStreak;
+      restoredDailyDateKey = savedRareCallSession.dateKey;
     } else if (savedScreen) {
       const candidate = savedScreen.screen;
       const guestBlocked =
@@ -457,6 +510,9 @@ export default function App() {
   const [transferInitialDateKey, setTransferInitialDateKey] = useState<string | undefined>(
     () => initialPersisted.screenState?.transferDateKey,
   );
+  const [rareCallDateKey, setRareCallDateKey] = useState<string>(
+    () => initialPersisted.screenState?.rareCallDateKey ?? initialBootCetDateKey,
+  );
   const [archiveModalMode, setArchiveModalMode] = useState<DailyModeId | null>(null);
 
   const [screen, setScreen] = useState<AppScreen>(() => initialPersisted.resolvedScreen);
@@ -548,6 +604,7 @@ export default function App() {
           siteInfoPage,
           mysteryDateKey: mysteryInitialDateKey,
           transferDateKey: transferInitialDateKey,
+          rareCallDateKey,
         });
         clearActiveRoundState();
         return;
@@ -561,17 +618,25 @@ export default function App() {
         siteInfoPage,
         mysteryDateKey: mysteryInitialDateKey,
         transferDateKey: transferInitialDateKey,
+        rareCallDateKey:
+          screen === 'PLAYING' && selectedMode === 'rare_call' && !isDailyMatch
+            ? activeDailyDateKey
+            : rareCallDateKey,
       });
     } else if (screen === 'FULL_TIME_TRANSITION' || screen === 'FULL_TIME') {
+      const fullTimeMode = resolveMatchModeFromRecords(records, selectedMode, isDailyMatch);
       savePersistedActiveScreen({
         screen: 'HOME',
-        selectedMode,
+        selectedMode: !isDailyMatch && fullTimeMode === 'rare_call' ? 'rare_call' : selectedMode,
         higherLowerVariant,
         profileTab,
         siteInfoPage,
         mysteryDateKey: mysteryInitialDateKey,
         transferDateKey: transferInitialDateKey,
+        rareCallDateKey:
+          !isDailyMatch && fullTimeMode === 'rare_call' ? activeDailyDateKey : rareCallDateKey,
         isDailyResult: isDailyMatch,
+        isRareCallResult: !isDailyMatch && fullTimeMode === 'rare_call',
       });
       clearActiveRoundState();
     }
@@ -585,7 +650,10 @@ export default function App() {
     siteInfoPage,
     mysteryInitialDateKey,
     transferInitialDateKey,
+    rareCallDateKey,
+    activeDailyDateKey,
     isDailyMatch,
+    records,
     questions.length,
   ]);
 
@@ -1053,9 +1121,89 @@ export default function App() {
       return;
     }
 
+    if (modeToPlay === 'rare_call') {
+      const targetDateKey = dateKeyOverride ?? cetDateKey;
+      setActiveDailyDateKey(targetDateKey);
+      setRareCallDateKey(targetDateKey);
+
+      const savedSession = loadRareCallDailySession(targetDateKey, currentDailyUserId);
+      const savedArchive =
+        savedSession?.status === 'completed'
+          ? (savedSession.completedEntry ?? loadRareCallArchiveEntry(targetDateKey, currentDailyUserId))
+          : loadRareCallArchiveEntry(targetDateKey, currentDailyUserId);
+
+      if (savedSession?.status === 'completed' || savedArchive) {
+        const completedRecords =
+          savedArchive?.records && savedArchive.records.length > 0
+            ? savedArchive.records
+            : (savedSession?.records ?? []);
+        clearBroadcastTimers();
+        soundFX.stopStadiumAmbience();
+        setKickOffBanner(null);
+        setShowLeavePrompt(false);
+        setQuestions(
+          completedRecords.length > 0
+            ? completedRecords.map((r) => r.question)
+            : (savedSession?.deck ?? []),
+        );
+        setRecords(completedRecords);
+        setCurrentIndex(Math.max(0, completedRecords.length - 1));
+        setCurrentGrade(null);
+        setRunningScore(savedArchive?.score ?? savedSession?.runningScore ?? 0);
+        setMatchStreak(0);
+        setIsNewBest(false);
+        setScreen('FULL_TIME');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (savedSession?.status === 'in_progress') {
+        clearBroadcastTimers();
+        soundFX.stopStadiumAmbience();
+        setKickOffBanner(null);
+        setShowLeavePrompt(false);
+        setQuestions(savedSession.deck);
+        setCurrentIndex(savedSession.currentIndex);
+        setRecords(savedSession.records);
+        setCurrentGrade(null);
+        setRunningScore(savedSession.runningScore);
+        setMatchStreak(savedSession.matchStreak);
+        setIsNewBest(false);
+        setScreen('PLAYING');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const dailyRareDeck = buildDailyRareCallMatch(targetDateKey);
+      saveRareCallDailySession(
+        {
+          dateKey: targetDateKey,
+          status: 'in_progress',
+          deck: dailyRareDeck,
+          currentIndex: 0,
+          records: [],
+          runningScore: 0,
+          matchStreak: 0,
+        },
+        currentDailyUserId,
+      );
+
+      setQuestions(dailyRareDeck);
+      setCurrentIndex(0);
+      setRecords([]);
+      setCurrentGrade(null);
+      setRunningScore(0);
+      setMatchStreak(0);
+      setIsNewBest(false);
+      setShowLeavePrompt(false);
+      setScreen('PLAYING');
+      triggerKickOffSequence('rare_call', true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     const expectedLength = modeToPlay === 'true_false' ? 10 : 5;
-    const cachedAiDeck =
-      modeToPlay === 'rare_call' ? undefined : prefetchedCacheRef.current.get(modeToPlay);
+    const cachedAiDeck = prefetchedCacheRef.current.get(modeToPlay);
     let nextQuestions: MatchQuestion[];
 
     if (cachedAiDeck && cachedAiDeck.length === expectedLength) {
@@ -1071,9 +1219,7 @@ export default function App() {
     }
 
     appendRecentPrompts(nextQuestions.map(getQuestionKey));
-    if (modeToPlay !== 'rare_call') {
-      prefetchAiMatch(modeToPlay);
-    }
+    prefetchAiMatch(modeToPlay);
 
     setQuestions(nextQuestions);
     setCurrentIndex(0);
@@ -1215,7 +1361,7 @@ export default function App() {
   };
 
   const handleOpenArchive = (dailyMode: DailyModeId) => {
-    if (isGuest) {
+    if (isGuest && dailyMode !== 'rare_call') {
       openAuthModal(
         'signup',
         'Create a free account or log in to unlock daily mode archives and progress tracking.',
@@ -1297,6 +1443,44 @@ export default function App() {
           setDailyResult(completedResult);
         }
         void syncDailyQuizSessionToSupabase(saved);
+      } else if (
+        selectedMode === 'rare_call' &&
+        questions.length > 0 &&
+        questions.every((q): q is RareCallQuestion => q.type === 'rare_call')
+      ) {
+        const isLastRound = nextRecords.length >= questions.length;
+        const totalMax =
+          nextRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || RARE_CALL_MAX_SCORE;
+        const roundCorrect = nextRecords.filter((r) => r.grade.isCorrect).length;
+        const completedEntry = isLastRound
+          ? {
+              modeId: 'rare_call' as const,
+              dateKey: activeDailyDateKey,
+              completedAt: new Date().toISOString(),
+              status: (roundCorrect > 0 ? 'won' : 'lost') as 'won' | 'lost',
+              score: nextScore,
+              maxScore: totalMax,
+              rank: computeRankTitle(nextScore, totalMax),
+              compactSummary: `${roundCorrect}/${nextRecords.length} hit · ${nextScore.toLocaleString('en-US')} pts`,
+              records: nextRecords,
+            }
+          : undefined;
+        saveRareCallDailySession(
+          {
+            dateKey: activeDailyDateKey,
+            status: isLastRound ? 'completed' : 'in_progress',
+            deck: questions,
+            currentIndex: Math.min(currentIndex + 1, Math.max(0, questions.length - 1)),
+            records: nextRecords,
+            runningScore: nextScore,
+            matchStreak: nextStreak,
+            ...(completedEntry ? { completedEntry } : {}),
+          },
+          currentDailyUserId,
+        );
+        if (completedEntry && authSession.mode === 'user') {
+          saveDailyArchiveCompletion(completedEntry);
+        }
       }
     },
     [
@@ -1317,7 +1501,10 @@ export default function App() {
     const roundCorrect = finalRecords.filter((r) => r.grade.isCorrect).length;
     const isWinningMatch =
       finalRecords.length > 0 && roundCorrect >= Math.ceil(finalRecords.length * 0.6);
-    const totalMax = finalRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
+    const playedModeForMax = resolveMatchModeFromRecords(finalRecords, selectedMode, isDailyMatch);
+    const totalMax =
+      finalRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) ||
+      (!isDailyMatch && playedModeForMax === 'rare_call' ? RARE_CALL_MAX_SCORE : 1000);
     const rank = computeRankTitle(finalScore, totalMax);
     const matchAccuracy =
       finalRecords.length > 0 ? Math.round((roundCorrect / finalRecords.length) * 100) : 0;
@@ -1357,6 +1544,39 @@ export default function App() {
       );
       setDailyResult(savedDaily);
       setDailySession(loadDailyQuizSession(savedDaily.dateKey, currentDailyUserId));
+    } else if (playedMode === 'rare_call') {
+      const completedEntry = {
+        modeId: 'rare_call' as const,
+        dateKey: activeDailyDateKey,
+        completedAt: new Date().toISOString(),
+        status: (roundCorrect > 0 ? 'won' : 'lost') as 'won' | 'lost',
+        score: finalScore,
+        maxScore: totalMax,
+        rank,
+        compactSummary: `${roundCorrect}/${finalRecords.length} hit · ${finalScore.toLocaleString('en-US')} pts`,
+        records: finalRecords,
+      };
+      const rareDeck = finalRecords
+        .map((r) => r.question)
+        .filter((q): q is RareCallQuestion => q.type === 'rare_call');
+      if (rareDeck.length > 0) {
+        saveRareCallDailySession(
+          {
+            dateKey: activeDailyDateKey,
+            status: 'completed',
+            deck: rareDeck,
+            currentIndex: Math.max(0, rareDeck.length - 1),
+            records: finalRecords,
+            runningScore: finalScore,
+            matchStreak: 0,
+            completedEntry,
+          },
+          currentDailyUserId,
+        );
+      }
+      if (authSession.mode === 'user') {
+        saveDailyArchiveCompletion(completedEntry);
+      }
     } else if (playedMode === 'club_trail' || playedMode === 'career_trail') {
       saveDailyArchiveCompletion({
         modeId: playedMode,
@@ -1370,6 +1590,21 @@ export default function App() {
         records: finalRecords,
       });
     }
+
+    const seedIdentity = buildSeedRunIdentity({
+      mode: playedMode,
+      isDailyMatch,
+      dateKey: activeDailyDateKey || cetDateKey,
+      records: finalRecords,
+    });
+    void upsertSeedRun({
+      mode: seedIdentity.mode,
+      seedKey: seedIdentity.seedKey,
+      score: finalScore,
+      maxScore: totalMax,
+      correctCount: roundCorrect,
+      totalRounds: finalRecords.length,
+    });
 
     const prevModeBest = stats.modeBests[playedMode] ?? {
       bestScore: 0,
@@ -1429,7 +1664,10 @@ export default function App() {
       mode: playedMode,
       isDailyMatch,
       cetDateKey:
-        !isDailyMatch && (playedMode === 'club_trail' || playedMode === 'career_trail')
+        !isDailyMatch &&
+        (playedMode === 'club_trail' ||
+          playedMode === 'career_trail' ||
+          playedMode === 'rare_call')
           ? activeDailyDateKey
           : cetDateKey,
       totalScore: finalScore,
@@ -1483,6 +1721,23 @@ export default function App() {
         );
         setDailySession(saved);
         void syncDailyQuizSessionToSupabase(saved);
+      } else if (
+        selectedMode === 'rare_call' &&
+        questions.length > 0 &&
+        questions.every((q): q is RareCallQuestion => q.type === 'rare_call')
+      ) {
+        saveRareCallDailySession(
+          {
+            dateKey: activeDailyDateKey,
+            status: 'in_progress',
+            deck: questions,
+            currentIndex: nextIdx,
+            records,
+            runningScore,
+            matchStreak,
+          },
+          currentDailyUserId,
+        );
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -1672,9 +1927,11 @@ export default function App() {
     }
   };
 
-  const maxPossibleScore = records.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
-  const fullTimeRank = computeRankTitle(runningScore, maxPossibleScore);
   const resolvedFullTimeMode = resolveMatchModeFromRecords(records, selectedMode, isDailyMatch);
+  const maxPossibleScore =
+    records.reduce((acc, r) => acc + r.grade.maxPoints, 0) ||
+    (!isDailyMatch && resolvedFullTimeMode === 'rare_call' ? RARE_CALL_MAX_SCORE : 1000);
+  const fullTimeRank = computeRankTitle(runningScore, maxPossibleScore);
   const activeTab: NavDestination | null =
     screen === 'MYSTERY_PLAYER' ||
     screen === 'TRANSFER_CHAIN' ||
@@ -1920,9 +2177,16 @@ export default function App() {
             notice={
               isDailyMatch
                 ? `Daily Quiz · ${cetDateKey} CET`
-                : selectedMode === 'club_trail' || selectedMode === 'career_trail'
+                : selectedMode === 'club_trail' ||
+                    selectedMode === 'career_trail' ||
+                    selectedMode === 'rare_call'
                   ? `${activeDailyDateKey === cetDateKey ? 'Daily' : 'Archive'} · ${activeDailyDateKey} CET`
                   : undefined
+            }
+            onOpenArchive={
+              selectedMode === 'rare_call' && !isDailyMatch
+                ? () => handleOpenArchive('rare_call')
+                : undefined
             }
             onSubmitRound={handleSubmitRound}
             onNextRound={handleNextRound}
@@ -1958,20 +2222,32 @@ export default function App() {
             rank={fullTimeRank}
             isNewBest={isNewBest}
             isDailyMatch={isDailyMatch}
+            shouldUpsertSeedRun={isDailyMatch || resolvedFullTimeMode === 'rare_call'}
             cetDateKey={cetDateKey}
-            activeDateKey={isDailyMatch ? cetDateKey : activeDailyDateKey}
+            activeDateKey={activeDailyDateKey || cetDateKey}
             countdownStr={countdownStr}
             stats={stats}
-            onPlayAgain={(replayMode) => handleStartMatch(replayMode ?? resolvedFullTimeMode)}
+            onPlayAgain={(replayMode) => {
+              const targetMode = replayMode ?? resolvedFullTimeMode;
+              if (!isDailyMatch && targetMode === 'rare_call') {
+                handleOpenArchive('rare_call');
+                return;
+              }
+              handleStartMatch(targetMode);
+            }}
             onOpenArchive={
               !isDailyMatch &&
-              (resolvedFullTimeMode === 'club_trail' || resolvedFullTimeMode === 'career_trail')
-                ? () => setArchiveModalMode(resolvedFullTimeMode)
+              (resolvedFullTimeMode === 'club_trail' ||
+                resolvedFullTimeMode === 'career_trail' ||
+                resolvedFullTimeMode === 'rare_call')
+                ? () => handleOpenArchive(resolvedFullTimeMode)
                 : undefined
             }
             onSelectTodayChallenge={
               !isDailyMatch &&
-              (resolvedFullTimeMode === 'club_trail' || resolvedFullTimeMode === 'career_trail')
+              (resolvedFullTimeMode === 'club_trail' ||
+                resolvedFullTimeMode === 'career_trail' ||
+                resolvedFullTimeMode === 'rare_call')
                 ? () => handleStartMatch(resolvedFullTimeMode, cetDateKey)
                 : undefined
             }
@@ -1999,7 +2275,9 @@ export default function App() {
               <p className="text-sm leading-relaxed text-[#94A3B8]">
                 {isDailyMatch
                   ? 'Your Daily Quiz progress is saved automatically. Return anytime today to resume from your current question.'
-                  : 'Leaving now ends this live match and clears your current score.'}
+                  : selectedMode === 'rare_call'
+                    ? 'Your Rare Call progress is saved automatically for this date. Return anytime to resume from your current prompt.'
+                    : 'Leaving now ends this live match and clears your current score.'}
               </p>
             </div>
             <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
