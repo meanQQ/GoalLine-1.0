@@ -6,6 +6,7 @@ import {
   buildSeedRunIdentity,
   computeSeedDistributionStats,
   fetchSeedDistribution,
+  isSeedRunModeAllowed,
   normalizeSeedScore,
   resolveSeedActorKey,
   resolveSeedActorKeySync,
@@ -37,6 +38,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     () => buildSeedRunIdentity({ mode, isDailyMatch, dateKey, records }),
     [mode, isDailyMatch, dateKey, records],
   );
+  const isChartModeAllowed = isSeedRunModeAllowed(identity.mode);
 
   const normalizedUserScore = useMemo(
     () => normalizeSeedScore(totalScore, maxPossibleScore),
@@ -63,6 +65,11 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
   const [hoveredBin, setHoveredBin] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!isChartModeAllowed) {
+      setIsLoading(false);
+      return;
+    }
+
     let active = true;
 
     const load = async () => {
@@ -129,6 +136,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     correctCount,
     records.length,
     shouldUpsert,
+    isChartModeAllowed,
   ]);
 
   const displayMax = maxPossibleScore > 0 ? maxPossibleScore : 1000;
@@ -350,6 +358,10 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       bin.index === distribution.bins.length - 1 ? displayMax : toDisplayPts(bin.maxScore);
     return `${low.toLocaleString('en-US')}–${high.toLocaleString('en-US')}`;
   };
+
+  if (!isChartModeAllowed) {
+    return null;
+  }
 
   return (
     <div className="rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#070B12] p-4 sm:p-5 space-y-3">

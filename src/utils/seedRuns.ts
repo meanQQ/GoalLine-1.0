@@ -53,6 +53,19 @@ const FALLBACK_STORAGE_KEY = 'goalline_seed_runs_fallback_v1';
 const MAX_FALLBACK_ENTRIES = 60;
 const BIN_COUNT = 10;
 
+/**
+ * Explicit allowlist of modes that display a global seed distribution chart
+ * and persist scores into public.seed_runs.
+ */
+export const SEED_RUN_CHART_MODES = new Set<string>([
+  'daily_quiz',
+  'rare_call',
+]);
+
+export function isSeedRunModeAllowed(mode: string): boolean {
+  return SEED_RUN_CHART_MODES.has(String(mode ?? '').trim().toLowerCase());
+}
+
 let rpcUnavailable = false;
 let rpcMissingLogged = false;
 const inFlightUpserts = new Map<string, Promise<boolean>>();
@@ -330,6 +343,10 @@ export async function upsertSeedRun(params: {
   totalRounds?: number;
   actorKey?: string;
 }): Promise<boolean> {
+  if (!isSeedRunModeAllowed(params.mode)) {
+    return false;
+  }
+
   const actorKey = params.actorKey ?? (await resolveSeedActorKey());
   const normalizedScore = normalizeSeedScore(params.score, params.maxScore);
   writeFallbackRun(params.mode, params.seedKey, actorKey, normalizedScore);
@@ -529,8 +546,21 @@ export async function fetchSeedDistribution(params: {
   maxScore: number;
   actorKey?: string;
 }): Promise<SeedDistributionResult> {
-  const actorKey = params.actorKey ?? (await resolveSeedActorKey());
   const userScore = normalizeSeedScore(params.score, params.maxScore);
+
+  if (!isSeedRunModeAllowed(params.mode)) {
+    return computeSeedDistributionStats({
+      mode: params.mode,
+      seedKey: params.seedKey,
+      actorKey: params.actorKey ?? resolveSeedActorKeySync(),
+      userScore,
+      scores: [userScore],
+      source: 'local',
+      synced: false,
+    });
+  }
+
+  const actorKey = params.actorKey ?? (await resolveSeedActorKey());
 
   const pendingKey = `${params.mode}::${params.seedKey}::${actorKey}`;
   const pendingUpsert = inFlightUpserts.get(pendingKey);

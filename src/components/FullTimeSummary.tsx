@@ -10,11 +10,8 @@ import {
   Copy,
   Flame,
   Home,
-  Loader2,
-  MessageSquarePlus,
   RotateCcw,
   Search,
-  Send,
   Trophy,
   X,
 } from 'lucide-react';
@@ -40,16 +37,9 @@ import {
   formatShareableResult,
   MODE_LABELS,
   saveMatchRating,
-  saveQuestionSuggestion,
 } from '../utils/storage';
 import { SeedDistributionChart } from './SeedDistributionChart';
 import { RANK_LADDER } from '../data/modesCatalog';
-import {
-  FEEDBACK_MAX_CHARS,
-  FEEDBACK_MIN_CHARS,
-  getRemainingFeedbackCooldownSec,
-  submitQuestionSuggestion,
-} from '../utils/telegramFeedback';
 import {
   ReportIssueModal,
   ReportIssueTriggerButton,
@@ -359,6 +349,23 @@ const KrillionRankBrackets: React.FC<{
   );
 };
 
+const normalizeSearchText = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+const matchesAnswerSearch = (ans: RareCallAnswerOption, normalizedQuery: string) => {
+  if (!normalizedQuery) return true;
+  if (normalizeSearchText(ans.name).includes(normalizedQuery)) return true;
+  if (ans.note && normalizeSearchText(ans.note).includes(normalizedQuery)) return true;
+  if (ans.aliases?.some((alias) => normalizeSearchText(alias).includes(normalizedQuery))) {
+    return true;
+  }
+  return false;
+};
+
 const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   const [activeFilter, setActiveFilter] = useState<TierFilter>('All');
   const [activeGroupFilter, setActiveGroupFilter] = useState<string>('All');
@@ -366,7 +373,10 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
 
   const rareQuestion = record.question.type === 'rare_call' ? record.question : null;
   const customGroups = rareQuestion?.groups;
-  const hasCustomGroups = Boolean(customGroups && customGroups.length > 0);
+  const isUnifiedRarityLayout =
+    rareQuestion?.id === 'cur-rare-137' ||
+    rareQuestion?.validationRule?.id === 'teammate_neymar';
+  const hasCustomGroups = !isUnifiedRarityLayout && Boolean(customGroups && customGroups.length > 0);
 
   const resolvedPool: RareCallAnswerOption[] = useMemo(
     () => (rareQuestion ? getResolvedRareCallAnswers(rareQuestion) : []),
@@ -374,18 +384,12 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   );
 
   const displayGroups: RareCallAnswerGroup[] = useMemo(() => {
-    if (!customGroups || customGroups.length === 0) return [];
+    if (!hasCustomGroups || !customGroups || customGroups.length === 0) return [];
     const seen = new Set<string>();
-    const normalizeKey = (s: string) =>
-      s
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim();
 
     const groups: RareCallAnswerGroup[] = customGroups.map((g) => {
       const unique = g.answers.filter((a) => {
-        const k = normalizeKey(a.name);
+        const k = normalizeSearchText(a.name);
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -396,7 +400,7 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
       };
     });
 
-    const extraMatches = resolvedPool.filter((a) => !seen.has(normalizeKey(a.name)));
+    const extraMatches = resolvedPool.filter((a) => !seen.has(normalizeSearchText(a.name)));
     if (extraMatches.length > 0) {
       groups.push({
         label: 'More Accepted Matches',
@@ -406,14 +410,37 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
     }
 
     return groups;
-  }, [customGroups, resolvedPool]);
+  }, [hasCustomGroups, customGroups, resolvedPool]);
 
-  const validAnswers = rareQuestion ? rareQuestion.validAnswers : [];
+  const sortedAnswers: RareCallAnswerOption[] = useMemo(() => {
+    if (!rareQuestion) return [];
+    const seen = new Set<string>();
+    const combined: RareCallAnswerOption[] = [];
 
-  const sortedAnswers: RareCallAnswerOption[] = useMemo(
-    () => [...validAnswers].sort((a, b) => b.distanceMeters - a.distanceMeters),
-    [validAnswers],
-  );
+    const addOption = (opt: RareCallAnswerOption) => {
+      const key = normalizeSearchText(opt.name);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      combined.push(opt);
+    };
+
+    if (isUnifiedRarityLayout) {
+      for (const ans of rareQuestion.validAnswers) addOption(ans);
+      if (customGroups?.length) {
+        for (const group of customGroups) {
+          for (const ans of group.answers) addOption(ans);
+        }
+      }
+      for (const ans of resolvedPool) addOption(ans);
+    } else {
+      for (const ans of rareQuestion.validAnswers) addOption(ans);
+      if (!hasCustomGroups) {
+        for (const ans of resolvedPool) addOption(ans);
+      }
+    }
+
+    return combined.sort((a, b) => b.distanceMeters - a.distanceMeters);
+  }, [rareQuestion, isUnifiedRarityLayout, customGroups, resolvedPool]);
 
   const counts = useMemo(() => {
     const map: Record<PlayableRarityTier, number> = {
@@ -431,32 +458,22 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   }, [sortedAnswers]);
 
   const filteredAnswers = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = normalizeSearchText(searchTerm);
     return sortedAnswers.filter((ans) => {
       const tier = getRarityTierFromDistance(ans.distanceMeters);
       if (activeFilter !== 'All' && tier !== activeFilter) return false;
-      if (!q) return true;
-      return (
-        ans.name.toLowerCase().includes(q) ||
-        Boolean(ans.note?.toLowerCase().includes(q))
-      );
+      return matchesAnswerSearch(ans, q);
     });
   }, [sortedAnswers, activeFilter, searchTerm]);
 
   const filteredDisplayGroups = useMemo(() => {
     if (!hasCustomGroups) return [];
-    const q = searchTerm.trim().toLowerCase();
+    const q = normalizeSearchText(searchTerm);
     return displayGroups
       .filter((g) => activeGroupFilter === 'All' || g.label === activeGroupFilter)
       .map((g) => ({
         ...g,
-        answers: q
-          ? g.answers.filter(
-              (ans) =>
-                ans.name.toLowerCase().includes(q) ||
-                Boolean(ans.note?.toLowerCase().includes(q)),
-            )
-          : g.answers,
+        answers: q ? g.answers.filter((ans) => matchesAnswerSearch(ans, q)) : g.answers,
       }))
       .filter((g) => g.answers.length > 0);
   }, [hasCustomGroups, displayGroups, activeGroupFilter, searchTerm]);
@@ -466,6 +483,7 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   const userPickName = record.grade.matchedAnswer?.name ?? record.grade.canonicalAnswer;
   const userTier = record.grade.rarityTier;
   const totalCustomCount = displayGroups.reduce((sum, g) => sum + g.answers.length, 0);
+  const ruleLabel = !isUnifiedRarityLayout ? rareQuestion.validationRule?.label?.trim() : '';
 
   return (
     <div className="mt-4 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/85 p-4 sm:p-5 space-y-4">
@@ -496,9 +514,9 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
         </div>
       </div>
 
-      {rareQuestion.validationRule?.label && (
+      {ruleLabel && (
         <div className="text-[11px] font-mono text-[#94A3B8]">
-          {rareQuestion.validationRule.label}
+          {ruleLabel}
         </div>
       )}
 
@@ -746,10 +764,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     errorReason: string | null;
     debugMeta?: ShareCopyDebugMeta;
   }>({ open: false, text: '', errorReason: null });
-  const [expandedRoundId, setExpandedRoundId] = useState<string | null>(() => {
-    const firstRare = records.find((r) => r.question.type === 'rare_call');
-    return firstRare ? firstRare.question.id : null;
-  });
+  const [expandedRoundId, setExpandedRoundId] = useState<string | null>(null);
 
   // Derive actual played mode from round records so header never displays a stale mode (e.g. "True or False" after Rare Call)
   const effectiveMode: GameMode = useMemo(() => {
@@ -795,16 +810,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     return Math.round(sum / records.length);
   }, [isRareCallMode, records]);
 
-  const [suggestModalOpen, setSuggestModalOpen] = useState(false);
-  const [suggestionInput, setSuggestionInput] = useState('');
-  const [suggestionNotes, setSuggestionNotes] = useState('');
-  const [suggestionStatus, setSuggestionStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>(
-    'idle',
-  );
-  const [suggestionFeedbackMsg, setSuggestionFeedbackMsg] = useState('');
-  const [suggestionCooldownSec, setSuggestionCooldownSec] = useState<number>(() =>
-    getRemainingFeedbackCooldownSec(),
-  );
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -812,28 +817,9 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     ? 'Daily Quiz'
     : (MODE_LABELS[effectiveMode] as ReportableModeName);
 
-  useEffect(() => {
-    if (suggestionCooldownSec <= 0) return;
-    const timer = setInterval(() => {
-      setSuggestionCooldownSec(getRemainingFeedbackCooldownSec());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [suggestionCooldownSec]);
-
-  useEffect(() => {
-    if (!suggestModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSuggestModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [suggestModalOpen]);
-
   // Enter triggers primary action when not typing, viewing history, or reporting an error
   useEffect(() => {
-    if (onBackToHistory || reportOpen || suggestModalOpen) return;
+    if (onBackToHistory || reportOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.defaultPrevented || e.isComposing) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -868,7 +854,7 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onPlayAgain, effectiveMode, onOpenArchive, onBackToHub, onBackToHistory, isDailyMatch, isDailySoloMode, reportOpen, suggestModalOpen]);
+  }, [onPlayAgain, effectiveMode, onOpenArchive, onBackToHub, onBackToHistory, isDailyMatch, isDailySoloMode, reportOpen]);
 
   const handleCopy = async () => {
     const modeSlug = normalizeShareModeSlug(effectiveMode, isDailyMatch);
@@ -925,57 +911,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     }
   };
 
-  const handleSuggestionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (suggestionStatus === 'sending') return;
-
-    const trimmed = suggestionInput.trim();
-    if (trimmed.length < FEEDBACK_MIN_CHARS) {
-      setSuggestionStatus('error');
-      setSuggestionFeedbackMsg(
-        `Please enter at least ${FEEDBACK_MIN_CHARS} characters before sending.`,
-      );
-      return;
-    }
-
-    if (suggestionCooldownSec > 0) {
-      setSuggestionStatus('error');
-      setSuggestionFeedbackMsg(
-        `Please wait ${suggestionCooldownSec}s before sending another submission.`,
-      );
-      return;
-    }
-
-    setSuggestionStatus('sending');
-    setSuggestionFeedbackMsg('Sending...');
-
-    const trimmedNotes = suggestionNotes.trim();
-    const combinedMessage = trimmedNotes
-      ? `${trimmed}\n\nSample answers / notes: ${trimmedNotes}`
-      : trimmed;
-
-    const result = await submitQuestionSuggestion({
-      message: combinedMessage,
-      targetMode: isDailyMatch ? 'daily_quiz' : effectiveMode,
-      context: isDailyMatch
-        ? `Daily Quiz Full-Time Screen (${cetDateKey})`
-        : `${effectiveModeLabel} Full-Time Screen`,
-    });
-
-    if (result.ok) {
-      saveQuestionSuggestion(combinedMessage, isDailyMatch ? 'daily_quiz' : effectiveMode);
-      setSuggestionInput('');
-      setSuggestionNotes('');
-      setSuggestionStatus('sent');
-      setSuggestionFeedbackMsg('Sent! Thanks for helping expand GoalLine.');
-      setSuggestionCooldownSec(getRemainingFeedbackCooldownSec());
-    } else {
-      setSuggestionStatus('error');
-      setSuggestionFeedbackMsg(result.error);
-      setSuggestionCooldownSec(getRemainingFeedbackCooldownSec());
-    }
-  };
-
   const handleSelectRating = (rating: number) => {
     setSelectedRating(rating);
     saveMatchRating(rating, effectiveMode, cetDateKey);
@@ -1016,148 +951,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
     />
   );
 
-  const suggestQuestionModal = suggestModalOpen ? (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="suggest-question-modal-title"
-      onClick={() => setSuggestModalOpen(false)}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-[rgba(148,163,184,0.26)] bg-[#0B0F17] p-5 sm:p-6 shadow-[0_28px_80px_-20px_rgba(0,0,0,0.95)] space-y-4"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#A3E635]">
-              <MessageSquarePlus className="h-3.5 w-3.5" />
-              <span>{effectiveModeLabel}</span>
-            </div>
-            <h2
-              id="suggest-question-modal-title"
-              className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC]"
-            >
-              Suggest a Question
-            </h2>
-            <p className="text-xs text-[#94A3B8]">
-              Pitch a football prompt for future {effectiveModeLabel} decks.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuggestModalOpen(false)}
-            aria-label="Close suggest question modal"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] text-[#94A3B8] hover:border-[#A3E635]/50 hover:text-[#F8FAFC] transition-colors cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSuggestionSubmit} className="space-y-3.5">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="suggest-modal-prompt"
-              className="flex items-center justify-between text-xs font-medium text-[#CBD5E1]"
-            >
-              <span>Question Prompt</span>
-              <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                {suggestionInput.length}/{FEEDBACK_MAX_CHARS}
-              </span>
-            </label>
-            <textarea
-              id="suggest-modal-prompt"
-              autoFocus
-              rows={3}
-              maxLength={FEEDBACK_MAX_CHARS}
-              value={suggestionInput}
-              onChange={(e) => {
-                setSuggestionInput(e.target.value);
-                if (suggestionStatus === 'sent' || suggestionStatus === 'error') {
-                  setSuggestionStatus('idle');
-                  setSuggestionFeedbackMsg('');
-                }
-              }}
-              placeholder={
-                isRareCallMode
-                  ? 'e.g., Name a player who scored in both a Champions League final and World Cup final...'
-                  : 'e.g., Trivia prompt, timeline sequence, or mystery player idea...'
-              }
-              className="w-full rounded-xl border border-[rgba(148,163,184,0.22)] bg-[#131A26] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none resize-none"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="suggest-modal-notes"
-              className="text-xs font-medium text-[#CBD5E1]"
-            >
-              Sample Answers / Notes <span className="text-[#64748B]">(optional)</span>
-            </label>
-            <input
-              id="suggest-modal-notes"
-              type="text"
-              maxLength={240}
-              value={suggestionNotes}
-              onChange={(e) => setSuggestionNotes(e.target.value)}
-              placeholder="e.g., Messi, Zidane, Ronaldo Nazário..."
-              className="w-full rounded-xl border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#64748B] focus:border-[#A3E635] focus:outline-none min-h-[44px]"
-            />
-          </div>
-
-          {suggestionStatus === 'sent' && (
-            <div role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-              <Check className="h-3.5 w-3.5" />
-              <span>{suggestionFeedbackMsg}</span>
-            </div>
-          )}
-          {suggestionStatus === 'error' && (
-            <div role="alert" className="inline-flex items-start gap-1.5 text-xs text-red-300">
-              <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-              <span>{suggestionFeedbackMsg}</span>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[rgba(148,163,184,0.12)]">
-            <button
-              type="button"
-              onClick={() => setSuggestModalOpen(false)}
-              className="rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[44px]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={
-                suggestionStatus === 'sending' ||
-                suggestionCooldownSec > 0 ||
-                suggestionInput.trim().length < FEEDBACK_MIN_CHARS
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#A3E635] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#0B0F17] hover:bg-[#84CC16] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer min-h-[44px]"
-            >
-              {suggestionStatus === 'sending' ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Sending...</span>
-                </>
-              ) : suggestionCooldownSec > 0 ? (
-                <>
-                  <Clock className="h-4 w-4" />
-                  <span>Wait {suggestionCooldownSec}s</span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  <span>Submit Question</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  ) : null;
-
   const bottomRecapAndFeedback = (
     <section
       aria-label="Matchday career recap and feedback"
@@ -1195,33 +988,18 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         )}
       </div>
 
-      {/* Bottom Row: Suggest Question Trigger + 1–5 Match Rating */}
+      {/* Bottom Row: 1–5 Match Rating */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-medium text-[#94A3B8]">
-            Got a great prompt for future {effectiveModeLabel} decks?
+            {selectedRating !== null
+              ? `Match rated ${selectedRating}/5 — thanks!`
+              : 'How did today’s match feel? Rate 1–5.'}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSuggestionStatus('idle');
-              setSuggestionFeedbackMsg('');
-              setSuggestModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[44px]"
-          >
-            <MessageSquarePlus className="h-4 w-4" />
-            <span>Suggest Question</span>
-          </button>
         </div>
 
         {/* 1–5 Match Rating Selector */}
         <div className="space-y-1.5 sm:text-right">
-          <div className="text-xs font-medium text-[#94A3B8]">
-            {selectedRating !== null
-              ? `Match rated ${selectedRating}/5 — thanks!`
-              : 'Rate this match (1–5)'}
-          </div>
           <div
             role="group"
             aria-label="Rate this match from 1 to 5"
@@ -1360,18 +1138,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                   <Home className="h-4 w-4" />
                   <span>Back to Hub</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSuggestionStatus('idle');
-                    setSuggestionFeedbackMsg('');
-                    setSuggestModalOpen(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
-                >
-                  <MessageSquarePlus className="h-4 w-4" />
-                  <span>Suggest Question</span>
-                </button>
               </div>
 
               <ReportIssueTriggerButton onClick={() => setReportOpen(true)} />
@@ -1420,19 +1186,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
                 >
                   {copied ? <Check className="h-4 w-4 text-[#A3E635]" /> : <Copy className="h-4 w-4" />}
                   <span>{copied ? 'Copied!' : 'Copy Result'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSuggestionStatus('idle');
-                    setSuggestionFeedbackMsg('');
-                    setSuggestModalOpen(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
-                >
-                  <MessageSquarePlus className="h-4 w-4" />
-                  <span>Suggest Question</span>
                 </button>
 
                 <button
@@ -1548,7 +1301,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
         <DataDisclaimerNote className="text-center" />
         {copiedToast}
         {copyFallbackModal}
-        {suggestQuestionModal}
         <ReportIssueModal
           isOpen={reportOpen}
           defaultType="bug"
@@ -1689,19 +1441,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setSuggestionStatus('idle');
-                setSuggestionFeedbackMsg('');
-                setSuggestModalOpen(true);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#A3E635]/40 bg-[#0B0F17] px-4 py-3 text-sm font-semibold text-[#A3E635] hover:bg-[#A3E635]/12 transition-colors cursor-pointer min-h-[46px]"
-            >
-              <MessageSquarePlus className="h-4 w-4" />
-              <span>Suggest Question</span>
-            </button>
-
-            <button
-              type="button"
               onClick={onBackToHub}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-[rgba(148,163,184,0.16)] bg-transparent px-4 py-3 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer min-h-[46px]"
             >
@@ -1818,7 +1557,6 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
       <AdSlot placement="post_match" format="banner" />
       {copiedToast}
       {copyFallbackModal}
-      {suggestQuestionModal}
       <ReportIssueModal
         isOpen={reportOpen}
         defaultType="bug"

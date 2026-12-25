@@ -684,6 +684,9 @@ export const EXTRA_HISTORICAL_TEAMMATES: Record<TeammateRuleId, TeammateRuleCand
     { name: 'Kaká', aliases: ['kaka'], distanceMeters: 34, note: 'Brazil (2010–2016)' },
     { name: 'Alex Sandro', distanceMeters: 42, note: 'Santos (2010–2011) & Brazil' },
     { name: 'Felipe Anderson', distanceMeters: 54, note: 'Santos (2010–2013) & Brazil' },
+    { name: 'Lucas Paquetá', aliases: ['Paqueta', 'Paquetá', 'Lucas Paqueta'], distanceMeters: 44, note: 'Brazil (2018–)' },
+    { name: 'Julian Draxler', aliases: ['Draxler'], distanceMeters: 48, note: 'PSG (2017–2022)' },
+    { name: 'Leandro Paredes', aliases: ['Paredes'], distanceMeters: 42, note: 'PSG (2019–2022)' },
   ].filter((c) => !c.note.includes('skipped')),
 
   teammate_zinedine_zidane: [

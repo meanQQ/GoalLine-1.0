@@ -609,22 +609,36 @@ export function getBarcelonaAllowlistCandidates(question: RareCallQuestion): Rar
   });
 }
 
+const EXTRA_PROMPT_ALLOWLIST: Partial<Record<string, RuleRegistryCandidate[]>> = {
+  'cur-rare-99': [
+    {
+      name: 'Anatoliy Trubin',
+      aliases: ['Trubin', 'Anatoly Trubin', 'Анатолий Трубин'],
+      distanceMeters: 76,
+      note: 'Official senior goal (Benfica)',
+    },
+  ],
+};
+
 const resolvedPoolCache = new Map<string, RareCallAnswerOption[]>();
 
 /**
  * Builds the unified validation/display answer pool for a Rare Call question:
  * 1. Starts with `question.validAnswers` (preserving the canonical 100m GOAT pick and group metadata).
- * 2. Applies explicit non-mutating client metadata allowlist fallbacks (e.g., "Dro" & "Ferran Torres" for Barcelona/PSG prompts).
+ * 2. Applies explicit non-mutating client metadata allowlist fallbacks (e.g., "Dro" & "Ferran Torres" for Barcelona/PSG prompts, "Anatoliy Trubin" for Goalscoring Goalkeepers).
  * 3. For rule-backed prompts, merges verified extended registry entries and live metadata-qualified entries.
  */
 export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCallAnswerOption[] {
   const barcaFallback = getBarcelonaAllowlistCandidates(question);
-  if (!question.validationRule && barcaFallback.length === 0) {
+  const promptFallback = (EXTRA_PROMPT_ALLOWLIST[question.id] ?? []).map((entry) =>
+    buildOption(entry),
+  );
+  if (!question.validationRule && barcaFallback.length === 0 && promptFallback.length === 0) {
     return question.validAnswers;
   }
 
   const ruleTag = question.validationRule?.id ?? 'none';
-  const cacheKey = `${question.id}::${ruleTag}::${question.validAnswers.length}::${barcaFallback.length}`;
+  const cacheKey = `${question.id}::${ruleTag}::${question.validAnswers.length}::${barcaFallback.length}::${promptFallback.length}`;
   const cached = resolvedPoolCache.get(cacheKey);
   if (cached) return cached;
 
@@ -647,6 +661,10 @@ export function getResolvedRareCallAnswers(question: RareCallQuestion): RareCall
 
   for (const fallbackAns of barcaFallback) {
     register(fallbackAns, false);
+  }
+
+  for (const promptAns of promptFallback) {
+    register(promptAns, true);
   }
 
   if (question.validationRule) {

@@ -136,7 +136,11 @@ import {
   saveRecentPlayedModes,
   type ModePackSlug,
 } from './utils/storage';
-import { buildSeedRunIdentity, upsertSeedRun } from './utils/seedRuns';
+import {
+  buildSeedRunIdentity,
+  isSeedRunModeAllowed,
+  upsertSeedRun,
+} from './utils/seedRuns';
 
 type AppScreen =
   | 'HOME'
@@ -1604,20 +1608,24 @@ export default function App() {
       });
     }
 
-    const seedIdentity = buildSeedRunIdentity({
-      mode: playedMode,
-      isDailyMatch,
-      dateKey: activeDailyDateKey || cetDateKey,
-      records: finalRecords,
-    });
-    void upsertSeedRun({
-      mode: seedIdentity.mode,
-      seedKey: seedIdentity.seedKey,
-      score: clampedFinalScore,
-      maxScore: totalMax,
-      correctCount: roundCorrect,
-      totalRounds: finalRecords.length,
-    });
+    if (isDailyMatch || playedMode === 'rare_call') {
+      const seedIdentity = buildSeedRunIdentity({
+        mode: playedMode,
+        isDailyMatch,
+        dateKey: activeDailyDateKey || cetDateKey,
+        records: finalRecords,
+      });
+      if (isSeedRunModeAllowed(seedIdentity.mode)) {
+        void upsertSeedRun({
+          mode: seedIdentity.mode,
+          seedKey: seedIdentity.seedKey,
+          score: clampedFinalScore,
+          maxScore: totalMax,
+          correctCount: roundCorrect,
+          totalRounds: finalRecords.length,
+        });
+      }
+    }
 
     const prevModeBest = stats.modeBests[playedMode] ?? {
       bestScore: 0,

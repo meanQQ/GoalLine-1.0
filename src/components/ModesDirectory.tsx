@@ -386,12 +386,14 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
             handleSelectModeCard(mode);
           }
         }}
-        className={`group flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
+        className={`group flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 transition-all duration-200 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A3E635] ${
           isDailyLocked
-            ? 'border-[rgba(148,163,184,0.16)] bg-[#111824]/80 hover:border-[rgba(251,191,36,0.35)]'
-            : isSelected
-              ? 'border-[rgba(163,230,53,0.5)] bg-[#141E2B]'
-              : 'border-[rgba(148,163,184,0.18)] bg-[#111824] hover:border-[rgba(148,163,184,0.36)] hover:bg-[#131C28]'
+            ? 'border-[rgba(148,163,184,0.16)] bg-[#111824]/80 hover:border-[rgba(251,191,36,0.4)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-14px_rgba(0,0,0,0.8)]'
+            : isDoneToday
+              ? 'border-emerald-500/32 bg-[#101C1B] hover:border-emerald-400/55 hover:bg-[#122220] hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-16px_rgba(16,185,129,0.22)]'
+              : isSelected
+                ? 'border-[rgba(163,230,53,0.55)] bg-[#141E2B] shadow-[0_10px_28px_-16px_rgba(163,230,53,0.22)] hover:border-[rgba(163,230,53,0.75)] hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-16px_rgba(0,0,0,0.9)]'
+                : 'border-[rgba(148,163,184,0.18)] bg-[#111824] hover:border-[rgba(148,163,184,0.42)] hover:bg-[#141E2C] hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.88)]'
         }`}
       >
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
@@ -408,9 +410,14 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
               </h2>
               {isDailyLocked ? (
                 <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" aria-label="Locked" />
+              ) : isDoneToday ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-emerald-300 shrink-0">
+                  <Check className="h-2.5 w-2.5" />
+                  <span>Done</span>
+                </span>
               ) : isSelected ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A3E635] shrink-0">
-                  <Check className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#A3E635]/40 bg-[#A3E635]/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#A3E635] shrink-0">
+                  <Check className="h-2.5 w-2.5" />
                   <span>Active</span>
                 </span>
               ) : null}
@@ -499,19 +506,72 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
   /* Dedicated Pack Page View */
   if (activePack) {
     const hasImgError = Boolean(failedImages[activePack.id]);
+    const modeCount = activePack.modes.length;
+    const isDailyPack = activePack.schedule === 'daily';
+
+    const playedCount = activePack.modes.filter((mode) => {
+      if (isModeCompletedToday(mode.key)) return true;
+      if (isGameModeKey(mode.key)) {
+        return (stats.modeBests?.[mode.key]?.matchesPlayed ?? 0) > 0;
+      }
+      if (mode.key === 'mystery_player' && !isGuest && mysteryProgress) {
+        return mysteryProgress.guessIds.length > 0;
+      }
+      return false;
+    }).length;
+
+    let bestSummary: { score: number; cap: number; ratio: number } | null = null;
+    for (const mode of activePack.modes) {
+      if (!isGameModeKey(mode.key)) continue;
+      const rec = stats.modeBests?.[mode.key];
+      if (!rec || rec.matchesPlayed <= 0) continue;
+      const cap = mode.key === 'rare_call' ? RARE_CALL_MAX_SCORE : 1000;
+      const score = Math.min(cap, Math.max(0, rec.bestScore));
+      const ratio = cap > 0 ? score / cap : 0;
+      if (!bestSummary || ratio > bestSummary.ratio || (ratio === bestSummary.ratio && score > bestSummary.score)) {
+        bestSummary = { score, cap, ratio };
+      }
+    }
+
+    const resumeCandidate = activePack.modes.find(
+      (mode) =>
+        !isModeLockedForGuest(mode) &&
+        mode.key === 'rare_call' &&
+        !isModeCompletedToday(mode.key) &&
+        rareCallTodaySession?.status === 'in_progress',
+    );
+    const activeCandidate = activePack.modes.find(
+      (mode) =>
+        !isModeLockedForGuest(mode) &&
+        (focusedModeKey === mode.key ||
+          (focusedModeKey === null && isGameModeKey(mode.key) && selectedMode === mode.key)),
+    );
+    const firstOpenCandidate = activePack.modes.find(
+      (mode) => !isModeLockedForGuest(mode) && !isModeCompletedToday(mode.key),
+    );
+    const firstUnlockedCandidate = activePack.modes.find((mode) => !isModeLockedForGuest(mode));
+    const quickLaunchMode =
+      resumeCandidate ?? firstOpenCandidate ?? activeCandidate ?? firstUnlockedCandidate ?? null;
+    const quickLaunchLabel = resumeCandidate
+      ? 'Resume'
+      : quickLaunchMode && isModeCompletedToday(quickLaunchMode.key)
+        ? 'View Result'
+        : 'Jump in';
+
+    const packStatus = getPackStatus(activePack);
+    const cadenceLabel = isDailyPack ? 'Daily' : 'Unlimited';
 
     return (
       <div key={activePack.id} className="w-full animate-pack-enter">
-        {/* Full-Width Slim Hero Strip (distinct from the tall index pack card) */}
+        {/* Full-Bleed Editorial Banner Header */}
         <section
           aria-label={`${activePack.title} header`}
-          className="relative w-full overflow-hidden border-b border-[rgba(148,163,184,0.16)] bg-[#090D14]"
+          className="relative w-full min-h-[208px] sm:min-h-[244px] flex flex-col justify-between overflow-hidden bg-[#0B0F17]"
         >
           {!hasImgError ? (
             <img
               src={activePack.headerImage}
-              alt=""
-              aria-hidden="true"
+              alt={activePack.headerAlt}
               referrerPolicy="no-referrer"
               onError={() =>
                 setFailedImages((prev) => ({
@@ -519,76 +579,145 @@ export const ModesDirectory: React.FC<ModesDirectoryProps> = ({
                   [activePack.id]: true,
                 }))
               }
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 blur-md scale-110 select-none"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center scale-[1.04] select-none"
             />
           ) : (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${activePack.fallbackGradient} opacity-80`}
+              className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${activePack.fallbackGradient}`}
             />
           )}
 
-          {/* Subtle dark atmospheric gradient veil for crisp legibility */}
+          {/* Atmospheric dark scrim + seamless bottom blend into #0B0F17 */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080C13]/95 via-[#0B0F17]/82 to-[#080C13]/90"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B0F17]/90 via-[#0B0F17]/52 to-[#0B0F17]/28"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-[#080C13]/70"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-[#0B0F17]/45 to-[#0B0F17]/55"
           />
 
-          <div className="relative z-10 mx-auto max-w-[780px] px-4 py-4 sm:px-6 sm:py-6 space-y-2.5">
-            {/* Breadcrumb navigation */}
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium">
+          {/* Top Breadcrumbs */}
+          <div className="relative z-10 mx-auto w-full max-w-[780px] px-4 pt-4 sm:px-6 sm:pt-5">
+            <nav
+              aria-label="Breadcrumb"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0B0F17]/55 px-2.5 py-1.5 text-xs font-medium backdrop-blur-sm"
+            >
               <button
                 type="button"
                 onClick={() => navigatePack(null)}
-                className="inline-flex items-center gap-1.5 text-[#CBD5E1] hover:text-[#A3E635] transition-colors cursor-pointer min-h-[36px]"
+                className="inline-flex items-center gap-1.5 text-[#E2E8F0] hover:text-[#A3E635] transition-colors cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to Packs</span>
               </button>
-              <span className="text-[#475569]" aria-hidden="true">/</span>
-              <span className="text-[#94A3B8] truncate">{activePack.title}</span>
+              <span className="text-[#64748B]" aria-hidden="true">/</span>
+              <span className="text-[#94A3B8] truncate max-w-[180px] sm:max-w-none">
+                {activePack.title}
+              </span>
             </nav>
+          </div>
 
-            {/* Compact Hero Title, Description & Meta */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F8FAFC] leading-tight">
-                    {activePack.title}
-                  </h1>
-                  {renderStatusBadge(activePack)}
-                </div>
-                <p className="text-xs sm:text-sm leading-snug text-[#CBD5E1]/90 max-w-[60ch]">
-                  {activePack.subtitle}
-                </p>
-              </div>
+          {/* Bottom Editorial Title Block */}
+          <div className="relative z-10 mx-auto w-full max-w-[780px] px-4 pb-5 pt-10 sm:px-6 sm:pb-6 sm:pt-12 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-sm ${
+                  isDailyPack
+                    ? 'border-[rgba(163,230,53,0.4)] bg-[#0B0F17]/75 text-[#D9F99D]'
+                    : 'border-[rgba(148,163,184,0.34)] bg-[#0B0F17]/75 text-[#E2E8F0]'
+                }`}
+              >
+                {isDailyPack && <Timer className="h-3 w-3 text-[#A3E635]" />}
+                <span>{cadenceLabel}</span>
+              </span>
+              {packStatus.label !== cadenceLabel && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium backdrop-blur-sm ${
+                    packStatus.tone === 'locked'
+                      ? 'border-amber-400/40 bg-[#0B0F17]/75 text-amber-200'
+                      : packStatus.tone === 'done'
+                        ? 'border-emerald-400/40 bg-[#0B0F17]/75 text-emerald-300'
+                        : 'border-[#A3E635]/40 bg-[#0B0F17]/75 text-[#D9F99D]'
+                  }`}
+                >
+                  {packStatus.tone === 'locked' ? (
+                    <Lock className="h-3 w-3" />
+                  ) : packStatus.tone === 'done' ? (
+                    <Check className="h-3 w-3" />
+                  ) : null}
+                  <span>{packStatus.label}</span>
+                </span>
+              )}
+              {isDailyPack && (!isGuest || activePack.id === 'recall') && (
+                <span className="font-mono text-[11px] text-[#CBD5E1]/90 tabular-nums drop-shadow-sm">
+                  Resets in {countdownStr} CET
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-mono tabular-nums text-[#94A3B8]">
-              <span className="text-[#F8FAFC] font-medium">
-                {activePack.modes.length} {activePack.modes.length === 1 ? 'mode' : 'modes'}
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#F8FAFC] leading-[1.08] drop-shadow-sm">
+              {activePack.title}
+            </h1>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-[#CBD5E1] max-w-[60ch] drop-shadow-sm">
+              {activePack.subtitle}
+            </p>
+          </div>
+        </section>
+
+        {/* Compact Pack HUD Strip */}
+        <section
+          aria-label="Pack overview stats"
+          className="w-full border-y border-[rgba(148,163,184,0.14)] bg-[#0F1622]/90 backdrop-blur-sm"
+        >
+          <div className="mx-auto flex max-w-[780px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#94A3B8]">
+              <span className="text-[#F8FAFC] font-semibold">
+                {modeCount} {modeCount === 1 ? 'mode' : 'modes'}
               </span>
-              <span className="text-[#475569]" aria-hidden="true">·</span>
-              <span>{activePack.schedule === 'daily' ? 'Resets daily CET' : 'Play anytime'}</span>
-              {activePack.schedule === 'daily' && (!isGuest || activePack.id === 'recall') && (
+              <span className="text-[#334155]" aria-hidden="true">|</span>
+              <span className={playedCount > 0 ? 'text-emerald-300 font-medium' : 'text-[#94A3B8]'}>
+                {playedCount} / {modeCount} {isDailyPack ? 'done' : 'modes played'}
+              </span>
+              {bestSummary && (
                 <>
-                  <span className="text-[#475569]" aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 text-[#CBD5E1]">
-                    <Timer className="h-3 w-3 text-[#A3E635]" />
-                    <span>{countdownStr}</span>
+                  <span className="text-[#334155]" aria-hidden="true">|</span>
+                  <span className="text-[#A3E635] font-medium">
+                    Best {bestSummary.score.toLocaleString('en-US')} / {bestSummary.cap.toLocaleString('en-US')}
                   </span>
                 </>
               )}
             </div>
+
+            {quickLaunchMode ? (
+              <button
+                type="button"
+                onClick={() => handleLaunchMode(quickLaunchMode)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#A3E635]/40 bg-[#A3E635]/10 px-3.5 py-2 text-xs font-semibold text-[#A3E635] hover:bg-[#A3E635]/20 hover:border-[#A3E635]/70 transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
+              >
+                <span>{quickLaunchLabel}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onRequireAuth(
+                    `Sign up or log in to unlock ${activePack.title} and all daily challenges.`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 transition-colors cursor-pointer min-h-[38px] whitespace-nowrap shrink-0"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                <span>Sign Up</span>
+              </button>
+            )}
           </div>
         </section>
 
-        {/* Mode Cards Immediately in Focus */}
-        <main className="mx-auto max-w-[780px] px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-7 space-y-6">
+        {/* Mode Cards */}
+        <main className="mx-auto max-w-[780px] px-4 pb-16 pt-6 sm:px-6 sm:pb-20 sm:pt-7 space-y-6">
           <section aria-label={`${activePack.title} modes`} className="space-y-3.5">
             {activePack.modes.map(renderModeCard)}
           </section>

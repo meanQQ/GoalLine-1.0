@@ -16249,6 +16249,7 @@ var init_rareCallBankPart2 = __esm({
           ["Jorge Campos", 64, "40+ goals (also played forward)", ["campos"]],
           ["Rene Higuita", 68, "43 career goals", ["higuita"]],
           ["Ivan Provedel", 72, "2023 UCL header vs Atletico", ["provedel"]],
+          ["Anatoliy Trubin", 76, "Official senior goal (Benfica)", ["Trubin", "Anatoly Trubin", "\u0410\u043D\u0430\u0442\u043E\u043B\u0438\u0439 \u0422\u0440\u0443\u0431\u0438\u043D"]],
           ["Brad Friedel", 78, "2004 for Blackburn vs Charlton", ["friedel"]],
           ["Mart Poom", 84, "2003 header for Sunderland vs Derby", ["poom"]],
           ["Marco Amelia", 88, "2006 UEFA Cup for Livorno", ["amelia"]],
@@ -18609,74 +18610,45 @@ var init_rareCallTeammateBank = __esm({
         explanation: "Neymar bridged the MSN era at Barcelona, Paris\u2019s superstar project, Saudi Pro League\u2019s Al-Hilal, two spells at Santos, and over a decade as Brazil\u2019s talisman.",
         validationRule: {
           id: "teammate_neymar",
-          label: "Roster Overlap: Santos \xB7 Barcelona \xB7 PSG \xB7 Al-Hilal \xB7 Brazil",
           tags: ["teammate", "played-with", "neymar"]
         },
-        acceptedAnswers: [],
-        groups: [
-          {
-            label: "Santos (2009\u201313 & 2025\u2013)",
-            description: "Vila Belmiro breakout & Libertadores triumph",
-            answers: [
-              ["Paulo Henrique Ganso", 44, "Santos (2009\u20132012) & Brazil", ["ganso"]],
-              ["Alex Sandro", 42, "Santos (2010\u20132011) & Brazil", ["alex sandro"]],
-              ["Danilo", 38, "Santos (2011) & Brazil", ["danilo"]],
-              ["Elano", 56, "Santos (2011\u20132012) & Brazil"],
-              ["Robinho", 48, "Santos (2010) & Brazil"],
-              ["Edu Dracena", 74, "Santos (2009\u20132013)"],
-              ["Arouca", 78, "Santos (2010\u20132013)"],
-              ["Rafael Cabral", 100, "Santos (2010\u20132013)", ["rafael cabral"]]
-            ]
-          },
-          {
-            label: "Barcelona (2013\u20132017)",
-            description: "The MSN treble years",
-            answers: [
-              ["Lionel Messi", 10, "Barcelona (2013\u20132017) & PSG (2021\u20132023)", ["messi"]],
-              ["Luis Su\xE1rez", 14, "Barcelona (2014\u20132017)", ["suarez"]],
-              ["Andr\xE9s Iniesta", 20, "Barcelona (2013\u20132017)", ["iniesta"]],
-              ["Xavi Hern\xE1ndez", 22, "Barcelona (2013\u20132015)", ["xavi"]],
-              ["Sergio Busquets", 24, "Barcelona (2013\u20132017)", ["busquets"]],
-              ["Ivan Rakiti\u0107", 32, "Barcelona (2014\u20132017)", ["rakitic"]],
-              ["Jordi Alba", 28, "Barcelona (2013\u20132017)", ["alba"]]
-            ]
-          },
-          {
-            label: "Paris Saint-Germain (2017\u20132023)",
-            description: "World-record \u20AC222m Paris chapter",
-            answers: [
-              ["Kylian Mbapp\xE9", 12, "PSG (2017\u20132023)", ["mbappe", "kylian mbappe"]],
-              ["Sergio Ramos", 26, "PSG (2021\u20132023)", ["ramos"]],
-              ["Edinson Cavani", 30, "PSG (2017\u20132020)", ["cavani"]],
-              ["Marco Verratti", 32, "PSG (2017\u20132023)", ["verratti"]],
-              ["Thiago Silva", 26, "PSG (2017\u20132020) & Brazil", ["thiago silva"]],
-              ["Marquinhos", 28, "PSG (2017\u20132023) & Brazil", ["marquinhos"]]
-            ]
-          },
-          {
-            label: "Al-Hilal (2023\u20132025)",
-            description: "Riyadh spell alongside European imports",
-            answers: [
-              ["Kalidou Koulibaly", 44, "Al-Hilal (2023\u20132025)", ["koulibaly"]],
-              ["Aleksandar Mitrovi\u0107", 46, "Al-Hilal (2023\u20132025)", ["mitrovic"]],
-              ["Yassine Bounou", 48, "Al-Hilal (2023\u20132025)", ["bono", "bounou"]],
-              ["R\xFAben Neves", 46, "Al-Hilal (2023\u20132025)", ["ruben neves"]],
-              ["Malcom", 50, "Al-Hilal (2023\u20132025)"],
-              ["Salem Al-Dawsari", 64, "Al-Hilal (2023\u20132025)", ["al dawsari"]]
-            ]
-          },
-          {
-            label: "Brazil (2010\u2013)",
-            description: "Sele\xE7\xE3o all-time top scorer era",
-            answers: [
-              ["Vin\xEDcius Jr", 20, "Brazil (2019\u2013)", ["vinicius", "vini jr"]],
-              ["Rodrygo", 26, "Brazil (2019\u2013)"],
-              ["Alisson", 28, "Brazil (2015\u2013)", ["alisson becker"]],
-              ["Casemiro", 26, "Brazil (2011\u2013)"],
-              ["Philippe Coutinho", 28, "Brazil (2010\u20132022)", ["coutinho"]],
-              ["Richarlison", 36, "Brazil (2018\u2013)"]
-            ]
-          }
+        acceptedAnswers: [
+          ["Paulo Henrique Ganso", 44, "Santos (2009\u20132012) & Brazil", ["ganso"]],
+          ["Alex Sandro", 42, "Santos (2010\u20132011) & Brazil", ["alex sandro"]],
+          ["Danilo", 38, "Santos (2011) & Brazil", ["danilo"]],
+          ["Elano", 56, "Santos (2011\u20132012) & Brazil"],
+          ["Robinho", 48, "Santos (2010) & Brazil"],
+          ["Edu Dracena", 74, "Santos (2009\u20132013)"],
+          ["Arouca", 78, "Santos (2010\u20132013)"],
+          ["Rafael Cabral", 100, "Santos (2010\u20132013)", ["rafael cabral"]],
+          ["Lionel Messi", 10, "Barcelona (2013\u20132017) & PSG (2021\u20132023)", ["messi"]],
+          ["Luis Su\xE1rez", 14, "Barcelona (2014\u20132017)", ["suarez"]],
+          ["Andr\xE9s Iniesta", 20, "Barcelona (2013\u20132017)", ["iniesta"]],
+          ["Xavi Hern\xE1ndez", 22, "Barcelona (2013\u20132015)", ["xavi"]],
+          ["Sergio Busquets", 24, "Barcelona (2013\u20132017)", ["busquets"]],
+          ["Ivan Rakiti\u0107", 32, "Barcelona (2014\u20132017)", ["rakitic"]],
+          ["Jordi Alba", 28, "Barcelona (2013\u20132017)", ["alba"]],
+          ["Kylian Mbapp\xE9", 12, "PSG (2017\u20132023)", ["mbappe", "kylian mbappe"]],
+          ["Sergio Ramos", 26, "PSG (2021\u20132023)", ["ramos"]],
+          ["Edinson Cavani", 30, "PSG (2017\u20132020)", ["cavani"]],
+          ["Marco Verratti", 32, "PSG (2017\u20132023)", ["verratti"]],
+          ["Thiago Silva", 26, "PSG (2017\u20132020) & Brazil", ["thiago silva"]],
+          ["Marquinhos", 28, "PSG (2017\u20132023) & Brazil", ["marquinhos"]],
+          ["Julian Draxler", 48, "PSG (2017\u20132022)", ["Draxler"]],
+          ["Leandro Paredes", 42, "PSG (2019\u20132022)", ["Paredes"]],
+          ["Kalidou Koulibaly", 44, "Al-Hilal (2023\u20132025)", ["koulibaly"]],
+          ["Aleksandar Mitrovi\u0107", 46, "Al-Hilal (2023\u20132025)", ["mitrovic"]],
+          ["Yassine Bounou", 48, "Al-Hilal (2023\u20132025)", ["bono", "bounou"]],
+          ["R\xFAben Neves", 46, "Al-Hilal (2023\u20132025)", ["ruben neves"]],
+          ["Malcom", 50, "Al-Hilal (2023\u20132025)"],
+          ["Salem Al-Dawsari", 64, "Al-Hilal (2023\u20132025)", ["al dawsari"]],
+          ["Vin\xEDcius Jr", 20, "Brazil (2019\u2013)", ["vinicius", "vini jr"]],
+          ["Rodrygo", 26, "Brazil (2019\u2013)"],
+          ["Alisson", 28, "Brazil (2015\u2013)", ["alisson becker"]],
+          ["Casemiro", 26, "Brazil (2011\u2013)"],
+          ["Philippe Coutinho", 28, "Brazil (2010\u20132022)", ["coutinho"]],
+          ["Richarlison", 36, "Brazil (2018\u2013)"],
+          ["Lucas Paquet\xE1", 44, "Brazil (2018\u2013)", ["Paqueta", "Paquet\xE1", "Lucas Paqueta"]]
         ]
       },
       // #7 — Played with Zinédine Zidane

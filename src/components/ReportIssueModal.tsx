@@ -68,7 +68,7 @@ export const ReportIssueTriggerButton: React.FC<ReportIssueTriggerButtonProps> =
     }`}
   >
     <Flag className="h-3.5 w-3.5 text-[#A3E635] shrink-0" />
-    <span>{reportOnly ? 'Report Error' : 'Submit Question / Report Error'}</span>
+    <span>{reportOnly ? 'Report Error' : 'Report / Suggest Question'}</span>
   </button>
 );
 
@@ -238,7 +238,7 @@ export const ReportIssueModal: React.FC<ReportIssueModalProps> = ({
               id="report-modal-title"
               className="font-display text-lg sm:text-xl font-bold text-[#F8FAFC]"
             >
-              {reportOnly ? 'Report Error' : 'Submit Question / Report Error'}
+              {reportOnly ? 'Report Error' : 'Report / Suggest Question'}
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
               <span>Mode tag:</span>

@@ -1358,6 +1358,7 @@ export const RARE_CALL_ENTRIES_PART_2: CompactRarePromptInput[] = [
       ['Jorge Campos', 64, '40+ goals (also played forward)', ['campos']],
       ['Rene Higuita', 68, '43 career goals', ['higuita']],
       ['Ivan Provedel', 72, '2023 UCL header vs Atletico', ['provedel']],
+      ['Anatoliy Trubin', 76, 'Official senior goal (Benfica)', ['Trubin', 'Anatoly Trubin', 'Анатолий Трубин']],
       ['Brad Friedel', 78, '2004 for Blackburn vs Charlton', ['friedel']],
       ['Mart Poom', 84, '2003 header for Sunderland vs Derby', ['poom']],
       ['Marco Amelia', 88, '2006 UEFA Cup for Livorno', ['amelia']],
