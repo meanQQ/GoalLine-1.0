@@ -300,7 +300,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         ? `${curvePath} L ${knots[n - 1].x.toFixed(2)} ${baseY} L ${knots[0].x.toFixed(2)} ${baseY} Z`
         : '';
 
-    const userClamped = Math.max(0, Math.min(scaleMax, distribution.userScore));
+    const userClamped = Math.max(0, Math.min(scaleMax, normalizedUserScore));
     const userX = startX + (userClamped / scaleMax) * plotWidth;
     // Evaluate exact monotone Hermite spline Y coordinate at userX so the dot sits dead-on the line
     let userCurveY = baseY;
@@ -343,7 +343,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       clampedYouLabelX,
       clampedAvgLabelX,
     };
-  }, [distribution, displayMax]);
+  }, [distribution, displayMax, normalizedUserScore]);
 
   const activeBin: SeedDistributionBin | null = useMemo(() => {
     if (hoveredBin === null) return null;
@@ -357,7 +357,37 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
   const displayUserScore = normalizedUserScore;
   const displayAvgScore = Math.round(distribution.avgScore);
   const displayHighScore = Math.round(distribution.maxScore);
-  const showSmallSampleNote = !isLoading && distribution.total < 3;
+  const exclusivePct =
+    distribution.total > 0
+      ? Math.round((distribution.strictlyLowerCount / distribution.total) * 100)
+      : 0;
+  const percentileLabel: { primary: string; note?: string } = useMemo(() => {
+    const total = distribution.total;
+    const strictlyBelow = distribution.strictlyLowerCount;
+    const isTop = displayUserScore === displayHighScore;
+
+    if (total <= 1) {
+      return { primary: 'First score today' };
+    }
+    if (total === 2) {
+      if (isTop) {
+        return {
+          primary: strictlyBelow >= 1 ? '#1 of 2 today' : 'Tied for #1 (2 players)',
+        };
+      }
+      return { primary: '#2 of 2 today' };
+    }
+    if (exclusivePct === 0 && isTop) {
+      return {
+        primary: 'Tied for #1 today',
+        note: `(Based on ${total} players)`,
+      };
+    }
+    return {
+      primary: `Better than ${exclusivePct}% of today's players`,
+      note: `(Based on ${total} players)`,
+    };
+  }, [distribution.total, distribution.strictlyLowerCount, displayUserScore, displayHighScore, exclusivePct]);
   const formatBinLabel = (bin: SeedDistributionBin) =>
     `${bin.minScore.toLocaleString('en-US')}–${bin.maxScore.toLocaleString('en-US')}`;
 
@@ -400,7 +430,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         viewBox="0 0 700 162"
         className="w-full h-auto block select-none"
         role="img"
-        aria-label={`Global score distribution curve for ${seedTitle}. Your score is ${displayUserScore.toLocaleString('en-US')} out of ${displayMax.toLocaleString('en-US')} points, better than ${distribution.beatPercent}% of today's players.`}
+        aria-label={`Global score distribution curve for ${seedTitle}. Your score is ${displayUserScore.toLocaleString('en-US')} out of ${displayMax.toLocaleString('en-US')} points. ${percentileLabel.primary}${percentileLabel.note ? ` ${percentileLabel.note}` : ''}.`}
       >
         <defs>
           <linearGradient id="seed-bell-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -612,14 +642,14 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         })}
       </svg>
 
-      {/* Krillion-Style Percentile Headline Underneath */}
+      {/* Krillion-Style Percentile / Rank Headline Underneath */}
       <div className="pt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-mono">
         <span className="text-xs sm:text-[13px] font-bold uppercase tracking-[0.12em] text-[#A3E635]">
-          Better than {distribution.beatPercent}% of today&apos;s players
+          {percentileLabel.primary}
         </span>
-        {showSmallSampleNote && (
+        {percentileLabel.note && (
           <span className="text-[11px] font-normal normal-case tracking-normal text-[#94A3B8]">
-            (Based on {distribution.total} {distribution.total === 1 ? 'player' : 'players'})
+            {percentileLabel.note}
           </span>
         )}
       </div>

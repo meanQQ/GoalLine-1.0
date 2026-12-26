@@ -356,9 +356,9 @@ export function computeSeedDistributionStats(params: {
   const equalCount = finalScores.filter((s) => s === clampedUser).length;
   const higherCount = finalScores.filter((s) => s > clampedUser).length;
 
-  // Exact requested formula: 100 when total <= 1, else Math.round((strictlyLowerCount / total) * 100)
+  // Exact exclusive percentile formula strictly from deduplicated seed_runs scores
   const beatPercent =
-    total <= 1 ? 100 : Math.round((strictlyLowerCount / total) * 100);
+    total > 0 ? Math.round((strictlyLowerCount / total) * 100) : 0;
 
   let sum = 0;
   let minScore = finalScores[0];
