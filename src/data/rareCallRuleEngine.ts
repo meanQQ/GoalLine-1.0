@@ -611,6 +611,36 @@ export function getBarcelonaAllowlistCandidates(question: RareCallQuestion): Rar
 }
 
 const EXTRA_PROMPT_ALLOWLIST: Partial<Record<string, RuleRegistryCandidate[]>> = {
+  'cur-rare-26': [
+    { name: 'Désiré Doué', aliases: ['Desire Doue', 'Doue', 'Doué'], distanceMeters: 36, note: '2025 brace (PSG)' },
+    { name: 'Achraf Hakimi', aliases: ['Hakimi', 'Achraf Hakimi'], distanceMeters: 42, note: '2025 (PSG)' },
+    { name: 'Khvicha Kvaratskhelia', aliases: ['Kvaratskhelia', 'Khvicha', 'Kvara', 'Khvicha Kvaratskhelia'], distanceMeters: 44, note: '2025 (PSG)' },
+    { name: 'Casemiro', aliases: ['Casemiro', 'Carlos Henrique Casimiro'], distanceMeters: 58, note: '2017 (Real Madrid)' },
+    { name: 'Senny Mayulu', aliases: ['Mayulu', 'Senny Mayulu'], distanceMeters: 78, note: '2025 (PSG)' },
+    { name: 'Neymar', aliases: ['neymar jr'], distanceMeters: 25, note: '2015 (Barcelona)' },
+    { name: 'Luis Suárez', aliases: ['suarez', 'luis suarez'], distanceMeters: 27, note: '2015 (Barcelona)' },
+    { name: 'Wayne Rooney', aliases: ['rooney'], distanceMeters: 37, note: '2011 (Man Utd)' },
+    { name: 'Frank Lampard', aliases: ['lampard'], distanceMeters: 39, note: '2008 (Chelsea)' },
+    { name: 'Thomas Müller', aliases: ['thomas muller', 'muller'], distanceMeters: 40, note: '2012 (Bayern Munich)' },
+    { name: 'Sadio Mané', aliases: ['sadio mane', 'mane'], distanceMeters: 41, note: '2018 (Liverpool)' },
+    { name: 'Marcelo', aliases: ['marcelo vieira'], distanceMeters: 45, note: '2014 (Real Madrid)' },
+    { name: 'Xabi Alonso', aliases: ['alonso'], distanceMeters: 50, note: '2005 (Liverpool)' },
+    { name: 'David Villa', aliases: ['villa'], distanceMeters: 51, note: '2011 (Barcelona)' },
+    { name: 'Ivan Rakitić', aliases: ['ivan rakitic', 'rakitic'], distanceMeters: 57, note: '2015 (Barcelona)' },
+    { name: 'Pedro', aliases: ['pedro rodriguez'], distanceMeters: 59, note: '2011 (Barcelona)' },
+    { name: 'Marco Asensio', aliases: ['asensio'], distanceMeters: 63, note: '2017 (Real Madrid)' },
+    { name: 'Álvaro Morata', aliases: ['alvaro morata', 'morata'], distanceMeters: 65, note: '2015 (Juventus)' },
+    { name: 'Diego Godín', aliases: ['diego godin', 'godin'], distanceMeters: 70, note: '2014 (Atlético Madrid)' },
+    { name: 'Deco', distanceMeters: 71, note: '2004 (Porto)' },
+    { name: 'Yannick Carrasco', aliases: ['carrasco'], distanceMeters: 72, note: '2016 (Atlético Madrid)' },
+    { name: 'Dirk Kuyt', aliases: ['kuyt'], distanceMeters: 73, note: '2007 (Liverpool)' },
+    { name: 'Fernando Morientes', aliases: ['morientes'], distanceMeters: 77, note: '2000 (Real Madrid)' },
+    { name: 'Steve McManaman', aliases: ['mcmanaman'], distanceMeters: 80, note: '2000 (Real Madrid)' },
+    { name: 'Lúcio', aliases: ['lucio'], distanceMeters: 84, note: '2002 (Bayer Leverkusen)' },
+    { name: 'Stefan Effenberg', aliases: ['effenberg'], distanceMeters: 85, note: '2001 (Bayern Munich)' },
+    { name: 'Gaizka Mendieta', aliases: ['mendieta'], distanceMeters: 86, note: '2001 (Valencia)' },
+    { name: 'Carlos Alberto', distanceMeters: 90, note: '2004 (Porto)' },
+  ],
   'cur-rare-99': [
     {
       name: 'Anatoliy Trubin',
