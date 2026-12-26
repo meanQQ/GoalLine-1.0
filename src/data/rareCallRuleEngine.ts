@@ -315,6 +315,7 @@ const RULE_EXTRA_CANDIDATES: Partial<Record<RareCallValidationRuleId, RuleRegist
     { name: 'Natalio Pescia', aliases: ['pescia'], distanceMeters: 96, note: 'Boca Juniors (1942–1956)' },
     { name: 'Koke', distanceMeters: 36, note: 'Atlético Madrid (active one-club captain)' },
     { name: 'Mikel Oyarzabal', aliases: ['oyarzabal'], distanceMeters: 42, note: 'Real Sociedad (active one-club captain)' },
+    { name: 'José Gayà', aliases: ['Jose Gaya', 'Gaya', 'Gayà', 'José Gaya'], distanceMeters: 52, note: 'Valencia (active one-club captain)' },
   ],
 
   // #59 — World-Record Transfer Fee Players

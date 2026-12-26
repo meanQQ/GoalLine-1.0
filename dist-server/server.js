@@ -18002,66 +18002,47 @@ var init_rareCallRuleBank = __esm({
         explanation: "True one-club legends are vanishingly rare in modern football\u2014celebrating fierce loyalty from AC Milan and Manchester United lifers to Villarreal\u2019s Bruno Soriano and Independiente\u2019s Ricardo Bochini.",
         validationRule: {
           id: "one_club_icons",
-          label: "Rule Engine: Verified Single-Club Senior Careers",
           tags: ["one-club-men", "loyalty", "icons"]
         },
-        acceptedAnswers: [],
-        groups: [
-          {
-            label: "Italy & Spain Loyals",
-            description: "Serie A and La Liga icons who never wore another senior club shirt",
-            answers: [
-              ["Paolo Maldini", 12, "AC Milan (1985\u20132009)", ["maldini"]],
-              ["Francesco Totti", 14, "AS Roma (1992\u20132017)", ["totti"]],
-              ["Carles Puyol", 18, "Barcelona (1999\u20132014)", ["puyol"]],
-              ["Franco Baresi", 40, "AC Milan (1977\u20131997)", ["baresi"]],
-              ["Giuseppe Bergomi", 68, "Inter Milan (1979\u20131999)", ["bergomi"]],
-              ["Giacinto Facchetti", 74, "Inter Milan (1960\u20131978)", ["facchetti"]],
-              ["Sandro Mazzola", 78, "Inter Milan (1960\u20131977)", ["mazzola"]],
-              ["Manolo Sanch\xEDs", 80, "Real Madrid (1983\u20132001)", ["sanchis"]],
-              ["Jos\xE9 Antonio Camacho", 82, "Real Madrid (1973\u20131989)", ["camacho"]],
-              ["Xabi Prieto", 84, "Real Sociedad (2003\u20132018)", ["xabi prieto", "prieto"]],
-              ["Julen Guerrero", 86, "Athletic Club (1992\u20132006)", ["guerrero"]],
-              ["Bruno Soriano", 90, "Villarreal (2006\u20132020)", ["bruno soriano"]],
-              ["Giampiero Boniperti", 92, "Juventus (1946\u20131961)", ["boniperti"]]
-            ]
-          },
-          {
-            label: "British Isles One-Club Greats",
-            description: "English and Scottish league icons devoted to a single badge",
-            answers: [
-              ["Ryan Giggs", 20, "Manchester United (1990\u20132014)", ["giggs"]],
-              ["Paul Scholes", 22, "Manchester United (1993\u20132013)", ["scholes"]],
-              ["Gary Neville", 26, "Manchester United (1992\u20132011)", ["neville"]],
-              ["Jamie Carragher", 30, "Liverpool (1996\u20132013)", ["carragher"]],
-              ["Tony Adams", 34, "Arsenal (1983\u20132002)", ["adams"]],
-              ["Ledley King", 48, "Tottenham Hotspur (1999\u20132012)", ["ledley king", "king"]],
-              ["Matt Le Tissier", 54, "Southampton (1986\u20132002)", ["le tissier"]],
-              ["Jack Charlton", 76, "Leeds United (1952\u20131973)", ["jack charlton"]],
-              ["Billy McNeill", 88, "Celtic (1957\u20131975)", ["mcneill"]],
-              ["Tom Finney", 94, "Preston North End (1946\u20131960)", ["finney"]],
-              ["Nat Lofthouse", 96, "Bolton Wanderers (1946\u20131960)", ["lofthouse"]]
-            ]
-          },
-          {
-            label: "Europe & South America Icons",
-            description: "German, Dutch, Eastern European & South American single-club legends",
-            answers: [
-              ["Lev Yashin", 60, "Dynamo Moscow (1950\u20131970)", ["yashin"]],
-              ["Sepp Maier", 72, "Bayern Munich (1962\u20131979)", ["maier"]],
-              ["Berti Vogts", 78, "Borussia M\xF6nchengladbach (1965\u20131979)", ["vogts"]],
-              ["Klaus Augenthaler", 82, "Bayern Munich (1976\u20131991)", ["augenthaler"]],
-              ["Michael Zorc", 84, "Borussia Dortmund (1981\u20131998)", ["zorc"]],
-              ["Charly K\xF6rbel", 90, "Eintracht Frankfurt (1972\u20131991)", ["korbel", "karl heinz korbel"]],
-              ["Piet Keizer", 88, "Ajax (1961\u20131974)", ["keizer"]],
-              ["Sjaak Swart", 90, "Ajax (1956\u20131973)", ["swart"]],
-              ["Ricardo Bochini", 94, "Independiente (1972\u20131991)", ["bochini"]],
-              ["Nilton Santos", 92, "Botafogo (1948\u20131964)", ["nilton santos"]],
-              ["Antonio Ratt\xEDn", 97, "Boca Juniors (1956\u20131970)", ["rattin"]],
-              ["Marcos", 95, "Palmeiras (1992\u20132011)", ["marcos"]],
-              ["Reinaldo Merlo", 100, "River Plate (1969\u20131984)", ["merlo"]]
-            ]
-          }
+        acceptedAnswers: [
+          ["Paolo Maldini", 12, "AC Milan (1985\u20132009)", ["maldini"]],
+          ["Francesco Totti", 14, "AS Roma (1992\u20132017)", ["totti"]],
+          ["Carles Puyol", 18, "Barcelona (1999\u20132014)", ["puyol"]],
+          ["Franco Baresi", 40, "AC Milan (1977\u20131997)", ["baresi"]],
+          ["Jos\xE9 Gay\xE0", 52, "Valencia (active one-club captain)", ["Jose Gaya", "Gaya", "Gay\xE0", "Jos\xE9 Gaya"]],
+          ["Giuseppe Bergomi", 68, "Inter Milan (1979\u20131999)", ["bergomi"]],
+          ["Giacinto Facchetti", 74, "Inter Milan (1960\u20131978)", ["facchetti"]],
+          ["Sandro Mazzola", 78, "Inter Milan (1960\u20131977)", ["mazzola"]],
+          ["Manolo Sanch\xEDs", 80, "Real Madrid (1983\u20132001)", ["sanchis"]],
+          ["Jos\xE9 Antonio Camacho", 82, "Real Madrid (1973\u20131989)", ["camacho"]],
+          ["Xabi Prieto", 84, "Real Sociedad (2003\u20132018)", ["xabi prieto", "prieto"]],
+          ["Julen Guerrero", 86, "Athletic Club (1992\u20132006)", ["guerrero"]],
+          ["Bruno Soriano", 90, "Villarreal (2006\u20132020)", ["bruno soriano"]],
+          ["Giampiero Boniperti", 92, "Juventus (1946\u20131961)", ["boniperti"]],
+          ["Ryan Giggs", 20, "Manchester United (1990\u20132014)", ["giggs"]],
+          ["Paul Scholes", 22, "Manchester United (1993\u20132013)", ["scholes"]],
+          ["Gary Neville", 26, "Manchester United (1992\u20132011)", ["neville"]],
+          ["Jamie Carragher", 30, "Liverpool (1996\u20132013)", ["carragher"]],
+          ["Tony Adams", 34, "Arsenal (1983\u20132002)", ["adams"]],
+          ["Ledley King", 48, "Tottenham Hotspur (1999\u20132012)", ["ledley king", "king"]],
+          ["Matt Le Tissier", 54, "Southampton (1986\u20132002)", ["le tissier"]],
+          ["Jack Charlton", 76, "Leeds United (1952\u20131973)", ["jack charlton"]],
+          ["Billy McNeill", 88, "Celtic (1957\u20131975)", ["mcneill"]],
+          ["Tom Finney", 94, "Preston North End (1946\u20131960)", ["finney"]],
+          ["Nat Lofthouse", 96, "Bolton Wanderers (1946\u20131960)", ["lofthouse"]],
+          ["Lev Yashin", 60, "Dynamo Moscow (1950\u20131970)", ["yashin"]],
+          ["Sepp Maier", 72, "Bayern Munich (1962\u20131979)", ["maier"]],
+          ["Berti Vogts", 78, "Borussia M\xF6nchengladbach (1965\u20131979)", ["vogts"]],
+          ["Klaus Augenthaler", 82, "Bayern Munich (1976\u20131991)", ["augenthaler"]],
+          ["Michael Zorc", 84, "Borussia Dortmund (1981\u20131998)", ["zorc"]],
+          ["Charly K\xF6rbel", 90, "Eintracht Frankfurt (1972\u20131991)", ["korbel", "karl heinz korbel"]],
+          ["Piet Keizer", 88, "Ajax (1961\u20131974)", ["keizer"]],
+          ["Sjaak Swart", 90, "Ajax (1956\u20131973)", ["swart"]],
+          ["Ricardo Bochini", 94, "Independiente (1972\u20131991)", ["bochini"]],
+          ["Nilton Santos", 92, "Botafogo (1948\u20131964)", ["nilton santos"]],
+          ["Antonio Ratt\xEDn", 97, "Boca Juniors (1956\u20131970)", ["rattin"]],
+          ["Marcos", 95, "Palmeiras (1992\u20132011)", ["marcos"]],
+          ["Reinaldo Merlo", 100, "River Plate (1969\u20131984)", ["merlo"]]
         ]
       },
       // #59 — Record-Fee Transfers

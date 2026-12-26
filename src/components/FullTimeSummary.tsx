@@ -19,7 +19,6 @@ import type {
   GameMode,
   PlayerStats,
   RankTitle,
-  RareCallAnswerGroup,
   RareCallAnswerOption,
   RoundRecord,
 } from '../types/game';
@@ -368,49 +367,14 @@ const matchesAnswerSearch = (ans: RareCallAnswerOption, normalizedQuery: string)
 
 const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
   const [activeFilter, setActiveFilter] = useState<TierFilter>('All');
-  const [activeGroupFilter, setActiveGroupFilter] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
 
   const rareQuestion = record.question.type === 'rare_call' ? record.question : null;
-  const customGroups = rareQuestion?.groups;
-  const isUnifiedRarityLayout =
-    rareQuestion?.id === 'cur-rare-137' ||
-    rareQuestion?.validationRule?.id === 'teammate_neymar';
-  const hasCustomGroups = !isUnifiedRarityLayout && Boolean(customGroups && customGroups.length > 0);
 
   const resolvedPool: RareCallAnswerOption[] = useMemo(
     () => (rareQuestion ? getResolvedRareCallAnswers(rareQuestion) : []),
     [rareQuestion],
   );
-
-  const displayGroups: RareCallAnswerGroup[] = useMemo(() => {
-    if (!hasCustomGroups || !customGroups || customGroups.length === 0) return [];
-    const seen = new Set<string>();
-
-    const groups: RareCallAnswerGroup[] = customGroups.map((g) => {
-      const unique = g.answers.filter((a) => {
-        const k = normalizeSearchText(a.name);
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
-      return {
-        ...g,
-        answers: [...unique].sort((a, b) => b.distanceMeters - a.distanceMeters),
-      };
-    });
-
-    const extraMatches = resolvedPool.filter((a) => !seen.has(normalizeSearchText(a.name)));
-    if (extraMatches.length > 0) {
-      groups.push({
-        label: 'More Accepted Matches',
-        description: 'Additional verified rule-engine & active dataset answers accepted in grading',
-        answers: [...extraMatches].sort((a, b) => b.distanceMeters - a.distanceMeters),
-      });
-    }
-
-    return groups;
-  }, [hasCustomGroups, customGroups, resolvedPool]);
 
   const sortedAnswers: RareCallAnswerOption[] = useMemo(() => {
     if (!rareQuestion) return [];
@@ -424,23 +388,16 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
       combined.push(opt);
     };
 
-    if (isUnifiedRarityLayout) {
-      for (const ans of rareQuestion.validAnswers) addOption(ans);
-      if (customGroups?.length) {
-        for (const group of customGroups) {
-          for (const ans of group.answers) addOption(ans);
-        }
-      }
-      for (const ans of resolvedPool) addOption(ans);
-    } else {
-      for (const ans of rareQuestion.validAnswers) addOption(ans);
-      if (!hasCustomGroups) {
-        for (const ans of resolvedPool) addOption(ans);
+    for (const ans of rareQuestion.validAnswers) addOption(ans);
+    if (rareQuestion.groups?.length) {
+      for (const group of rareQuestion.groups) {
+        for (const ans of group.answers) addOption(ans);
       }
     }
+    for (const ans of resolvedPool) addOption(ans);
 
     return combined.sort((a, b) => b.distanceMeters - a.distanceMeters);
-  }, [rareQuestion, isUnifiedRarityLayout, customGroups, resolvedPool]);
+  }, [rareQuestion, resolvedPool]);
 
   const counts = useMemo(() => {
     const map: Record<PlayableRarityTier, number> = {
@@ -466,24 +423,10 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
     });
   }, [sortedAnswers, activeFilter, searchTerm]);
 
-  const filteredDisplayGroups = useMemo(() => {
-    if (!hasCustomGroups) return [];
-    const q = normalizeSearchText(searchTerm);
-    return displayGroups
-      .filter((g) => activeGroupFilter === 'All' || g.label === activeGroupFilter)
-      .map((g) => ({
-        ...g,
-        answers: q ? g.answers.filter((ans) => matchesAnswerSearch(ans, q)) : g.answers,
-      }))
-      .filter((g) => g.answers.length > 0);
-  }, [hasCustomGroups, displayGroups, activeGroupFilter, searchTerm]);
-
   if (!rareQuestion) return null;
 
   const userPickName = record.grade.matchedAnswer?.name ?? record.grade.canonicalAnswer;
   const userTier = record.grade.rarityTier;
-  const totalCustomCount = displayGroups.reduce((sum, g) => sum + g.answers.length, 0);
-  const ruleLabel = !isUnifiedRarityLayout ? rareQuestion.validationRule?.label?.trim() : '';
 
   return (
     <div className="mt-4 rounded-xl border border-[rgba(148,163,184,0.16)] bg-[#0B0F17]/85 p-4 sm:p-5 space-y-4">
@@ -514,73 +457,35 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
         </div>
       </div>
 
-      {ruleLabel && (
-        <div className="text-[11px] font-mono text-[#94A3B8]">
-          {ruleLabel}
-        </div>
-      )}
+      {/* Unified Rarity-Tier Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveFilter('All')}
+          className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
+            activeFilter === 'All'
+              ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
+              : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
+          }`}
+        >
+          All <span className="font-mono opacity-80">({sortedAnswers.length})</span>
+        </button>
 
-      {/* Filter Pills */}
-      {hasCustomGroups ? (
-        <div className="flex flex-wrap items-center gap-2">
+        {RARITY_TIER_ORDER.map((tier) => (
           <button
+            key={tier}
             type="button"
-            onClick={() => setActiveGroupFilter('All')}
+            onClick={() => setActiveFilter(tier)}
             className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-              activeGroupFilter === 'All'
-                ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
+              activeFilter === tier
+                ? RARITY_TIER_STYLES[tier].badgeClass
                 : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
             }`}
           >
-            All <span className="font-mono opacity-80">({totalCustomCount})</span>
+            {tier} <span className="font-mono opacity-80">({counts[tier]})</span>
           </button>
-
-          {displayGroups.map((group) => (
-            <button
-              key={group.label}
-              type="button"
-              onClick={() => setActiveGroupFilter(group.label)}
-              className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-                activeGroupFilter === group.label
-                  ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
-                  : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
-              }`}
-            >
-              {group.label}{' '}
-              <span className="font-mono opacity-80">({group.answers.length})</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveFilter('All')}
-            className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-              activeFilter === 'All'
-                ? 'border-[#A3E635]/70 bg-[#A3E635]/15 text-[#A3E635]'
-                : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
-            }`}
-          >
-            All <span className="font-mono opacity-80">({sortedAnswers.length})</span>
-          </button>
-
-          {RARITY_TIER_ORDER.map((tier) => (
-            <button
-              key={tier}
-              type="button"
-              onClick={() => setActiveFilter(tier)}
-              className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer min-h-[44px] ${
-                activeFilter === tier
-                  ? RARITY_TIER_STYLES[tier].badgeClass
-                  : 'border-[rgba(148,163,184,0.18)] bg-[#131A26] text-[#94A3B8] hover:text-[#F8FAFC]'
-              }`}
-            >
-              {tier} <span className="font-mono opacity-80">({counts[tier]})</span>
-            </button>
-          ))}
-        </div>
-      )}
+        ))}
+      </div>
 
       {/* Search Bar */}
       <div className="flex items-center rounded-lg border border-[rgba(148,163,184,0.2)] bg-[#131A26] px-3 focus-within:border-[#A3E635]">
@@ -594,74 +499,9 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
         />
       </div>
 
-      {/* Grouped Scrollable Valid Answers List */}
+      {/* Unified Rarity-Tier Scrollable Valid Answers List */}
       <div className="max-h-96 overflow-y-auto rounded-lg border border-[rgba(148,163,184,0.12)] bg-[#131A26]/70 divide-y divide-[rgba(148,163,184,0.12)]">
-        {hasCustomGroups ? (
-          filteredDisplayGroups.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-[#64748B]">
-              No matching answers in this group.
-            </div>
-          ) : (
-            filteredDisplayGroups.map((group) => (
-              <div key={group.label}>
-                <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[rgba(148,163,184,0.12)] px-3.5 py-2">
-                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
-                    <span className="inline-flex items-center rounded border border-[#A3E635]/40 bg-[#A3E635]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#A3E635] w-fit">
-                      {group.label}
-                    </span>
-                    {group.description && (
-                      <span className="text-[10px] text-[#94A3B8] truncate">
-                        {group.description}
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[10px] text-[#64748B] tabular-nums shrink-0">
-                    {group.answers.length} {group.answers.length === 1 ? 'option' : 'options'}
-                  </span>
-                </div>
-
-                <div className="divide-y divide-[rgba(148,163,184,0.08)]">
-                  {group.answers.map((pick) => {
-                    const pts = getPointsForDistance(pick.distanceMeters);
-                    const isUserPick =
-                      record.grade.isCorrect &&
-                      userPickName?.toLowerCase() === pick.name.toLowerCase();
-
-                    return (
-                      <div
-                        key={pick.name}
-                        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 px-3.5 py-2.5 text-xs sm:text-sm ${
-                          isUserPick ? 'bg-[#A3E635]/12 border-l-2 border-l-[#A3E635]' : ''
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-[#F8FAFC]">{pick.name}</span>
-                            {isUserPick && (
-                              <span className="rounded bg-[#A3E635] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0B0F17]">
-                                YOUR PICK
-                              </span>
-                            )}
-                          </div>
-                          {pick.note && <div className="text-xs text-[#64748B]">{pick.note}</div>}
-                        </div>
-
-                        <div className="flex items-center gap-2.5 shrink-0">
-                          <span className="font-mono text-xs text-[#94A3B8] tabular-nums w-10 text-right">
-                            {pick.distanceMeters}m
-                          </span>
-                          <span className="font-mono text-xs font-bold text-[#A3E635] tabular-nums w-14 text-right">
-                            {pts} pts
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))
-          )
-        ) : filteredAnswers.length === 0 ? (
+        {filteredAnswers.length === 0 ? (
           <div className="px-4 py-6 text-center text-xs text-[#64748B]">
             No matching answers in this tier.
           </div>
@@ -695,7 +535,9 @@ const RareCallExplorer: React.FC<{ record: RoundRecord }> = ({ record }) => {
                     const pts = getPointsForDistance(pick.distanceMeters);
                     const isUserPick =
                       record.grade.isCorrect &&
-                      userPickName?.toLowerCase() === pick.name.toLowerCase();
+                      userPickName
+                        ? normalizeSearchText(userPickName) === normalizeSearchText(pick.name)
+                        : false;
 
                     return (
                       <div
@@ -780,10 +622,16 @@ export const FullTimeSummary: React.FC<FullTimeSummaryProps> = ({
   const isRareCallMode = effectiveMode === 'rare_call' && !isDailyMatch;
   const effectiveMaxScore = isRareCallMode ? RARE_CALL_MAX_SCORE : maxPossibleScore;
   const effectiveTotalScore = isRareCallMode
-    ? maxPossibleScore > RARE_CALL_MAX_SCORE && maxPossibleScore > 0
+    ? records.length > 0
       ? Math.min(
           RARE_CALL_MAX_SCORE,
-          Math.max(0, Math.round((totalScore / maxPossibleScore) * RARE_CALL_MAX_SCORE)),
+          Math.max(
+            0,
+            records.reduce(
+              (acc, r) => acc + Math.min(100, Math.max(0, Math.round(r.grade.pointsEarned))),
+              0,
+            ),
+          ),
         )
       : Math.min(RARE_CALL_MAX_SCORE, Math.max(0, Math.round(totalScore)))
     : totalScore;

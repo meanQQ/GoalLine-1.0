@@ -1520,7 +1520,16 @@ export default function App() {
       ? RARE_CALL_MAX_SCORE
       : finalRecords.reduce((acc, r) => acc + r.grade.maxPoints, 0) || 1000;
     const clampedFinalScore = isStandaloneRareCallFinal
-      ? Math.min(RARE_CALL_MAX_SCORE, Math.max(0, finalScore))
+      ? Math.min(
+          RARE_CALL_MAX_SCORE,
+          Math.max(
+            0,
+            finalRecords.reduce(
+              (acc, r) => acc + Math.min(100, Math.max(0, Math.round(r.grade.pointsEarned))),
+              0,
+            ),
+          ),
+        )
       : finalScore;
     const rank = computeRankTitle(clampedFinalScore, totalMax);
     const matchAccuracy =

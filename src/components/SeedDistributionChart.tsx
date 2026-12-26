@@ -40,9 +40,11 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
   );
   const isChartModeAllowed = isSeedRunModeAllowed(identity.mode);
 
+  const displayMax = identity.mode === 'rare_call' ? 700 : (maxPossibleScore > 0 ? maxPossibleScore : 1000);
+
   const normalizedUserScore = useMemo(
-    () => normalizeSeedScore(totalScore, maxPossibleScore),
-    [totalScore, maxPossibleScore],
+    () => normalizeSeedScore(totalScore, displayMax, identity.mode),
+    [totalScore, displayMax, identity.mode],
   );
 
   const correctCount = useMemo(
@@ -56,6 +58,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       seedKey: identity.seedKey,
       actorKey: resolveSeedActorKeySync(),
       userScore: normalizedUserScore,
+      maxPossibleScore: displayMax,
       scores: [normalizedUserScore],
       source: 'local',
       synced: false,
@@ -104,12 +107,15 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     void load();
 
     const handleRefresh = () => {
-      void fetchSeedDistribution({
-        mode: identity.mode,
-        seedKey: identity.seedKey,
-        score: totalScore,
-        maxScore: maxPossibleScore,
-      }).then((next) => {
+      void resolveSeedActorKey().then((actorKey) =>
+        fetchSeedDistribution({
+          mode: identity.mode,
+          seedKey: identity.seedKey,
+          score: totalScore,
+          maxScore: maxPossibleScore,
+          actorKey,
+        }),
+      ).then((next) => {
         if (!active) return;
         setDistribution(next);
       });
@@ -139,7 +145,6 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     isChartModeAllowed,
   ]);
 
-  const displayMax = maxPossibleScore > 0 ? maxPossibleScore : 1000;
   const xTicks = useMemo(() => {
     if (displayMax === 700) {
       return [0, 100, 200, 300, 400, 500, 600, 700];
@@ -175,11 +180,12 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         ? scoreSamples.reduce((acc, s) => acc + (s - meanScore) ** 2, 0) / scoreSamples.length
         : 0;
     const stdDev = Math.sqrt(variance);
+    const scaleMax = displayMax > 0 ? displayMax : 1000;
     const silvermanBandwidth =
       scoreSamples.length > 1 && stdDev > 0
         ? 1.06 * stdDev * Math.pow(scoreSamples.length, -0.2)
-        : 175;
-    const bandwidth = Math.max(150, Math.min(230, silvermanBandwidth));
+        : scaleMax * 0.175;
+    const bandwidth = Math.max(scaleMax * 0.15, Math.min(scaleMax * 0.23, silvermanBandwidth));
 
     const evalGaussianKde = (scoreAtX: number): number => {
       let sum = 0;
@@ -189,7 +195,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       }
       // For very sparse samples (1-3 players), softly widen into a balanced bell shape
       if (scoreSamples.length <= 3) {
-        const zMean = (scoreAtX - meanScore) / 185;
+        const zMean = (scoreAtX - meanScore) / (scaleMax * 0.185);
         const prior = Math.exp(-0.5 * zMean * zMean) * 0.45;
         return sum / scoreSamples.length + prior;
       }
@@ -200,16 +206,17 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     const rawValues: Array<{ score: number; x: number; density: number }> = [];
     let maxDensity = 0;
 
+    const taperSpan = scaleMax * 0.06;
     for (let i = 0; i <= sampleCount; i += 1) {
       const t = i / sampleCount;
-      const scoreAtX = t * 1000;
+      const scoreAtX = t * scaleMax;
       const x = startX + t * plotWidth;
       // Smooth cosine windowing at the extreme outer 6% edges avoids abrupt cutoffs
       const edgeTaper =
-        scoreAtX < 60
-          ? 0.5 - 0.5 * Math.cos((Math.max(0, scoreAtX) / 60) * Math.PI)
-          : scoreAtX > 940
-            ? 0.5 - 0.5 * Math.cos(((1000 - Math.min(1000, scoreAtX)) / 60) * Math.PI)
+        scoreAtX < taperSpan
+          ? 0.5 - 0.5 * Math.cos((Math.max(0, scoreAtX) / taperSpan) * Math.PI)
+          : scoreAtX > scaleMax - taperSpan
+            ? 0.5 - 0.5 * Math.cos(((scaleMax - Math.min(scaleMax, scoreAtX)) / taperSpan) * Math.PI)
             : 1;
       const density = evalGaussianKde(scoreAtX) * (0.04 + 0.96 * edgeTaper);
       if (density > maxDensity) maxDensity = density;
@@ -293,8 +300,8 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
         ? `${curvePath} L ${knots[n - 1].x.toFixed(2)} ${baseY} L ${knots[0].x.toFixed(2)} ${baseY} Z`
         : '';
 
-    const userClamped = Math.max(0, Math.min(1000, distribution.userScore));
-    const userX = startX + (userClamped / 1000) * plotWidth;
+    const userClamped = Math.max(0, Math.min(scaleMax, distribution.userScore));
+    const userX = startX + (userClamped / scaleMax) * plotWidth;
     // Evaluate exact monotone Hermite spline Y coordinate at userX so the dot sits dead-on the line
     let userCurveY = baseY;
     for (let i = 0; i < n - 1; i += 1) {
@@ -316,7 +323,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       }
     }
 
-    const avgX = startX + (Math.max(0, Math.min(1000, distribution.avgScore)) / 1000) * plotWidth;
+    const avgX = startX + (Math.max(0, Math.min(scaleMax, distribution.avgScore)) / scaleMax) * plotWidth;
     const clampedYouLabelX = Math.max(startX + 20, Math.min(endX - 20, userX));
     const clampedAvgLabelX = Math.max(startX + 28, Math.min(endX - 28, avgX));
 
@@ -336,7 +343,7 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       clampedYouLabelX,
       clampedAvgLabelX,
     };
-  }, [distribution]);
+  }, [distribution, displayMax]);
 
   const activeBin: SeedDistributionBin | null = useMemo(() => {
     if (hoveredBin === null) return null;
@@ -347,17 +354,12 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
     ? `Daily Quiz · ${identity.seedKey}`
     : `Rare Call · ${identity.seedKey}`;
 
-  const toDisplayPts = (normalizedVal: number) =>
-    Math.round((normalizedVal / 1000) * displayMax);
-  const displayUserScore = Math.max(0, Math.min(displayMax, Math.round(totalScore)));
-  const displayAvgScore = toDisplayPts(distribution.avgScore);
-  const displayHighScore = toDisplayPts(distribution.maxScore);
-  const formatBinLabel = (bin: SeedDistributionBin) => {
-    const low = toDisplayPts(bin.minScore);
-    const high =
-      bin.index === distribution.bins.length - 1 ? displayMax : toDisplayPts(bin.maxScore);
-    return `${low.toLocaleString('en-US')}–${high.toLocaleString('en-US')}`;
-  };
+  const displayUserScore = normalizedUserScore;
+  const displayAvgScore = Math.round(distribution.avgScore);
+  const displayHighScore = Math.round(distribution.maxScore);
+  const showSmallSampleNote = !isLoading && distribution.total < 3;
+  const formatBinLabel = (bin: SeedDistributionBin) =>
+    `${bin.minScore.toLocaleString('en-US')}–${bin.maxScore.toLocaleString('en-US')}`;
 
   if (!isChartModeAllowed) {
     return null;
@@ -611,8 +613,15 @@ export const SeedDistributionChart: React.FC<SeedDistributionChartProps> = ({
       </svg>
 
       {/* Krillion-Style Percentile Headline Underneath */}
-      <div className="pt-0.5 text-center font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.12em] text-[#A3E635]">
-        Better than {distribution.beatPercent}% of today&apos;s players
+      <div className="pt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-mono">
+        <span className="text-xs sm:text-[13px] font-bold uppercase tracking-[0.12em] text-[#A3E635]">
+          Better than {distribution.beatPercent}% of today&apos;s players
+        </span>
+        {showSmallSampleNote && (
+          <span className="text-[11px] font-normal normal-case tracking-normal text-[#94A3B8]">
+            (Based on {distribution.total} {distribution.total === 1 ? 'player' : 'players'})
+          </span>
+        )}
       </div>
 
       {/* Footer Summary */}

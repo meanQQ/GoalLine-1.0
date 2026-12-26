@@ -47,6 +47,7 @@ interface FallbackSeedRunMap {
 interface RawSeedRunRow {
   score?: number | string | null;
   actor_key?: string | null;
+  created_at?: string | null;
 }
 
 const FALLBACK_STORAGE_KEY = 'goalline_seed_runs_fallback_v1';
@@ -105,18 +106,68 @@ function isMissingFunctionError(error: { code?: string; message?: string; status
   return /could not find the function|function .* does not exist/i.test(msg);
 }
 
-function isValidScoreNumber(value: unknown): number | null {
-  const num = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  if (typeof num !== 'number' || !Number.isFinite(num) || num < 0) return null;
-  return Math.max(0, Math.min(1000, Math.round(num)));
+export function getSeedMaxScoreForMode(mode: string, fallbackMaxScore?: number): number {
+  const normalized = String(mode ?? '').trim().toLowerCase();
+  if (normalized === 'rare_call') return 700;
+  if (typeof fallbackMaxScore === 'number' && Number.isFinite(fallbackMaxScore) && fallbackMaxScore > 0) {
+    return Math.round(fallbackMaxScore);
+  }
+  return 1000;
 }
 
-export function normalizeSeedScore(score: number, maxScore: number): number {
-  if (!Number.isFinite(score) || score <= 0) return 0;
-  if (!Number.isFinite(maxScore) || maxScore <= 0) {
-    return Math.max(0, Math.min(1000, Math.round(score)));
+function isValidScoreNumber(value: unknown, maxScore = 1000): number | null {
+  const num = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof num !== 'number' || !Number.isFinite(num) || num < 0) return null;
+  const cap = Number.isFinite(maxScore) && maxScore > 0 ? Math.round(maxScore) : 1000;
+  return Math.max(0, Math.min(cap, Math.round(num)));
+}
+
+/**
+ * Deduplicates raw public.seed_runs rows to each unique actor_key's best score.
+ * If actor_key is missing on a legacy row, it is kept as its own unique entry.
+ */
+export function deduplicateSeedRunRows(
+  rows: RawSeedRunRow[],
+  maxScore = 1000,
+): {
+  scores: number[];
+  byActor: Map<string, number>;
+} {
+  const byActor = new Map<string, number>();
+  const anonymousScores: number[] = [];
+
+  for (const row of rows) {
+    const score = isValidScoreNumber(row.score, maxScore);
+    if (score === null) continue;
+    const rawActor = typeof row.actor_key === 'string' ? row.actor_key.trim() : '';
+    if (!rawActor) {
+      anonymousScores.push(score);
+      continue;
+    }
+    const existing = byActor.get(rawActor);
+    if (existing === undefined || score > existing) {
+      byActor.set(rawActor, score);
+    }
   }
-  return Math.max(0, Math.min(1000, Math.round((score / maxScore) * 1000)));
+
+  return {
+    scores: [...byActor.values(), ...anonymousScores],
+    byActor,
+  };
+}
+
+/**
+ * Clamps a run score to its exact native integer range (0..700 for Rare Call,
+ * 0..1000 for Daily Quiz). Never scales scores up to 1000.
+ */
+export function normalizeSeedScore(score: number, maxScore: number, mode?: string): number {
+  const cap = mode
+    ? getSeedMaxScoreForMode(mode, maxScore)
+    : Number.isFinite(maxScore) && maxScore > 0
+      ? Math.round(maxScore)
+      : 1000;
+  if (!Number.isFinite(score) || score <= 0) return 0;
+  return Math.max(0, Math.min(cap, Math.round(score)));
 }
 
 /**
@@ -247,27 +298,34 @@ function writeFallbackRun(mode: string, seedKey: string, actorKey: string, score
   }
 }
 
-export function buildDistributionBins(scores: number[], userScore: number): SeedDistributionBin[] {
-  const clampedUser = Math.max(0, Math.min(1000, Math.round(userScore)));
-  const userBinIndex = Math.min(BIN_COUNT - 1, Math.floor(clampedUser / 100));
+export function buildDistributionBins(
+  scores: number[],
+  userScore: number,
+  maxScore = 1000,
+): SeedDistributionBin[] {
+  const cap = Number.isFinite(maxScore) && maxScore > 0 ? Math.round(maxScore) : 1000;
+  const binCount = cap === 700 ? 7 : BIN_COUNT;
+  const step = cap / binCount;
+  const clampedUser = Math.max(0, Math.min(cap, Math.round(userScore)));
+  const userBinIndex = Math.min(binCount - 1, Math.floor(clampedUser / step));
 
-  const bins: SeedDistributionBin[] = Array.from({ length: BIN_COUNT }, (_, idx) => {
-    const minScore = idx * 100;
-    const maxScore = idx === BIN_COUNT - 1 ? 1000 : idx * 100 + 99;
+  const bins: SeedDistributionBin[] = Array.from({ length: binCount }, (_, idx) => {
+    const minScore = Math.round(idx * step);
+    const binMax = idx === binCount - 1 ? cap : Math.round((idx + 1) * step) - 1;
     return {
       index: idx,
       minScore,
-      maxScore,
-      label: idx === BIN_COUNT - 1 ? '900–1,000' : `${minScore}–${maxScore}`,
+      maxScore: binMax,
+      label: `${minScore.toLocaleString('en-US')}–${binMax.toLocaleString('en-US')}`,
       count: 0,
       isUserBin: idx === userBinIndex,
     };
   });
 
   for (const raw of scores) {
-    const score = isValidScoreNumber(raw);
+    const score = isValidScoreNumber(raw, cap);
     if (score === null) continue;
-    const binIdx = Math.min(BIN_COUNT - 1, Math.floor(score / 100));
+    const binIdx = Math.min(binCount - 1, Math.floor(score / step));
     bins[binIdx].count += 1;
   }
 
@@ -279,15 +337,17 @@ export function computeSeedDistributionStats(params: {
   seedKey: string;
   actorKey: string;
   userScore: number;
+  maxPossibleScore?: number;
   scores: number[];
   source: 'rpc' | 'table' | 'local';
   synced: boolean;
   errorDetail?: string;
 }): SeedDistributionResult {
   const { mode, seedKey, actorKey, source, synced, errorDetail } = params;
-  const clampedUser = Math.max(0, Math.min(1000, Math.round(params.userScore)));
+  const cap = getSeedMaxScoreForMode(mode, params.maxPossibleScore);
+  const clampedUser = Math.max(0, Math.min(cap, Math.round(params.userScore)));
   const validScores = params.scores
-    .map((s) => isValidScoreNumber(s))
+    .map((s) => isValidScoreNumber(s, cap))
     .filter((s): s is number => s !== null);
 
   const finalScores = validScores.length > 0 ? validScores : [clampedUser];
@@ -323,7 +383,7 @@ export function computeSeedDistributionStats(params: {
     minScore,
     maxScore,
     scores: finalScores,
-    bins: buildDistributionBins(finalScores, clampedUser),
+    bins: buildDistributionBins(finalScores, clampedUser, cap),
     source,
     synced,
     ...(errorDetail ? { errorDetail } : {}),
@@ -343,20 +403,21 @@ export async function upsertSeedRun(params: {
   totalRounds?: number;
   actorKey?: string;
 }): Promise<boolean> {
-  if (!isSeedRunModeAllowed(params.mode)) {
+  const normalizedMode = String(params.mode ?? '').trim().toLowerCase();
+  if (normalizedMode === 'true_false' || !isSeedRunModeAllowed(normalizedMode)) {
     return false;
   }
 
   const actorKey = params.actorKey ?? (await resolveSeedActorKey());
-  const normalizedScore = normalizeSeedScore(params.score, params.maxScore);
-  writeFallbackRun(params.mode, params.seedKey, actorKey, normalizedScore);
+  const normalizedScore = normalizeSeedScore(params.score, params.maxScore, normalizedMode);
+  writeFallbackRun(normalizedMode, params.seedKey, actorKey, normalizedScore);
 
   if (!isSupabaseConfigured || !supabase) {
     console.error('[GoalLine:seed_runs] Upsert skipped: Supabase client is not configured.');
     return false;
   }
 
-  const dedupeKey = `${params.mode}::${params.seedKey}::${actorKey}`;
+  const dedupeKey = `${normalizedMode}::${params.seedKey}::${actorKey}`;
   const existingFlight = inFlightUpserts.get(dedupeKey);
   if (existingFlight) {
     return existingFlight;
@@ -365,7 +426,7 @@ export async function upsertSeedRun(params: {
   const runPromise = (async (): Promise<boolean> => {
     try {
       const payload = {
-        mode: params.mode,
+        mode: normalizedMode,
         seed_key: params.seedKey,
         actor_key: actorKey,
         score: normalizedScore,
@@ -405,15 +466,17 @@ export async function upsertSeedRun(params: {
 function parseRpcDistributionPayload(
   data: unknown,
   fallbackUserScore: number,
+  maxScore = 1000,
 ): number[] | null {
   if (!data) return null;
+  const cap = Number.isFinite(maxScore) && maxScore > 0 ? Math.round(maxScore) : 1000;
 
   // Case 1: Array of row objects [{ score: 720 }, ...] or raw numbers [720, 480]
   if (Array.isArray(data)) {
     const scores: number[] = [];
     for (const item of data) {
       if (typeof item === 'number' || typeof item === 'string') {
-        const s = isValidScoreNumber(item);
+        const s = isValidScoreNumber(item, cap);
         if (s !== null) scores.push(s);
       } else if (item && typeof item === 'object') {
         const row = item as {
@@ -423,17 +486,17 @@ function parseRpcDistributionPayload(
           bucket_count?: unknown;
           count?: unknown;
         };
-        const directScore = isValidScoreNumber(row.score);
+        const directScore = isValidScoreNumber(row.score, cap);
         if (directScore !== null) {
           scores.push(directScore);
           continue;
         }
-        const bMin = isValidScoreNumber(row.bucket_min ?? row.min_score);
+        const bMin = isValidScoreNumber(row.bucket_min ?? row.min_score, cap);
         const count = Number(row.bucket_count ?? row.count);
         if (bMin !== null && Number.isFinite(count) && count > 0) {
           const capped = Math.min(2000, Math.round(count));
           for (let i = 0; i < capped; i += 1) {
-            scores.push(Math.min(1000, bMin + 50));
+            scores.push(Math.min(cap, bMin + 50));
           }
         }
       }
@@ -449,13 +512,13 @@ function parseRpcDistributionPayload(
       bins?: unknown;
     };
     if (Array.isArray(obj.scores)) {
-      return parseRpcDistributionPayload(obj.scores, fallbackUserScore);
+      return parseRpcDistributionPayload(obj.scores, fallbackUserScore, cap);
     }
     if (Array.isArray(obj.buckets)) {
-      return parseRpcDistributionPayload(obj.buckets, fallbackUserScore);
+      return parseRpcDistributionPayload(obj.buckets, fallbackUserScore, cap);
     }
     if (Array.isArray(obj.bins)) {
-      return parseRpcDistributionPayload(obj.bins, fallbackUserScore);
+      return parseRpcDistributionPayload(obj.bins, fallbackUserScore, cap);
     }
   }
 
@@ -468,8 +531,10 @@ function parseRpcAggregateSummary(params: {
   seedKey: string;
   actorKey: string;
   userScore: number;
+  maxPossibleScore: number;
 }): SeedDistributionResult | null {
-  const { data, mode, seedKey, actorKey, userScore } = params;
+  const { data, mode, seedKey, actorKey, userScore, maxPossibleScore } = params;
+  const cap = getSeedMaxScoreForMode(mode, maxPossibleScore);
   const candidate = Array.isArray(data) && data.length === 1 && data[0] && typeof data[0] === 'object'
     ? (data[0] as Record<string, unknown>)
     : data && typeof data === 'object' && !Array.isArray(data)
@@ -487,11 +552,11 @@ function parseRpcAggregateSummary(params: {
   const rawEqual = Number(candidate.equal_count);
   const rawHigher = Number(candidate.higher_count);
   const rawBeat = Number(candidate.beat_percent ?? candidate.percentile);
-  const rawAvg = isValidScoreNumber(candidate.avg_score ?? candidate.mean_score);
-  const rawMin = isValidScoreNumber(candidate.min_score);
-  const rawMax = isValidScoreNumber(candidate.max_score);
+  const rawAvg = isValidScoreNumber(candidate.avg_score ?? candidate.mean_score, cap);
+  const rawMin = isValidScoreNumber(candidate.min_score, cap);
+  const rawMax = isValidScoreNumber(candidate.max_score, cap);
 
-  const clampedUser = Math.max(0, Math.min(1000, Math.round(userScore)));
+  const clampedUser = Math.max(0, Math.min(cap, Math.round(userScore)));
   const strictlyLowerCount = Number.isFinite(rawLower) && rawLower >= 0 ? Math.round(rawLower) : 0;
   const equalCount = Number.isFinite(rawEqual) && rawEqual >= 0 ? Math.round(rawEqual) : 1;
   const higherCount =
@@ -507,7 +572,7 @@ function parseRpcAggregateSummary(params: {
         : Math.round((strictlyLowerCount / total) * 100);
 
   const parsedScores =
-    parseRpcDistributionPayload(candidate.scores ?? candidate.buckets ?? candidate.bins, clampedUser) ??
+    parseRpcDistributionPayload(candidate.scores ?? candidate.buckets ?? candidate.bins, clampedUser, cap) ??
     [];
   const mergedScores =
     parsedScores.length > 0
@@ -528,16 +593,16 @@ function parseRpcAggregateSummary(params: {
     minScore: rawMin ?? clampedUser,
     maxScore: rawMax ?? clampedUser,
     scores: mergedScores,
-    bins: buildDistributionBins(mergedScores, clampedUser),
+    bins: buildDistributionBins(mergedScores, clampedUser, cap),
     source: 'rpc',
     synced: true,
   };
 }
 
 /**
- * Fetches global score distribution for an exact (mode, seed_key) from RPC
- * get_seed_distribution(p_mode, p_seed_key, p_score) if available, falling back
- * directly to public.seed_runs select('score').eq('mode', mode).eq('seed_key', seed_key).
+ * Fetches global score distribution for an exact (mode, seed_key) directly from
+ * public.seed_runs (deduplicated to each actor_key's best score), falling back to
+ * RPC get_seed_distribution(p_mode, p_seed_key, p_score) only if the table query fails.
  */
 export async function fetchSeedDistribution(params: {
   mode: string;
@@ -546,14 +611,17 @@ export async function fetchSeedDistribution(params: {
   maxScore: number;
   actorKey?: string;
 }): Promise<SeedDistributionResult> {
-  const userScore = normalizeSeedScore(params.score, params.maxScore);
+  const normalizedMode = String(params.mode ?? '').trim().toLowerCase();
+  const maxPossibleScore = getSeedMaxScoreForMode(normalizedMode, params.maxScore);
+  const userScore = normalizeSeedScore(params.score, maxPossibleScore, normalizedMode);
 
-  if (!isSeedRunModeAllowed(params.mode)) {
+  if (normalizedMode === 'true_false' || !isSeedRunModeAllowed(normalizedMode)) {
     return computeSeedDistributionStats({
-      mode: params.mode,
+      mode: normalizedMode,
       seedKey: params.seedKey,
       actorKey: params.actorKey ?? resolveSeedActorKeySync(),
       userScore,
+      maxPossibleScore,
       scores: [userScore],
       source: 'local',
       synced: false,
@@ -562,7 +630,7 @@ export async function fetchSeedDistribution(params: {
 
   const actorKey = params.actorKey ?? (await resolveSeedActorKey());
 
-  const pendingKey = `${params.mode}::${params.seedKey}::${actorKey}`;
+  const pendingKey = `${normalizedMode}::${params.seedKey}::${actorKey}`;
   const pendingUpsert = inFlightUpserts.get(pendingKey);
   if (pendingUpsert) {
     await pendingUpsert.catch(() => false);
@@ -572,10 +640,11 @@ export async function fetchSeedDistribution(params: {
     const errMsg = 'Supabase client is not configured';
     console.error('[GoalLine:seed_runs] Distribution fetch skipped:', errMsg);
     return computeSeedDistributionStats({
-      mode: params.mode,
+      mode: normalizedMode,
       seedKey: params.seedKey,
       actorKey,
       userScore,
+      maxPossibleScore,
       scores: [userScore],
       source: 'local',
       synced: false,
@@ -583,11 +652,64 @@ export async function fetchSeedDistribution(params: {
     });
   }
 
-  // 1) Try RPC get_seed_distribution(p_mode, p_seed_key, p_score) if present
+  // 1) Primary source: exact query on public.seed_runs deduplicated by actor_key (best score)
+  let tableErrorSummary: string | undefined;
+  try {
+    const queryRes = await supabase
+      .from('seed_runs')
+      .select('actor_key, score, created_at')
+      .eq('mode', normalizedMode)
+      .eq('seed_key', params.seedKey);
+
+    if (queryRes.error) {
+      const formatted = formatSupabaseError(queryRes.error, queryRes.status);
+      console.error('[GoalLine:seed_runs] Distribution fetch failed:', formatted);
+      tableErrorSummary = [
+        formatted.status ? `HTTP ${formatted.status}` : null,
+        formatted.code,
+        formatted.message,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    } else {
+      const rows = Array.isArray(queryRes.data) ? (queryRes.data as RawSeedRunRow[]) : [];
+      const { scores: dedupedScores, byActor } = deduplicateSeedRunRows(rows, maxPossibleScore);
+
+      // Include current actor's run only if they don't already have a row in public.seed_runs
+      // (avoids inflating player count when re-viewing or if an actor already has a stored score)
+      const finalScores = [...dedupedScores];
+      const existingActorScore = byActor.get(actorKey);
+      if (existingActorScore === undefined) {
+        finalScores.push(userScore);
+      }
+
+      return computeSeedDistributionStats({
+        mode: normalizedMode,
+        seedKey: params.seedKey,
+        actorKey,
+        userScore,
+        maxPossibleScore,
+        scores: finalScores,
+        source: 'table',
+        synced: true,
+      });
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[GoalLine:seed_runs] Distribution fetch exception:', {
+      status: null,
+      code: null,
+      message,
+      details: err instanceof Error ? err.stack ?? null : null,
+    });
+    tableErrorSummary = message;
+  }
+
+  // 2) Fallback: try RPC get_seed_distribution(p_mode, p_seed_key, p_score) if table read failed
   if (!rpcUnavailable) {
     try {
       const rpcRes = await supabase.rpc('get_seed_distribution', {
-        p_mode: params.mode,
+        p_mode: normalizedMode,
         p_seed_key: params.seedKey,
         p_score: userScore,
       });
@@ -599,7 +721,7 @@ export async function fetchSeedDistribution(params: {
           if (!rpcMissingLogged) {
             rpcMissingLogged = true;
             console.warn(
-              '[GoalLine:seed_runs] RPC get_seed_distribution unavailable, using table fallback:',
+              '[GoalLine:seed_runs] RPC get_seed_distribution unavailable:',
               formatSupabaseError(rpcRes.error, rpcRes.status),
             );
           }
@@ -610,16 +732,15 @@ export async function fetchSeedDistribution(params: {
           );
         }
       } else {
-        const parsedScores = parseRpcDistributionPayload(rpcRes.data, userScore);
+        const parsedScores = parseRpcDistributionPayload(rpcRes.data, userScore, maxPossibleScore);
         if (parsedScores && parsedScores.length > 0) {
-          const hasUserScore = parsedScores.some((s) => s === userScore);
-          const merged = hasUserScore ? parsedScores : [...parsedScores, userScore];
           return computeSeedDistributionStats({
-            mode: params.mode,
+            mode: normalizedMode,
             seedKey: params.seedKey,
             actorKey,
             userScore,
-            scores: merged,
+            maxPossibleScore,
+            scores: parsedScores,
             source: 'rpc',
             synced: true,
           });
@@ -627,10 +748,11 @@ export async function fetchSeedDistribution(params: {
 
         const aggregate = parseRpcAggregateSummary({
           data: rpcRes.data,
-          mode: params.mode,
+          mode: normalizedMode,
           seedKey: params.seedKey,
           actorKey,
           userScore,
+          maxPossibleScore,
         });
         if (aggregate) {
           return aggregate;
@@ -648,74 +770,15 @@ export async function fetchSeedDistribution(params: {
     }
   }
 
-  // 2) Direct fallback: SELECT score FROM public.seed_runs WHERE mode = ? AND seed_key = ?
-  try {
-    const queryRes = await supabase
-      .from('seed_runs')
-      .select('score')
-      .eq('mode', params.mode)
-      .eq('seed_key', params.seedKey);
-
-    if (queryRes.error) {
-      const formatted = formatSupabaseError(queryRes.error, queryRes.status);
-      console.error('[GoalLine:seed_runs] Distribution fetch failed:', formatted);
-      const summary = [
-        formatted.status ? `HTTP ${formatted.status}` : null,
-        formatted.code,
-        formatted.message,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      return computeSeedDistributionStats({
-        mode: params.mode,
-        seedKey: params.seedKey,
-        actorKey,
-        userScore,
-        scores: [userScore],
-        source: 'local',
-        synced: false,
-        errorDetail: summary,
-      });
-    }
-
-    const rows = Array.isArray(queryRes.data) ? (queryRes.data as RawSeedRunRow[]) : [];
-    const scores: number[] = [];
-
-    for (const row of rows) {
-      const s = isValidScoreNumber(row.score);
-      if (s !== null) scores.push(s);
-    }
-
-    if (scores.length === 0 || !scores.some((s) => s === userScore)) {
-      scores.push(userScore);
-    }
-
-    return computeSeedDistributionStats({
-      mode: params.mode,
-      seedKey: params.seedKey,
-      actorKey,
-      userScore,
-      scores,
-      source: 'table',
-      synced: true,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('[GoalLine:seed_runs] Distribution fetch exception:', {
-      status: null,
-      code: null,
-      message,
-      details: err instanceof Error ? err.stack ?? null : null,
-    });
-    return computeSeedDistributionStats({
-      mode: params.mode,
-      seedKey: params.seedKey,
-      actorKey,
-      userScore,
-      scores: [userScore],
-      source: 'local',
-      synced: false,
-      errorDetail: message,
-    });
-  }
+  return computeSeedDistributionStats({
+    mode: normalizedMode,
+    seedKey: params.seedKey,
+    actorKey,
+    userScore,
+    maxPossibleScore,
+    scores: [userScore],
+    source: 'local',
+    synced: false,
+    errorDetail: tableErrorSummary,
+  });
 }
